@@ -1,20 +1,30 @@
 # Security Policy
 
-## SMS Authentication Constraints (Enforced)
-- SMS OTP codes: single-use, 5-minute expiry, maximum 3 attempts per number per hour
-- Every OTP verification: atomic UPDATE with `used_at IS NULL` condition [citation:19]
-- TOTP fallback: MUST be implemented and visible. Hiding it violates NIST RESTRICTED requirements [citation:28]
-- Phone number validation: verified at enrollment before use for login [citation:27]
+## Authentication: PENDING DECISION
+The SMS-only authentication design is NOT APPROVED.
+It conflicts with OWASP ASVS 5.0 V6.6.1 Level 2:
+SMS OTP may be offered only when a stronger method (e.g., TOTP) is also offered
+and users are informed of the risks [citation:2][citation:14].
 
-## WordPress Hardening (Mandatory)
-- `DISALLOW_FILE_EDIT = true`
-- `wp-config.php` protected via server config
+If project owner insists on SMS-only, this decision MUST be recorded in writing
+and the claim "follows current standards" MUST NOT be made.
+
+## WordPress Hardening (Enforced)
+- `DISALLOW_FILE_EDIT = true` in wp-config.php
 - PHP execution blocked in `/wp-content/uploads/`
-- 2FA required for all administrator accounts (TOTP)
-- Database user permissions: SELECT, INSERT, UPDATE only (no DELETE/ALTER) [citation:8]
+- REST endpoints all have explicit `permission_callback` (never `__return_true`)
+- Nonces verified on all state-changing operations
+- Capability checks (`current_user_can()`) on all privileged actions
+- Output escaped per context (esc_html / esc_attr / esc_url) [citation:6][citation:12]
+- All database queries via `$wpdb->prepare()` [citation:6]
 
-## Zibal Integration Security
-- Verify callback signature on every return
-- Store trackId server-side before redirect
-- Verify transaction via Zibal REST before marking order paid
-- Never trust callback parameters alone
+## Zibal Payment Security
+- Access Token stored server-side only, IP-restricted in Zibal panel
+- Callback parameters never trusted alone; verify via Zibal REST before marking paid
+- `verify` outcome determined ONLY by `result` (100 or 201 = success)
+- `inquiry` outcome determined ONLY by `status` [citation:3][citation:9]
+- Order status updates via WooCommerce CRUD, never direct SQL
+- HPOS compatibility declared in plugin main file [citation:10]
+
+## Secrets
+Never commit: passwords, API keys, tokens, private credentials.

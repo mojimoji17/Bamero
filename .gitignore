@@ -1,0 +1,14 @@
+# Composer
+/vendor/
+composer.phar
+
+# Test / analysis artifacts
+/.phpunit.result.cache
+/.phpunit.result.cache~
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

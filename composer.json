@@ -15,7 +15,8 @@
     "autoload": {
         "psr-4": {
             "Bamero\\Zibal\\": "wp-content/plugins/bamero-zibal/includes/",
-            "Bamero\\Auth\\": "wp-content/plugins/bamero-auth/includes/"
+            "Bamero\\Auth\\": "wp-content/plugins/bamero-auth/includes/",
+            "Bamero\\Theme\\": "wp-content/themes/bamero/inc/"
         }
     },
     "autoload-dev": {

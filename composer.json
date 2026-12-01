@@ -26,8 +26,8 @@
     },
     "scripts": {
         "lint": "find wp-content tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
-        "analyse": "phpstan analyse --no-progress",
-        "test": "phpunit --testsuite unit",
+        "analyse": "php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
+        "test": "php vendor/bin/phpunit --testsuite unit",
         "check": [
             "@lint",
             "@analyse",

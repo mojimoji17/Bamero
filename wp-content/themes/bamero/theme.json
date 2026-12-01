@@ -1,0 +1,70 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 2,
+	"settings": {
+		"appearanceTools": true,
+		"layout": {
+			"contentSize": "1200px",
+			"wideSize": "1400px"
+		},
+		"color": {
+			"palette": [
+				{
+					"slug": "base",
+					"color": "#ffffff",
+					"name": "Base"
+				},
+				{
+					"slug": "surface",
+					"color": "#f6f7f9",
+					"name": "Surface"
+				},
+				{
+					"slug": "contrast",
+					"color": "#111827",
+					"name": "Contrast"
+				},
+				{
+					"slug": "primary",
+					"color": "#0f4c81",
+					"name": "Primary"
+				},
+				{
+					"slug": "accent",
+					"color": "#d97706",
+					"name": "Accent"
+				}
+			]
+		},
+		"typography": {
+			"fontFamilies": [
+				{
+					"fontFamily": "Vazirmatn, Tahoma, system-ui, -apple-system, sans-serif",
+					"slug": "system-rtl",
+					"name": "System RTL"
+				}
+			]
+		}
+	},
+	"styles": {
+		"color": {
+			"background": "var(--wp--preset--color--base)",
+			"text": "var(--wp--preset--color--contrast)"
+		},
+		"typography": {
+			"fontFamily": "var(--wp--preset--font-family--system-rtl)"
+		}
+	},
+	"templateParts": [
+		{
+			"name": "header",
+			"title": "Header",
+			"area": "header"
+		},
+		{
+			"name": "footer",
+			"title": "Footer",
+			"area": "footer"
+		}
+	]
+}

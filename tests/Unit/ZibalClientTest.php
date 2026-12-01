@@ -15,46 +15,9 @@ declare(strict_types=1);
 
 namespace Bamero\Tests\Unit;
 
-use Bamero\Zibal\HttpTransport;
-use Bamero\Zibal\TransportException;
+use Bamero\Tests\Support\FakeTransport;
 use Bamero\Zibal\ZibalClient;
 use PHPUnit\Framework\TestCase;
-
-final class RecordingTransport implements HttpTransport {
-
-        /** @var list<array{url: string, body: array<string, mixed>}> */
-        public array $calls = [];
-
-        /** @var array<string, array<string, mixed>> */
-        private array $responses = [];
-
-        /**
-         * @param array<string, array<string, mixed>> $responses URL => response map.
-         */
-        public function __construct( array $responses = [] ) {
-                $this->responses = $responses;
-        }
-
-        /**
-         * @param string               $url      Endpoint URL.
-         * @param array<string, mixed> $response Response to return for that URL.
-         */
-        public function queue( string $url, array $response ): void {
-                $this->responses[ $url ] = $response;
-        }
-
-        public function post_json( string $url, array $body ): array {
-                $this->calls[] = array(
-                        'url'  => $url,
-                        'body' => $body,
-                );
-                if ( ! isset( $this->responses[ $url ] ) ) {
-                        throw new TransportException( 'No queued response for ' . $url );
-                }
-
-                return $this->responses[ $url ];
-        }
-}
 
 final class ZibalClientTest extends TestCase {
 
@@ -87,7 +50,7 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_request_transaction_builds_payload_with_merchant_and_fields(): void {
-                $transport = new RecordingTransport(
+                $transport = new FakeTransport(
                         array(
                                 ZibalClient::REQUEST_URL => array(
                                         'result'  => 100,
@@ -117,7 +80,7 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_request_transaction_omits_optional_fields_when_empty(): void {
-                $transport = new RecordingTransport(
+                $transport = new FakeTransport(
                         array(
                                 ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 1 ),
                         )
@@ -137,7 +100,7 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_request_transaction_rejects_amount_at_or_below_minimum(): void {
-                $client = new ZibalClient( 'zibal', new RecordingTransport() );
+                $client = new ZibalClient( 'zibal', new FakeTransport() );
 
                 $this->expectException( \InvalidArgumentException::class );
                 $this->expectExceptionMessage( 'greater than' );
@@ -147,7 +110,7 @@ final class ZibalClientTest extends TestCase {
 
         #[\PHPUnit\Framework\Attributes\DataProvider( 'invalid_callback_provider' )]
         public function test_request_transaction_rejects_invalid_callback_urls( string $callback ): void {
-                $client = new ZibalClient( 'zibal', new RecordingTransport() );
+                $client = new ZibalClient( 'zibal', new FakeTransport() );
 
                 $this->expectException( \InvalidArgumentException::class );
                 $this->expectExceptionMessage( 'callbackUrl' );
@@ -169,7 +132,7 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_verify_sends_merchant_and_track_id_only(): void {
-                $transport = new RecordingTransport(
+                $transport = new FakeTransport(
                         array(
                                 ZibalClient::VERIFY_URL => array( 'result' => 202, 'message' => 'transaction failed' ),
                         )
@@ -187,7 +150,7 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_inquiry_sends_merchant_and_track_id_only(): void {
-                $transport = new RecordingTransport(
+                $transport = new FakeTransport(
                         array(
                                 ZibalClient::INQUIRY_URL => self::real_unpaid_inquiry_response(),
                         )
@@ -201,14 +164,14 @@ final class ZibalClientTest extends TestCase {
         }
 
         public function test_verify_rejects_non_positive_track_id(): void {
-                $client = new ZibalClient( 'zibal', new RecordingTransport() );
+                $client = new ZibalClient( 'zibal', new FakeTransport() );
 
                 $this->expectException( \InvalidArgumentException::class );
                 $client->verify( 0 );
         }
 
         public function test_start_url_matches_official_gateway_format(): void {
-                $client = new ZibalClient( 'zibal', new RecordingTransport() );
+                $client = new ZibalClient( 'zibal', new FakeTransport() );
 
                 $this->assertSame( 'https://gateway.zibal.ir/start/4943408749', $client->start_url( 4943408749 ) );
 

@@ -9,8 +9,9 @@
         <testsuite name="unit">
             <directory>tests/Unit</directory>
         </testsuite>
-        <testsuite name="integration">
-            <directory>tests/Integration</directory>
-        </testsuite>
+        <!-- Gate 5 deliverable (docs/RELEASE-GATES.md): add tests/Integration
+             plus an <testsuite name="integration"> entry once a staging
+             WordPress/WooCommerce runtime exists. Not declared yet so that
+             `vendor/bin/phpunit` never resolves an empty suite. -->
     </testsuites>
 </phpunit>

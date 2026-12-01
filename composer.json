@@ -15,7 +15,6 @@
     "autoload": {
         "psr-4": {
             "Bamero\\Zibal\\": "wp-content/plugins/bamero-zibal/includes/",
-            "Bamero\\Auth\\": "wp-content/plugins/bamero-auth/includes/",
             "Bamero\\Commerce\\": "wp-content/plugins/bamero-commerce/includes/",
             "Bamero\\Theme\\": "wp-content/themes/bamero/inc/"
         }
@@ -24,6 +23,22 @@
         "psr-4": {
             "Bamero\\Tests\\": "tests/"
         }
+    },
+    "scripts": {
+        "lint": "find wp-content tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
+        "analyse": "php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
+        "test": "php vendor/bin/phpunit --testsuite unit",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "lint": "php -l every PHP file under wp-content/ and tests/.",
+        "analyse": "PHPStan level 6 against wp-content/ and tests/.",
+        "test": "Run the PHPUnit unit suite (tests/Unit).",
+        "check": "Full local gate: lint, then static analysis, then unit tests."
     },
     "config": {
         "platform": {

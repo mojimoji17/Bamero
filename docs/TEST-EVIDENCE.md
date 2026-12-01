@@ -29,11 +29,21 @@ Input / Action / Expected / Actual / Evidence
 
 ## T-004 — Local CI-equivalent runs (Step 1)
 
-- **Input:** کل کد `wp-content/plugins/bamero-zibal` + ‏`tests`
-- **Action:** `php -l` روی همه فایل‌ها؛ `vendor/bin/phpstan analyse` (level 6)؛ `vendor/bin/phpunit --testsuite unit`
+- **Input:** کل کد `wp-content/` و `tests/` (۲۲ فایل PHP)
+- **Action:** `php -l` روی همه فایل‌ها؛ `php vendor/bin/phpstan analyse` (level 6)؛ `php vendor/bin/phpunit --testsuite unit`؛ `composer validate --strict --no-check-publish`
 - **Expected:** صفر خطا و OK شدن تمام تست‌ها
-- **Actual:** `php -l` همه فایل‌ها No syntax errors؛ PHPStan: `[OK] No errors`؛ PHPUnit: `OK (23 tests, 52 assertions)`
-- **Evidence:** در CI همین سه job در هر push/PR اجرا می‌شوند؛ merge تنها پس از سبز بودن.
+- **Actual:** `php -l` روی ۲۲ فایل: `errors: 0`؛ PHPStan: `[OK] No errors`؛ PHPUnit: `OK (52 tests, 127 assertions)`؛ composer: `./composer.json is valid`
+- **Evidence:** اجرای واقعی CI روی `main` @ `df64413` — ‏`run 46771205520`، هر ۴ job موفق و خروجی PHPUnit دقیقاً `OK (52 tests, 127 assertions)`: https://github.com/mojimoji17/Bamero/actions/runs/46771205520
+
+> **اصلاحیه (ممیزی ۲۰۲۶-۱۲-۰۱):** این بند پیش‌تر `OK (23 tests, 52 assertions)` را گزارش می‌کرد؛ رقمی مربوط به زمانی که فقط `ZibalClientTest` وجود داشت. اعداد بالا از لاگ واقعی CI و اجرای محلی خوانده شده‌اند، نه از حافظه.
+
+## T-005 — شکستگی Runtime Loading (B-01) و اثبات رگرسیونی بودن تست
+
+- **Input:** نبودِ `require` برای `Bamero\Commerce\RialConverter` در entrypoint پلاگین (وضعیت پیش از کامیت `41594c2`)
+- **Action:** (۱) اجرای کامل `composer check` روی کد اصلاح‌شده؛ (۲) حذف موقت خط `require` (موتانت اول) و اجرای `PluginBootstrapTest`؛ (۳) حذف موقت `bamero-commerce/bamero-commerce.php` (موتانت دوم) و اجرای همان تست؛ (۴) بازگرداندن هر دو
+- **Expected:** (۱) سبز؛ (۲) و (۳) باید شکست بخورند دقیقاً با پیام gap؛ (۴) دوباره سبز
+- **Actual:** (۱) `OK (52 tests, 127 assertions)`؛ (۲) `FAILURES! Tests: 3, Assertions: 22, Failures: 1` با پیام `RUNTIME GAP — Bamero\Commerce\RialConverter -> .../bamero-commerce/includes/RialConverter.php referenced by .../PaymentProcessor.php`؛ (۳) `PLUGIN BOOTSTRAP GAP: plugin bamero-commerce has includes/*.php but no top-level PHP entry file`؛ (۴) `OK (52 tests, 127 assertions)`
+- **Evidence:** کامیت `41594c2` (رفع) و `a72a4b7` (تست‌های رگرسیونی)؛ اجرای CI `run 46771205520`. **بدون این تست، CI سبز بود در حالی که checkout در WordPress واقعی هرگز کار نمی‌کرد.**
 
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 

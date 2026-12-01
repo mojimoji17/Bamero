@@ -2,12 +2,14 @@
 
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
-## Auth Policy (Critical)
-- Primary: SMS OTP via official Iranian SMS gateway
-- Fallback: TOTP (RFC 6238) — REQUIRED, not optional
-- Rationale: NIST SP 800-63B classifies SMS as RESTRICTED [citation:28]
-- OWASP ASVS 5.0 V6.6.1 Level 2 compliance [citation:27]
-- Login page MUST display: "SMS can be intercepted. Enable authenticator app for stronger security."
+## Auth Policy (PENDING OWNER DECISION — see AGENTS.md §3 & SECURITY.md)
+- Status: **DEFERRED** (not yet approved; no standards-compliance claim may be made until confirmed)
+- Proposed path (unconfirmed): SMS OTP via official Iranian SMS gateway + mandatory TOTP (RFC 6238) fallback
+- Conditional requirement (only if proposed path is approved per OWASP ASVS 5.0 V6.6.1): login page must display `"SMS can be intercepted. Enable authenticator app for stronger security."`
+- See `SECURITY.md` and `docs/RELEASE-GATES.md` (ADR-005) for decision status and Gate 4 isolation.
+
+## Release Engineering & Gates
+- Delivery follows the 8-Gate model (`Gate 0` through `Gate 7`) documented in `docs/RELEASE-GATES.md`.
 
 ## Performance Target (10K MAU)
 - Checkout P95 < 3s (measured via WooCommerce > Status > Logs)

@@ -1,0 +1,32 @@
+# Normalize line endings to LF on commit so Windows checkouts produce the
+# same bytes the CI runners see. No export-ignore rules yet: the deployment
+# method (git archive vs rsync vs container copy) is UNKNOWN, so restricting
+# archive contents could break `composer install --no-dev` on the server.
+
+* text=auto eol=lf
+
+*.php text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.neon text eol=lf
+*.dist text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.sh text eol=lf
+.editorconfig text eol=lf
+.gitignore text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
+*.gz binary

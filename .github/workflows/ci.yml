@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: PHP syntax (php -l)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Lint all PHP files
+        run: find wp-content tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  phpstan:
+    name: PHPStan (level 6)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --error-format=github
+
+  phpunit:
+    name: PHPUnit (unit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Run unit tests
+        run: vendor/bin/phpunit --testsuite unit
+
+  zibal-sandbox-smoke:
+    name: Zibal sandbox smoke (request -> verify -> inquiry)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Create sandbox transaction
+        id: request
+        run: |
+          RESPONSE=$(curl -sS --max-time 30 -X POST https://gateway.zibal.ir/v1/request \
+            -H 'Content-Type: application/json' \
+            -d '{"merchant":"zibal","amount":150000,"callbackUrl":"https://bamero.example.com/wp-json/bamero-zibal/v1/callback","orderId":"CI-SMOKE-'"$GITHUB_RUN_ID"'","description":"Bamero CI sandbox transaction","mobile":"09120000000"}')
+          TRACK_ID=$(printf '%s' "$RESPONSE" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); fwrite(STDERR,json_encode($d).PHP_EOL); if(!isset($d["result"],$d["trackId"])||$d["result"]!==100||!is_int($d["trackId"])||$d["trackId"]<=0){exit(1);} echo $d["trackId"];')
+          echo "track_id=$TRACK_ID" >> "$GITHUB_OUTPUT"
+      - name: Verify unpaid transaction must NOT be success (result 202)
+        env:
+          TRACK_ID: ${{ steps.request.outputs.track_id }}
+        run: |
+          curl -sS --max-time 30 -X POST https://gateway.zibal.ir/v1/verify \
+            -H 'Content-Type: application/json' \
+            -d "{\"merchant\":\"zibal\",\"trackId\":$TRACK_ID}" \
+            | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); fwrite(STDERR,json_encode($d).PHP_EOL); exit(isset($d["result"])&&$d["result"]===202?0:1);'
+      - name: Inquiry of unpaid transaction must have status -1 (result is NOT payment status)
+        env:
+          TRACK_ID: ${{ steps.request.outputs.track_id }}
+        run: |
+          curl -sS --max-time 30 -X POST https://gateway.zibal.ir/v1/inquiry \
+            -H 'Content-Type: application/json' \
+            -d "{\"merchant\":\"zibal\",\"trackId\":$TRACK_ID}" \
+            | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); fwrite(STDERR,json_encode($d).PHP_EOL); exit(isset($d["status"])&&$d["status"]===-1&&isset($d["result"])&&$d["result"]===100?0:1);'

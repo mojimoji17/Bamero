@@ -37,6 +37,11 @@ add_action(
 			return;
 		}
 
+		// Every file a loaded class depends on MUST be listed here: Composer's
+		// autoloader is not loaded in a WordPress runtime (/vendor/ is
+		// gitignored), so a missing entry surfaces only as a checkout failure.
+		// tests/Unit/PluginBootstrapTest.php locks this list against the `use`
+		// statements of every file below.
 		$includes = array(
 			__DIR__ . '/includes/HttpTransport.php',
 			__DIR__ . '/includes/TransportException.php',
@@ -44,14 +49,17 @@ add_action(
 			__DIR__ . '/includes/ZibalClient.php',
 			__DIR__ . '/includes/OrderGatewayPort.php',
 			__DIR__ . '/includes/WooOrderGatewayAdapter.php',
+			// Bamero\Commerce\RialConverter — used by PaymentProcessor::start_payment().
+			__DIR__ . '/../bamero-commerce/includes/RialConverter.php',
 			__DIR__ . '/includes/PaymentProcessor.php',
 			__DIR__ . '/includes/ZibalGateway.php',
 		);
 
+		// Unconditional on purpose: a missing dependency must fail loudly while
+		// the plugin loads, never silently as "payment gateway connection error"
+		// at checkout time.
 		foreach ( $includes as $file ) {
-			if ( file_exists( $file ) ) {
-				require_once $file;
-			}
+			require_once $file;
 		}
 
 		add_filter(

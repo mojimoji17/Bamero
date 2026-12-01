@@ -16,6 +16,7 @@
         "psr-4": {
             "Bamero\\Zibal\\": "wp-content/plugins/bamero-zibal/includes/",
             "Bamero\\Auth\\": "wp-content/plugins/bamero-auth/includes/",
+            "Bamero\\Commerce\\": "wp-content/plugins/bamero-commerce/includes/",
             "Bamero\\Theme\\": "wp-content/themes/bamero/inc/"
         }
     },

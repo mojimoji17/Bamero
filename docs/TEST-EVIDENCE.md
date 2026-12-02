@@ -102,6 +102,21 @@ Input / Action / Expected / Actual / Evidence
 
 **نکته:** `ZibalGateway.php` به‌عنوان استثنای مستند باقی می‌ماند (extends `WC_Payment_Gateway`، در تست‌ها autoload نمی‌شود)؛ فایل‌های entry مثل `bamero-zibal.php` اسکن نمی‌شوند چون PSR-4 نیستند و guard در آنها درست است.
 
+## T-009 — M-04 جلوگیری از تراکنش دوم برای سفارش پرداخت‌شده
+
+**Input:** سفارش ۴۲ با `paid=true` و مبلغ `15000 IRT`؛ `/v1/request` پاسخ `100 + trackId 4949329093` را آماده دارد.
+**Action:** `start_payment( 42, CALLBACK )`
+**Expected:** `\RuntimeException`، **صفر** فراخوانی transport (بدون تراکنش دوم)، صفر تغییر سفارش، یک رکورد `warning` در audit.
+**Actual:** `OK (73 tests, 320 assertions)` — exception پرتاب می‌شود، `assertCount(0, $transport->calls)`، `assertSame([], $orders->events)`، و `assertContains('warning|Refused to start a payment for an order that is already paid', …)`.
+
+**اثبات جهش:** حذف کل بلوک `if ( $order['paid'] )` از `start_payment()` →
+`Failed asserting that null is not null.` ← یعنی exception‌ای پرتاب نشد و تراکنش دوم درخواست می‌شد.
+بازگردانی → `OK (73 tests, 320 assertions)`.
+
+**تست مکمل:** `test_start_payment_still_requests_a_transaction_for_an_unpaid_order` — سفارش `paid=false` همچنان یک transport call دارد و trackId ذخیره می‌شود (یعنی guard مسیر عادی را نشکسته است).
+
+> **نکته درباره شکستِ تست:** نسخهٔ اولِ این تست داخل `try` از `$this->fail()` استفاده می‌کرد و `catch (\RuntimeException)` آن را می‌گرفت — چون `PHPUnit\Framework\AssertionFailedError` خودش از `\RuntimeException` ارث می‌برد. نتیجه، پیام شکست ثانویه و گمراه‌کننده بود. تست بازنویسی شد تا exception در متغیر ذخیره و بیرون از `try` assert شود؛ شکست جهش حالا پیام تمیز `null is not null` می‌دهد.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

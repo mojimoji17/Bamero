@@ -477,4 +477,50 @@ final class ZibalGatewayTest extends TestCase {
 			'A legitimate first callback must never be reported as rate limited.'
 		);
 	}
+
+	/**
+	 * The fallback inside client_ip(), and why it is a security question and
+	 * not a cosmetic one.
+	 *
+	 * When the SAPI supplies no REMOTE_ADDR the key would otherwise be an
+	 * empty string. An empty key is a bucket like any other, but a *silent*
+	 * one: every address-less caller would share it with no way to tell from
+	 * the audit record that the address was missing rather than genuinely
+	 * blank. Falling back to the literal "unknown" keeps the bucket defined
+	 * and keeps the audit record honest about why.
+	 *
+	 * Input:    $_SERVER['REMOTE_ADDR'] unset, 61 callbacks with no order_id
+	 * Action:   handle_wc_callback() x61
+	 * Expected: the 61st is rejected with key "unknown" - one well-defined
+	 *           shared bucket, not an empty one and not an unlimited one
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_wc_callback_still_bounds_a_client_that_has_no_remote_addr(): void {
+		unset( $_SERVER['REMOTE_ADDR'] );
+
+		$audit   = new SpyAuditLogger();
+		$gateway = $this->gateway( null, $audit );
+
+		for ( $i = 0; $i < 60; $i++ ) {
+			$this->invoke_callback( $gateway );
+		}
+
+		$this->invoke_callback( $gateway );
+
+		$this->assertSame(
+			1,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'A client with no REMOTE_ADDR must still be bounded; an absent address must not mean an unlimited budget.'
+		);
+		$this->assertSame(
+			'unknown',
+			$audit->context_for( 'Zibal callback rate limited', 'key' ),
+			'The bucket must be the literal "unknown", not an empty string, so the audit record names a real bucket.'
+		);
+		$this->assertSame(
+			'client_ip',
+			$audit->context_for( 'Zibal callback rate limited', 'scope' ),
+			'The IP budget is what fired, even with no address to key on.'
+		);
+	}
 }

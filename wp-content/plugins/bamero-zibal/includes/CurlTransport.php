@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 namespace Bamero\Zibal;
 
+// This class exists precisely to BE the cURL transport behind the HttpTransport
+// interface - raw curl is the point, not an accident. wp_remote_get()/post()
+// would be a different architecture and would change how the payment request
+// reaches Zibal, which is an AGENTS.md section 5 payment-integration change
+// (and is what backlog item M-07 is about). Disabling AlternativeFunctions
+// here therefore covers curl_* and json_encode() for this file only.
+// phpcs:disable WordPress.WP.AlternativeFunctions
 final class CurlTransport implements HttpTransport {
 
 	private int $last_http_code = 0;

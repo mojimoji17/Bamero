@@ -15,6 +15,12 @@ declare(strict_types=1);
 
 namespace Bamero\Tools;
 
+// CLI-only tool: the entry point is guarded by PHP_SAPI === 'cli', it reads and
+// writes files inside this repository, and its printf() writes a status line to
+// a terminal. esc_html() and WP_Filesystem do not exist in that context, and
+// escaping terminal output would be wrong. Excluded for this file only.
+// phpcs:disable WordPress.Security.EscapeOutput
+
 /**
  * Functions whose first argument is the msgid and whose last is the text domain.
  *

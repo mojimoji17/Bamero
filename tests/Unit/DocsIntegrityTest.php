@@ -167,6 +167,7 @@ final class DocsIntegrityTest extends TestCase {
 		$tags = array();
 		if ( function_exists( 'exec' ) ) {
 			$root = escapeshellarg( self::$root );
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- guarded by function_exists() above; when git is unavailable the code falls through to the stricter assertion rather than failing.
 			exec( "git -C $root tag -l 2>/dev/null", $tags );
 			$tags = array_values( array_filter( $tags ) );
 		}
@@ -192,6 +193,83 @@ final class DocsIntegrityTest extends TestCase {
 			$numbered,
 			'Git tags exist but CHANGELOG.md has no numbered version section to describe them.'
 		);
+	}
+
+	/**
+	 * Every YAML file under .github/ must parse.
+	 *
+	 * This guard exists because it was needed: the issue templates merged in
+	 * PR #15 contained `description: ... Write "UNKNOWN: <what>" ...`, and the
+	 * `: ` inside the unquoted scalar makes YAML read it as a mapping. The
+	 * templates were committed broken and GitHub would have rejected them; the
+	 * mistake was only caught later by parsing the files by hand.
+	 *
+	 * Input:    every *.yml / *.yaml under .github/
+	 * Action:   Symfony\Component\Yaml\Yaml::parseFile() on each
+	 * Expected: no ParseException from any file
+	 * Actual:   see assertions below
+	 */
+	public function test_github_yaml_files_parse(): void {
+		$files = array_unique(array_merge(
+			glob( self::$root . '/.github/*.yml' ) ?: array(),
+			glob( self::$root . '/.github/**/*.yml' ) ?: array(),
+			glob( self::$root . '/.github/**/*.yaml' ) ?: array()
+		));
+
+		$this->assertNotEmpty( $files, 'No YAML files found under .github/ - the glob is wrong, not the repository.' );
+
+		foreach ( $files as $path ) {
+			$relative = str_replace( self::$root . '/', '', $path );
+
+			try {
+				$parsed = \Symfony\Component\Yaml\Yaml::parseFile( $path );
+			} catch ( \Symfony\Component\Yaml\Exception\ParseException $e ) {
+				$this->fail( "Invalid YAML in $relative: " . $e->getMessage() );
+			}
+
+			$this->assertIsArray(
+				$parsed,
+				"$relative parsed to " . get_debug_type( $parsed ) . ', expected a top-level mapping.'
+			);
+		}
+	}
+
+	/**
+	 * CI must run every gate that `composer check` runs locally.
+	 *
+	 * A gate that exists only on a contributor's machine is not a gate. This
+	 * keeps the two lists from drifting apart: composer.json gained a phpcs
+	 * script in this batch, and the workflow has to gain the matching job.
+	 *
+	 * Input:    .github/workflows/ci.yml parsed as YAML
+	 * Action:   read the job keys
+	 * Expected: lint, phpcs, phpstan, phpunit and the Zibal smoke test
+	 * Actual:   see assertions below
+	 */
+	public function test_ci_workflow_runs_every_local_gate(): void {
+		$workflow = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/.github/workflows/ci.yml' );
+
+		$this->assertIsArray( $workflow );
+		$this->assertArrayHasKey( 'jobs', $workflow );
+		$this->assertIsArray( $workflow['jobs'] );
+
+		$expected = array( 'lint', 'phpcs', 'phpstan', 'phpunit', 'zibal-sandbox-smoke' );
+
+		foreach ( $expected as $job ) {
+			$this->assertArrayHasKey(
+				$job,
+				$workflow['jobs'],
+				"CI workflow is missing the '$job' job; composer check runs it locally, so CI must too."
+			);
+		}
+
+		// composer.json must actually declare the phpcs script the job name
+		// implies - otherwise the local gate and the CI gate are different
+		// commands wearing the same label.
+		$composer = json_decode( (string) file_get_contents( self::$root . '/composer.json' ), true );
+		$this->assertIsArray( $composer );
+		$this->assertArrayHasKey( 'phpcs', $composer['scripts'] ?? array(), 'composer.json has no "phpcs" script.' );
+		$this->assertContains( '@phpcs', $composer['scripts']['check'] ?? array(), '"composer check" does not run phpcs.' );
 	}
 
 	/**

@@ -11,6 +11,7 @@ namespace Bamero\Tests\Unit;
 
 use Bamero\Tests\Support\FakeTransport;
 use Bamero\Tests\Support\InMemoryOrderGateway;
+use Bamero\Tests\Support\SpyAuditLogger;
 use Bamero\Zibal\PaymentProcessor;
 use Bamero\Zibal\ZibalClient;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +89,150 @@ final class PaymentProcessorTest extends TestCase {
 		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
 		$this->assertFalse( $orders->orders[42]['paid'] );
 		$this->assertSame( array( 'mark_failed:Zibal verify failed (result: 202)' ), $orders->events );
+	}
+
+	/**
+	 * H-01 regression: an already-paid order must NOT answer "true" to a
+	 * caller presenting the wrong trackId.
+	 *
+	 * Before the fix the paid shortcut ran first, so this returned true and
+	 * ZibalGateway::handle_wc_callback() 302-redirected to
+	 * get_checkout_order_received_url() — leaking that order's secret key to
+	 * anyone who could enumerate order ids.
+	 *
+	 * Input:    order 42, paid=true, stored track_id=4949329093; callback trackId=111111
+	 * Action:   handle_callback( 42, 111111 )
+	 * Expected: \InvalidArgumentException (auth before answer)
+	 * Actual:   see assertion below
+	 */
+	public function test_handle_callback_rejects_wrong_track_id_even_when_order_is_already_paid(): void {
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', true, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', new FakeTransport() ), $orders );
+
+		$this->expectException( \InvalidArgumentException::class );
+		$processor->handle_callback( 42, 111111 );
+	}
+
+	/**
+	 * H-01 must not break the legitimate idempotent replay: the SAME trackId
+	 * against an already-paid order still short-circuits with no re-verify.
+	 *
+	 * Input:    order 42, paid=true, stored track_id=4949329093; callback trackId=4949329093
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: true, zero transport calls, zero order mutations
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_idempotent_replay_still_short_circuits_after_h01_fix(): void {
+		$transport = new FakeTransport();
+		$orders    = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', true, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertTrue( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertCount( 0, $transport->calls, 'Replay must not call /v1/verify again.' );
+		$this->assertSame( array(), $orders->events, 'Replay must not mutate the order.' );
+	}
+
+	/**
+	 * H-02: a rejected callback must leave an audit trail.
+	 *
+	 * Input:    order 42 with no stored track_id; callback trackId=999
+	 * Action:   handle_callback( 42, 999 )
+	 * Expected: throws, and exactly one "warning" record naming the rejection
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_records_an_audit_entry_when_it_rejects_a_callback(): void {
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, null, '' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', new FakeTransport() ), $orders, $audit );
+
+		try {
+			$processor->handle_callback( 42, 999 );
+			$this->fail( 'Expected \\InvalidArgumentException for a callback with no stored trackId.' );
+		} catch ( \InvalidArgumentException ) {
+			// Expected.
+		}
+
+		$this->assertSame( array( 'warning' ), $audit->levels() );
+		$this->assertStringContainsString( 'trackId does not match order', $audit->records[0] );
+	}
+
+	/**
+	 * H-02: a successful payment must leave an audit trail naming the ref.
+	 *
+	 * Input:    order 42, unpaid, stored track_id=4949329093; /v1/verify -> 100 + refNumber 987654
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: true, and one "info" record about marking the order paid
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_records_an_audit_entry_when_it_marks_an_order_paid(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array( 'result' => 100, 'refNumber' => 987654 ),
+			)
+		);
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$this->assertTrue( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertContains( 'info|Zibal payment verified; order marked paid', $audit->records );
+	}
+
+	/**
+	 * H-02: a failed verify must leave an audit trail too.
+	 *
+	 * Input:    order 42, unpaid, stored track_id=4949329093; /v1/verify -> 202
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: false, and one "warning" record naming the verify failure
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_records_an_audit_entry_when_verify_fails(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array( 'result' => 202 ),
+			)
+		);
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertContains( 'warning|Zibal verify failed; order marked failed', $audit->records );
+	}
+
+	/**
+	 * H-02: requesting a transaction must leave an audit trail.
+	 *
+	 * Input:    order 42, 15000 IRT; /v1/request -> 100 + trackId 4949329093
+	 * Action:   start_payment( 42, CALLBACK )
+	 * Expected: start URL returned, and one "info" record naming the order
+	 * Actual:   see assertions below
+	 */
+	public function test_start_payment_records_an_audit_entry(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+			)
+		);
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, null, '09120000000' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$processor->start_payment( 42, self::CALLBACK );
+
+		$this->assertContains( 'info|Zibal transaction requested', $audit->records );
 	}
 
 	/**

@@ -24,6 +24,33 @@ final class WpStubs {
 	/** @var list<string> "hook" strings passed to add_action(). */
 	public static array $actions = array();
 
+	/**
+	 * The callbacks add_action() received, keyed by hook name.
+	 *
+	 * $actions keeps only the hook names, which proves a hook was REGISTERED
+	 * but says nothing about what runs on it. This array is what lets a test
+	 * fire a hook and observe the real closure - the only way to assert the
+	 * arguments an entrypoint actually passed (see HposCompatibilityTest).
+	 *
+	 * @var array<string, list<callable>>
+	 */
+	public static array $action_callbacks = array();
+
+	/**
+	 * Arguments FeaturesUtil::declare_compatibility() received, in call order,
+	 * as array{0: string, 1: string, 2: bool}.
+	 *
+	 * Lives here rather than as a static on the FeaturesUtil double for the
+	 * same reason $option_overrides does not live on WC_Payment_Gateway:
+	 * PHPStan resolves that class from woocommerce-stubs (phpstan.neon
+	 * scanFiles), which declares neither this property nor reset(), so reading
+	 * them off the double is a staticProperty.notFound error at every call
+	 * site. Call sites in tests/Unit ARE analysed against the real class.
+	 *
+	 * @var list<array{0: string, 1: string, 2: bool}>
+	 */
+	public static array $compatibility_declarations = array();
+
 	/** @var array<int, \WC_Order> Registry served by wc_get_order(). */
 	public static array $orders = array();
 
@@ -83,15 +110,17 @@ final class WpStubs {
 	}
 
 	public static function reset(): void {
-		self::$redirects        = array();
-		self::$notices          = array();
-		self::$actions          = array();
-		self::$orders           = array();
-		self::$saves            = array();
-		self::$status_notes     = array();
-		self::$option_overrides = array();
-		self::$transients       = array();
-		self::$home             = 'https://store.test';
-		self::$checkout         = 'https://store.test/checkout/';
+		self::$redirects                   = array();
+		self::$notices                     = array();
+		self::$actions                     = array();
+		self::$action_callbacks            = array();
+		self::$compatibility_declarations  = array();
+		self::$orders                      = array();
+		self::$saves                       = array();
+		self::$status_notes                = array();
+		self::$option_overrides            = array();
+		self::$transients                  = array();
+		self::$home                        = 'https://store.test';
+		self::$checkout                    = 'https://store.test/checkout/';
 	}
 }

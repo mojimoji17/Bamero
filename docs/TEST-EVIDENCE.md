@@ -328,6 +328,43 @@ GitHub هر دو فرم را رد می‌کرد. **جهش نگهبان جدید:
 **انجام نشد:** `title` و `description` فقط با cast خوانده می‌شوند و عمداً دست نخورده‌اند — در قالبهای هستهٔ WooCommerce رندر می‌شوند (هیچ overrideای در theme نیست، بررسی شد) و escape در خروجی انجام می‌شود؛ پاک‌سازیِ `description` با `sanitize_text_field` خطوطِ جدایش را جمع می‌کرد و چیزی را که فروشگاه نشان می‌دهد عوض می‌کرد.
 **UNKNOWN:** الگوی شناسهٔ merchant واقعیِ زیبال، پس هیچ assertion اینجا ادعای دانستنِ شکلِ یک مقدارِ معتبر را ندارد.
 
+## T-016 — پوششِ اعلامِ سازگاری HPOS (ADR-001)
+
+**Input:** `FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true )` در `bamero-zibal.php` هیچ تستی نداشت؛ حذفِ فراخوانی، جابه‌جاییِ زمانِ اجرا، یا `false` کردنِ پرچم هیچ assertionای را نمی‌شکست.
+**Action:** ساخت `tests/Support/FeaturesUtilSpy.php` (کلاس `Automattic\WooCommerce\Utilities\FeaturesUtil` در runtime)، ثبتِ callbackها در `WpStubs::$action_callbacks`، و سه تست در `tests/Unit/HposCompatibilityTest.php`.
+**Expected:** سه خواصِ ADR-001 مستقل از هم شکسته شوند؛ پنج جهش باید هرکدام تستی را بشکنند.
+**Actual:** `OK (119 tests, 493 assertions)` (پیش‌تر `116/484`)؛ `phpcs exit=0` (۴۲ فایل)؛ PHPStan `[OK] No errors`؛ lint روی ۴۲ فایل صفر خطا؛ `composer.json is valid`.
+
+**چرا این شکاف برای CI نامرئی بود — دلیلِ ساختاری، نه بی‌توجهی:**
+
+`php-stubs/woocommerce-stubs` در `composer.json` خود `"no-autoload"` دارد، پس `class_exists( FeaturesUtil::class )` در پروسهٔ PHPUnit **false** است. گاردِ ورودی فعال می‌شود، فراخوانی هرگز اجرا نمی‌شود، و PHPStan هم سایتِ فراخوانی را کاملاً type-safe می‌بیند چون کلاس را از `scanFiles` می‌شناسد. **هم سبزِ تست و هم سبزِ تحلیل‌گرِ ایستا، نبودِ یک الزامِ قفل‌شده را ندیدند.**
+
+**سه تست و خواصِ مستقلِ هرکدام:**
+
+| تست | خواص | چرا جدا از بقیه |
+|---|---|---|
+| `…_binds_the_declaration_to_before_woocommerce_init` | رویداد درست + دقیقاً یک handler | زمانبندی. مستنداتِ متدِ واقعی می‌گوید خارج از آن hook مقدار `false` برمی‌گرداند — پس declaration روی hookِ اشتباه در production بی‌صدا شکست می‌خورد و اینجا همه‌چیز سبز می‌ماند. |
+| `…_does_not_run_at_load_time` | اجرا در لحظهٔ load نیست | فراخوانی در سطحِ بالایِ فایل هم رشته را دارد و هم type-check می‌شود، ولی قبل از hook اجرا می‌شود. این تست «برای بعد ثبت شده» را از «خیلی زود صدا زده شده» جدا می‌کند. |
+| `…_declares_compatible_with_custom_order_tables` | دقیقاً یک فراخوانی با سه آرگومانِ ADR | `true` با `assertSame` نه `assertEquals` — یک رشتهٔ truthy یا `1` از `assertEquals` رد می‌شد ولی برای پارامتر `bool` معنای دیگری داشت. |
+
+**پنج جهش، هرکدام بازگردانی شد و سبز:**
+
+| جهش | خروجی |
+|---|---|
+| A — حذفِ کلِ فراخوانی | `exit=1`، یک شکست: `test_firing_the_hook_declares_compatible_with_custom_order_tables` |
+| B — اعلام در لحظهٔ load (بیرون از hook) | `exit=1`، دو شکست: `…_does_not_run_at_load_time` و `…_declares_compatible…` |
+| C — hook به `init` | `exit=1`، دو شکست: `…_binds_the_declaration…` و `…_declares_compatible…` |
+| D — پرچم `true` ← `false` | `exit=1`، یک شکست: `…_declares_compatible…` |
+| E — feature id ← `checkout_blocks` | `exit=1`، یک شکست: `…_declares_compatible…` |
+
+پس از بازگردانی: `entrypoint` بایت‌به‌بایت برابر `main` و `OK (119 tests, 493 assertions)`.
+
+**چرا دابل وضعیتِ خودش را نگه نمی‌دارد:** PHPStan کلاس `FeaturesUtil` را از `woocommerce-stubs` می‌خواند نه از دابل، پس `$calls`/`reset()` روی آن در همهٔ سایتهای فراخوانی `staticProperty.notFound`/`staticMethod.notFound` می‌شد — دقیقاً همان دلیلی که `WpStubs::$option_overrides` روی `WC_Payment_Gateway` قرار ندارد. دابل در `WpStubs::$compatibility_declarations` می‌نویسد و امضای متد را عیناً از متدِ واقعی می‌گیرد.
+
+**چرا فایلِ جداگانه:** `tests/Support/wp-stubs.php` در global namespace است و PHP مخلوطِ namespaceِ bracketed و unbracketed را fatal می‌کند.
+
+**دربارهٔ شناسه:** این شکاف هرگز شناسهٔ بک‌لاگ نگرفت و من هم نساختم — شناسه‌های این فایل مرجع‌اند و ساختنِ شناسهٔ جدید همان اشتباهی است که `C-12` را ساخت.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

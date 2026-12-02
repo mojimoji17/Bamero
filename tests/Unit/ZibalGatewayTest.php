@@ -305,6 +305,111 @@ final class ZibalGatewayTest extends TestCase {
 	}
 
 	/**
+	 * M-02 (sanitization half): the merchant option is read through
+	 * sanitize_text_field(), not trim() alone.
+	 *
+	 * The input carries a tag AND a tab/newline, so a single assertion proves
+	 * both halves of what the function is there to do. The residual is a value
+	 * Zibal would reject with result 102 - deliberately not 'zibal', so the
+	 * assertion cannot pass by way of the fallback.
+	 *
+	 * The assertion is on the WIRE value (FakeTransport's recorded body), not
+	 * on merchant_id, which is private. What the gateway sends is the only
+	 * thing a test can honestly observe.
+	 *
+	 * Input:    merchant option "<b>  \tmerchant_998877  </b>\n"
+	 * Action:   process_payment( 42 )
+	 * Expected: 'merchant_998877' in the /v1/request body - tags gone, runs of
+	 *           whitespace collapsed to one space, ends trimmed
+	 * Actual:   see assertions below
+	 */
+	public function test_merchant_option_is_sanitized_before_it_reaches_the_wire(): void {
+		WpStubs::$option_overrides['merchant'] = "<b>  \tmerchant_998877  </b>\n";
+
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+			)
+		);
+		$this->register_order( false );
+
+		$this->gateway( $transport )->process_payment( self::ORDER_ID );
+
+		$this->assertCount( 1, $transport->calls );
+		$this->assertSame(
+			'merchant_998877',
+			$transport->calls[0]['body']['merchant'] ?? null,
+			'The merchant option must be sanitised before it is put on the wire.'
+		);
+	}
+
+	/**
+	 * M-02: sanitising must not MANGLE a correctly configured value.
+	 *
+	 * The counterpart to the test above. Sanitization that rewrites a legitimate
+	 * merchant ID would break payments silently - Zibal would answer result 102
+	 * and the checkout would fail for every customer, which is a worse outcome
+	 * than the unsanitised read it replaces. This locks in that a clean value
+	 * survives byte for byte.
+	 *
+	 * Input:    merchant option "abcDEF123"
+	 * Action:   process_payment( 42 )
+	 * Expected: 'abcDEF123' unchanged in the /v1/request body
+	 * Actual:   see assertions below
+	 */
+	public function test_a_clean_merchant_option_reaches_the_wire_byte_for_byte(): void {
+		WpStubs::$option_overrides['merchant'] = 'abcDEF123';
+
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+			)
+		);
+		$this->register_order( false );
+
+		$this->gateway( $transport )->process_payment( self::ORDER_ID );
+
+		$this->assertSame(
+			'abcDEF123',
+			$transport->calls[0]['body']['merchant'] ?? null,
+			'Sanitisation must be a no-op on a value that is already clean.'
+		);
+	}
+
+	/**
+	 * M-02: an absent or empty option still falls back to the sandbox default.
+	 *
+	 * This pins CURRENT behaviour. Replacing the sandbox default with a
+	 * production guard is the other half of M-02 and needs an owner decision
+	 * (UNKNOWN: whether this deployment is production or staging), so it is
+	 * deliberately not attempted here. What is asserted is only that
+	 * sanitisation did not disturb the fallback path.
+	 *
+	 * Input:    merchant option "" (empty string)
+	 * Action:   process_payment( 42 )
+	 * Expected: 'zibal' in the /v1/request body
+	 * Actual:   see assertions below
+	 */
+	public function test_an_empty_merchant_option_falls_back_to_the_sandbox_default(): void {
+		WpStubs::$option_overrides['merchant'] = '';
+
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+			)
+		);
+		$this->register_order( false );
+
+		$this->gateway( $transport )->process_payment( self::ORDER_ID );
+
+		$this->assertSame(
+			'zibal',
+			$transport->calls[0]['body']['merchant'] ?? null,
+			'An empty option must fall back to the sandbox merchant, as it did before M-02.'
+		);
+	}
+
+	/**
 	 * M-01, first budget: one client cannot make the store do unlimited work.
 	 *
 	 * The requests carry no order_id at all, which is what a flood looks like -

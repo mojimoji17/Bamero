@@ -295,6 +295,35 @@ GitHub هر دو فرم را رد می‌کرد. **جهش نگهبان جدید:
 
 **UNKNOWN:** آیا این فروشگاه پشت reverse proxy یا CDN است؟ اگر باشد همهٔ درخواستها یک `REMOTE_ADDR` مشترک دارند و بودجهٔ per-IP به بودجهٔ per-store تبدیل می‌شود — در آن حالت بودجهٔ per-Order است که کار می‌کند. **انجام نشد:** سقفها `const` هستند نه `apply_filters()`، پس تغییرشان نیازمند تغییر کد است؛ سیلابِ چند-IP خارج از دامنه است و به WAF/CDN نیاز دارد که وجودش **UNKNOWN** است.
 
+## T-015 — پاک‌سازی گزینهٔ `merchant` (نیمهٔ sanitization از M-02)
+
+**Input:** سازندهٔ `ZibalGateway` گزینهٔ `merchant` را فقط با `trim()` می‌خواند، در حالی که `AGENTS.md` §7 برای هر ورودی `sanitize_text_field()` را الزامی کرده است.
+**Action:** عبور گزینهٔ `merchant` از `sanitize_text_field()` پیش از نوشتن در `merchant_id`، افزودن سه تست در `ZibalGatewayTest` که هر سه روی **مقدار روی wire** (`FakeTransport`) قضاوت می‌کنند، و افزودن فروریختن whitespace در استاب `sanitize_text_field` (پیش‌تر فقط tag-stripping می‌کرد در حالی که docblock ادعا می‌کرد whitespace را هم جمع می‌کند — ناسازگاریِ سند با پیاده‌سازی).
+**Expected:** مقدارِ خامِ دارای tag و whitespace پاک‌شده به wire برسد؛ مقدارِ تمیز دست‌نخورده بماند؛ گزینهٔ خالی همچنان به `zibal` برگردد؛ سه جهش باید تستها را بشکنند.
+**Actual:** `OK (116 tests, 484 assertions)` (پیش‌تر `113/480`)؛ `phpcs exit=0`؛ PHPStan `[OK] No errors`؛ lint روی ۴۰ فایل صفر خطا؛ `composer.json is valid`.
+
+**سه تست و دلیلِ هرکدام:**
+
+| تست | ورودی | چرا لازم بود |
+|---|---|---|
+| `…_is_sanitized_before_it_reaches_the_wire` | `<b>  \tmerchant_998877  </b>\n` | یک assertion، هر دو نیمهٔ کار را اثبات می‌کند: tag رفته و دویدهٔ whitespace به یک فضا جمع و trim شده. باقی‌مانده عمداً `merchant_998877` است نه `zibal`، تا assertion از مسیر fallback هم نتواند سبز شود. |
+| `…_reaches_the_wire_byte_for_byte` | `abcDEF123` | **نگهبانِ مقابل.** پاک‌سازی‌ای که شناسهٔ درست را تغییر دهد پرداختها را بی‌صدا می‌شکند — Zibal با `result 102` جواب می‌دهد و تسویه برای همهٔ مشتریان می‌افتد، بدتر از همان خواندنِ پاک‌نشده. |
+| `…_falls_back_to_the_sandbox_default` | `""` | رفتارِ **کنونی** را پین می‌کند. تعویض پیش‌فرضِ sandbox با یک production guard نیمۀ دیگر M-02 است و به تصمیمِ صاحب پروژه نیاز دارد (**UNKNOWN:** این deployment تولید است یا staging)، پس عمداً انجام نشد. |
+
+**سه جهش، هرکدام بازگردانی شد و سبز:**
+
+| جهش | خروجی |
+|---|---|
+| `sanitize_text_field()` ← `trim()` | `exit=1`، یک شکست: `test_merchant_option_is_sanitized_before_it_reaches_the_wire` — `The merchant option must be sanitised before it is put on the wire.` |
+| افزودن `strtolower()` (پاک‌سازیِ مخرب) | `exit=1`، یک شکست: `test_a_clean_merchant_option_reaches_the_wire_byte_for_byte` |
+| حذفِ fallbackِ مقدار خالی | `exit=1`، یک شکست: `test_an_empty_merchant_option_falls_back_to_the_sandbox_default` |
+
+**مدلِ تهدید به‌صراحت، نه بادکردن:** `merchant_id` هرگز در HTML رندر نمی‌شود (بررسی شد: فقط در payloadهای `ZibalClient` می‌آید) و `CurlTransport` بدنه را با `json_encode( …, JSON_THROW_ON_ERROR )` می‌فرستد، پس مقدار از پیش JSON-escaped به wire می‌رسید. این اصلاح **انطباق با §7 و دفاع در عمق است، نه وصلهٔ یک سوراخِ زنده** — و همان‌طور هم نوشته شده.
+
+**عمداً انجام نشد:** الگو-محوریِ `merchant` در برابر الگوی شناسهٔ زیبال. ردِ مقدارِ ناشناخته با بازگشت به `zibal` یعنی هدایتِ بی‌صداِ پرداختِ **تولید** به merchantِ **sandbox** — بدتر از همان مقداری که Zibal خودش با `result 102` رد می‌کند. پاک کن، هدایت نکن.
+**انجام نشد:** `title` و `description` فقط با cast خوانده می‌شوند و عمداً دست نخورده‌اند — در قالبهای هستهٔ WooCommerce رندر می‌شوند (هیچ overrideای در theme نیست، بررسی شد) و escape در خروجی انجام می‌شود؛ پاک‌سازیِ `description` با `sanitize_text_field` خطوطِ جدایش را جمع می‌کرد و چیزی را که فروشگاه نشان می‌دهد عوض می‌کرد.
+**UNKNOWN:** الگوی شناسهٔ merchant واقعیِ زیبال، پس هیچ assertion اینجا ادعای دانستنِ شکلِ یک مقدارِ معتبر را ندارد.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

@@ -72,6 +72,36 @@ Input / Action / Expected / Actual / Evidence
 
 این رقم baseline نام دارد و تا زمانی که آستانه‌ای وضع نشود، ردشدن CI به آن وابسته نیست — بخش بعدی backlog (تست‌های `ZibalGateway` و `WooOrderGatewayAdapter`) مستقیماً همین شکاف را می‌بندد.
 
+## T-007 — H-01 اصلاح نشت order-key و اثبات جهش (mutation)
+
+**مشکل:** `PaymentProcessor::handle_callback()` (خطوط ۶۲–۶۴ پیش از اصلاح) کلید `paid` را **قبل** از تطبیق `trackId` بررسی می‌کرد و `true` برمی‌گرداند. `ZibalGateway::handle_wc_callback()` با دیدن `true` به `get_checkout_order_received_url()` ریدایرکت می‌کرد.
+
+**اثبات شدت از سورس رسمی WooCommerce (نه حافظه):**
+- `WC_Order::get_checkout_order_received_url()` → `add_query_arg( 'key', $this->get_order_key(), … )` **بدون قید**.
+- `WC_Shortcode_Checkout::order_received()` → فقط وقتی `hash_equals( $order->get_order_key(), $order_key )` درست باشد سفارش را نشان می‌دهد.
+- یعنی کلید سرقت‌شده واقعاً صفحه جزئیات سفارش را باز می‌کند و شناسه سفارش قابل شمارش است.
+
+| Input | Action | Expected | Actual |
+|---|---|---|---|
+| سفارش ۴۲، `paid=true`، `track_id=4949329093`؛ callback با `trackId=111111` | `handle_callback(42, 111111)` | `\InvalidArgumentException` (احراز هویت قبل از پاسخ | **`Failed asserting that exception of type "InvalidArgumentException" is thrown.`** ← بعد از بازگرداندن ترتیب آسیب‌پذیر |
+| همان سفارش با `trackId=4949329093` (replay مشروع) | `handle_callback(42, 4949329093)` | `true`، صفر فراخوانی verify، صفر تغییر سفارش | `true` · `assertCount(0, $transport->calls)` · `assertSame([], $orders->events)` |
+
+**اثبات جهش:** با جابه‌جایی دو بلوک به ترتیب قبلی (paid اول) → فقط `test_handle_callback_rejects_wrong_track_id_even_when_order_is_already_paid` شکست. بازگردانی → `OK (71 tests, 312 assertions)`.
+
+## T-008 — سبزِ دروغین (false green): صفر تست با exit 0
+
+**Input:** `php vendor/bin/phpunit --testsuite unit` هنگامی که `NullAuditLogger.php` شامل `defined( 'ABSPATH' ) || exit;` بود.
+**Action:** اجرای کامل suite.
+**Expected:** `OK (N tests, …)` با N > 0.
+**Actual:** خروجی تنها بنر PHPUnit (۱۵۸ بایت)، **`exit=0`**، **هیچ تستی اجرا نشد**. علت: `Bamero\Zibal\` به `includes/` PSR-4 می‌شود، پس PHPUnit همان فایل را autoload می‌کند و `exit` پروسه را با کد ۰ می‌بندد.
+**Evidence:** لاگ `$TMPDIR/fg.log` (۱۵۸ بایت) + `grep -qE '^OK \([0-9]+ tests?…'` → **TRIPS** (درست شکست می‌خورد).
+
+**دو سد اضافه شد:**
+1. `PluginBootstrapTest::test_autoloadable_includes_files_never_call_exit()` — علت را حذف می‌کند. با افزودن دستی guard → `wp-content/plugins/bamero-zibal/includes/NullAuditLogger.php` نام‌گذاری و `FAILURES!`.
+2. گام PHPUnit در `.github/workflows/ci.yml` حالا وجود خط `OK (N tests, N assertions)` را الزامی می‌کند؛ هر خروج زودهنگامی build را می‌شکاند.
+
+**نکته:** `ZibalGateway.php` به‌عنوان استثنای مستند باقی می‌ماند (extends `WC_Payment_Gateway`، در تست‌ها autoload نمی‌شود)؛ فایل‌های entry مثل `bamero-zibal.php` اسکن نمی‌شوند چون PSR-4 نیستند و guard در آنها درست است.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

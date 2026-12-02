@@ -166,6 +166,37 @@ grep -rni "token" wp-content/plugins/bamero-zibal/
 تنها اعتبارِ ارسالی `merchant` است — در بدنهٔ `/v1/request` (خط ۸۷) و از طریق `call()` مشترک در `/v1/verify` و `/v1/inquiry` (خط ۲۰۰).
 بازرسی تیتر به تیترِ بخش «Enforced»: صفر REST endpoint، صفر nonce، صفر `current_user_can()`، صفر خروجی HTML، صفر `$wpdb`. ادعاهای غایب به‌عنوانِ «انجام‌شده» ارائه‌شدن، بدتر از نیامدنشان است.
 
+## T-012 — نصب PHP_CodeSniffer و اعتبارسنجی annotationهای موجود (C-02)
+
+**Input:** مخزنِ بدون هیچ `phpcs` نصب‌شده؛ دو دسته annotation موجود: `WordPress.Security.NonceVerification.Recommended` در `ZibalGateway.php` و `Generic.Files.OneObjectStructurePerFile.MultipleFound` در `tests/Support/wp-stubs.php`.
+**Action:** نصب `squizlabs/php_codesniffer` 3.13.6 + `wp-coding-standards/wpcs` 3.4.1، ساخت `phpcs.xml.dist`، افزودن `composer phpcs` به `composer check`، و افزودن job `phpcs` به CI.
+**Expected:** `phpcs` با exit 0 تمام شود؛ حذف هر annotation باید build را بشکند.
+**Actual:** `phpcs exit=0` روی ۳۶ فایل؛ `OK (89 tests, 420 assertions)`.
+
+**دو جهش (اثبات اینکه annotationها حالا واقعاً بررسی می‌شوند):**
+
+| # | جهش | خروجی واقعی |
+|---|---|---|
+| A | حذف ۲ annotation از `ZibalGateway.php` | `A TOTAL OF 0 ERRORS AND 4 WARNINGS WERE FOUND IN 1 FILE` ← `phpcs exit=1` |
+| B | حذف ۳ annotation از `wp-stubs.php` | `Only one object structure is allowed in a file` ×۲ ← `phpcs exit=1` |
+
+بازگردانی → `phpcs exit=0`.
+
+**نکتهٔ exit code:** در `Runner.php` خط 582: `$return = totalErrors + totalWarnings` — یعنی **هشدار هم مثل خطا build را می‌شکند**؛ هیچ لایهٔ «نرم» وجود ندارد.
+
+**چرا `ExceptionNotEscaped` مستثنی شد (و چرا امنیت از بین نرفت):** این کد فقط روی `throw` شلیک می‌شود (`EscapeOutputSniff.php` خط 278)؛ خروجی واقعی `echo`/`printf` با کد `OutputNotEscaped` (خط 467، پیش‌فرض) گزارش می‌شود و **همچنان فعال است**. همهٔ ۱۲ خطای اولیه از نوع `ExceptionNotEscaped` به‌جز ۲ موردِ `bin/make-pot.php` بودند.
+
+**نکتهٔ `bin/make-pot.php`:** دو خطای `OutputNotEscaped` واقعی‌اند اما خروجیِ CLI است (`printf` به stdout و `exit( main() )`) با گارد `PHP_SAPI === 'cli'` — `esc_html()` در آن بافت معنا ندارد. با `phpcs:disable` سطح فایل و توضیح، نه با حذف sniff.
+
+**عیبی که خودم در PR #15 وارد کردم (C-08):** قالب‌های issue با YAML خراب کامیت شدند — `Write "UNKNOWN: <what>"` شامل `: ` در scalar بدون نقل‌قول، که YAML آن را mapping می‌خواند:
+```
+Invalid YAML in .github/ISSUE_TEMPLATE/bug_report.yml: A colon cannot be used
+in an unquoted mapping value at line 70
+```
+GitHub هر دو فرم را رد می‌کرد. **جهش نگهبان جدید:** بازگرداندن همان باگ → `test_github_yaml_files_parse` شکست می‌خورد؛ حذف job `phpcs` از CI → `test_ci_workflow_runs_every_local_gate` شکست می‌خورد. بازگردانی → `OK (89 tests, 420 assertions)`.
+
+**نکته دربارهٔ ترتیب دروازه‌ها:** `composer check` حالا چهار دروازه است (`lint`، `phpcs`، `analyse`، `test`) و `test_ci_workflow_runs_every_local_gate` تضمین می‌کند فهرست CI از فهرست محلی جدا نشود.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

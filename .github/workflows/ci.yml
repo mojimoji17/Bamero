@@ -36,6 +36,36 @@ jobs:
       - name: Lint all PHP files
         run: find wp-content tests bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+  phpcs:
+    name: PHP_CodeSniffer (WordPress security sniffs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Validate composer.json (schema + lock sync)
+        run: composer validate --strict --no-check-publish
+      - name: Resolve composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install dependencies
+        run: composer install $COMPOSER_FLAGS
+      - name: Run PHP_CodeSniffer
+        # phpcs exits with errors + warnings, so a single warning fails this
+        # job. phpcs.xml.dist declares installed_paths itself rather than
+        # relying on the composer installer plugin, so no extra setup step is
+        # needed here.
+        run: vendor/bin/phpcs --no-colors --report=full
+
   phpstan:
     name: PHPStan (level 6)
     runs-on: ubuntu-latest

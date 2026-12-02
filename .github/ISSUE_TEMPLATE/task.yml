@@ -51,7 +51,7 @@ body:
     id: evidence
     attributes:
       label: Evidence available so far
-      description: Existing test output, CI run ids, official-source links. Write "UNKNOWN: <what>" where there is none.
+      description: 'Existing test output, CI run ids, official-source links. Write "UNKNOWN: <what>" where there is none.'
 
   - type: textarea
     id: rollback

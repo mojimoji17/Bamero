@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security policy
+    url: https://github.com/mojimoji17/Bamero/blob/main/SECURITY.md
+    about: Reporting rules, WordPress hardening, and Zibal payment security expectations.
+  - name: Release gates and known gaps
+    url: https://github.com/mojimoji17/Bamero/blob/main/docs/RELEASE-GATES.md
+    about: The authoritative backlog. Check here before opening an issue - your item may already be tracked with an ID.

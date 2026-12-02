@@ -1,0 +1,60 @@
+name: Task
+description: Propose a piece of work that needs no human decision, or flag one that does.
+title: "[task] "
+labels: ["task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for backlog items and for work that follows from
+        `docs/RELEASE-GATES.md`.
+
+        If the task is blocked on something only the project owner can supply
+        (staging URL, store currency, production vs staging, repo settings),
+        mark it **Requires owner decision** below — do not work around it with
+        an assumption.
+
+  - type: input
+    id: backlog_id
+    attributes:
+      label: Backlog ID
+      description: Existing ID from docs/RELEASE-GATES.md, or leave blank for a new item.
+      placeholder: "C-10"
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What is wrong or missing, concretely.
+    validations:
+      required: true
+
+  - type: textarea
+    id: done_when
+    attributes:
+      label: Done when
+      description: The observable, checkable outcome. Avoid "improve" or "handle" without a test.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: gate
+    attributes:
+      label: Change gate
+      options:
+        - label: Touches database schema (human approval required)
+        - label: Touches auth flow (human approval required)
+        - label: Touches payment integration (human approval required)
+        - label: Requires owner decision / UNKNOWN information — cannot proceed alone
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence available so far
+      description: Existing test output, CI run ids, official-source links. Write "UNKNOWN: <what>" where there is none.
+
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Rollback
+      description: How this is undone if it turns out wrong.

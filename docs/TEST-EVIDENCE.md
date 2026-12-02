@@ -136,6 +136,36 @@ Failed asserting that 'https://store.test/checkout/order-received/42/?key=wc_ord
 
 **نکتهٔ PHPStan:** `WC_Order` و `WC_Payment_Gateway` از `woocommerce-stubs` resolve می‌شوند؛ بنابراین دابل‌ها باید API واقعی WooCommerce را آینه کنند (سازندهٔ ۰-۱ آرگومان، `set_total/set_currency/set_status/...`) نه سازندهٔ دلخواه. خودِ `wp-stubs.php` در `phpstan.neon` مستثنی است چون ناگزیر کلاس‌های سراسری را دوباره اعلام می‌کند و فقط تعارضِ کاذب تولید می‌کند — اما **فراخوانی‌ها** در `tests/Unit/*` همچنان در برابر امضاهای واقعی تحلیل می‌شوند.
 
+## T-011 — نگهبانان سندی (C-08 / L-05) و چهار جهش اثبات‌شده
+
+**Input:** پنج سند `CONTRIBUTING.md`، `CHANGELOG.md`، `.github/PULL_REQUEST_TEMPLATE.md`، `.github/ISSUE_TEMPLATE/`، `docs/RELEASE-GATES.md`.
+**Action:** `tests/Unit/DocsIntegrityTest.php` — پنج نگهبان.
+**Expected:** همهٔ اسناد مرجعِ `CONTRIBUTING` موجود و غیرخالی باشند؛ الگوی PR همهٔ تیترهای §5 را داشته باشد؛ مشکل‌نگاری‌ها موجود و `blank_issues_enabled: false` باشد؛ `CHANGELOG` بدون برچسبِ git بخشِ نسخهٔ عددی نداشته باشد؛ هیچ ردیفِ backlog به‌تنهایی SHA نداشته باشد.
+**Actual:** `OK (87 tests, 401 assertions)`.
+
+**چهار جهش (هر کدام اعمال و سپس بازگردانی شد):**
+
+| # | جهش | خروجی واقعی |
+|---|---|---|
+| 1 | `rm CONTRIBUTING.md` | `Failed asserting that file ".../CONTRIBUTING.md" exists.` |
+| 2 | حذف `**Rollback command**` از الگوی PR | `FAILURES! Tests: 1, Assertions: 7, Failures: 1.` |
+| 3 | درج `## [1.0.0]` در CHANGELOG (بدون هیچ tag) | `Failed asserting that two arrays are identical.` |
+| 4 | تغییر `| PR #13 |` به `| 6f106f8 |` در backlog | `Backlog row cites a bare SHA with no PR number - squash merges make branch commits unreachable from main` |
+
+بازگردانی → `OK (87 tests, 401 assertions)`.
+
+**نگهبان ۵** (موجود بودن فایل‌های مشکل‌نگاری + `blank_issues_enabled: false`) روی فایل‌های واقعی سبز است؛ نگهبان‌های ۱ تا ۴ با جهش اثبات شدند.
+
+**شکستِ ثبت‌شده:** نسخهٔ اولِ `setUpBeforeClass()` به‌صورت `protected` نوشته شد و PHPUnit **قبل از اجرای هر تستی** با `Fatal error` و `exit 255` مرد. **نگهبان G-01 آن را گرفت** (چون خروجیِ `OK (N tests, N assertions)` نداشت) — یعنی همان نگهبانِ PR #12 روی حالت شکستی که ارتباطی با باگ اصلی نداشت کار کرد.
+
+**بازرسی L-05 (ادعاهای `SECURITY.md` با کد سنجیده شد، نه فرض‌شده):**
+```
+grep -rni "token" wp-content/plugins/bamero-zibal/
+  -> فقط یک کلمهٔ docblock در AuditLogger.php، هیچ چیز دیگر
+```
+تنها اعتبارِ ارسالی `merchant` است — در بدنهٔ `/v1/request` (خط ۸۷) و از طریق `call()` مشترک در `/v1/verify` و `/v1/inquiry` (خط ۲۰۰).
+بازرسی تیتر به تیترِ بخش «Enforced»: صفر REST endpoint، صفر nonce، صفر `current_user_can()`، صفر خروجی HTML، صفر `$wpdb`. ادعاهای غایب به‌عنوانِ «انجام‌شده» ارائه‌شدن، بدتر از نیامدنشان است.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

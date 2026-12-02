@@ -236,6 +236,82 @@ final class PaymentProcessorTest extends TestCase {
 	}
 
 	/**
+	 * M-04: an already-paid order must never open a second Zibal transaction.
+	 *
+	 * Input:    order 42, paid=true, 15000 IRT; /v1/request configured to answer 100
+	 * Action:   start_payment( 42, CALLBACK )
+	 * Expected: \RuntimeException, ZERO transport calls (no second charge), audit warning
+	 * Actual:   see assertions below
+	 *
+	 * Before the guard the transport WOULD have been called - a replayed
+	 * checkout submission asked Zibal for a fresh amount against a settled
+	 * order.
+	 */
+	public function test_start_payment_refuses_an_order_that_is_already_paid(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+			)
+		);
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 15000, 'IRT', true, 4949329093, '09120000000' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		// Captured rather than asserted inside the try: PHPUnit's own
+		// AssertionFailedError extends \RuntimeException, so a $this->fail()
+		// inside the block would be caught here and reported as a confusing
+		// secondary failure instead of "expected exception was not thrown".
+		$thrown = null;
+		try {
+			$processor->start_payment( 42, self::CALLBACK );
+		} catch ( \RuntimeException $e ) {
+			$thrown = $e;
+		}
+
+		$this->assertNotNull(
+			$thrown,
+			'Expected \\RuntimeException for an already-paid order, but start_payment() returned normally - a second Zibal transaction was requested.'
+		);
+		$this->assertStringContainsString( 'already paid', $thrown->getMessage() );
+
+		$this->assertCount( 0, $transport->calls, 'No Zibal transaction may be requested for a paid order.' );
+		$this->assertSame( array(), $orders->events, 'The order must not be mutated.' );
+		$this->assertContains(
+			'warning|Refused to start a payment for an order that is already paid',
+			$audit->records
+		);
+	}
+
+	/**
+	 * M-04 must not break the normal path: an UNPAID order still requests,
+	 * saves the track id and returns the gateway URL.
+	 *
+	 * Input:    order 42, paid=false, 15000 IRT; /v1/request -> 100 + trackId 4949329093
+	 * Action:   start_payment( 42, CALLBACK )
+	 * Expected: start URL, one transport call, track id persisted
+	 * Actual:   see assertions below
+	 */
+	public function test_start_payment_still_requests_a_transaction_for_an_unpaid_order(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+			)
+		);
+		$orders = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, null, '09120000000' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$url = $processor->start_payment( 42, self::CALLBACK );
+
+		$this->assertSame( 'https://gateway.zibal.ir/start/4949329093', $url );
+		$this->assertCount( 1, $transport->calls );
+		$this->assertSame( 4949329093, $orders->orders[42]['track_id'] );
+	}
+
+	/**
 	 * Build one order row with an honestly typed `paid` flag.
 	 *
 	 * The shape is DECLARED rather than left to inference on purpose: a

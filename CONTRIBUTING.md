@@ -20,7 +20,7 @@ practical "how do I run it" companion.
 
 ```bash
 composer install
-composer check          # lint + PHPStan + PHPUnit, the same three gates CI runs
+composer check          # lint + phpcs + PHPStan + PHPUnit, the same gates CI runs
 ```
 
 `composer check` is the pre-push gate. If it exits non-zero, the branch is not
@@ -30,13 +30,37 @@ Individual gates:
 
 ```bash
 composer lint           # php -l over wp-content, tests, bin
+composer phpcs          # PHP_CodeSniffer against phpcs.xml.dist
 composer analyse        # PHPStan level 6
 composer test           # PHPUnit, --testsuite unit
 composer validate --strict --no-check-publish   # composer.json + lock sync
 ```
 
-CI runs all four on every push and every pull request, plus a Zibal sandbox
+CI runs all of these on every push and every pull request, plus a Zibal sandbox
 smoke test (`request -> verify -> inquiry` against Zibal's real sandbox).
+
+### The coding standard
+
+`phpcs.xml.dist` runs WordPress coding standards focused on the rules
+`AGENTS.md` §7 makes non-negotiable: nonce verification, input
+sanitisation, safe redirects, escaping, prepared SQL, and no direct database
+queries. It also covers `Generic.Files.OneObjectStructurePerFile`, which the
+test doubles in `tests/Support/wp-stubs.php` suppress.
+
+Two things to know before you "fix" a finding by deleting the rule:
+
+- **PHPCS exits with `errors + warnings`.** A warning fails the build exactly
+  like an error, so there is no soft tier.
+- **`phpcs.xml.dist` carries deliberate exclusions, each with its reasoning in
+  a comment.** They are measured decisions (for example, `ExceptionNotEscaped`
+  only fires on `throw`, and this codebase never prints an exception message;
+  the real unescaped-`echo` check, `OutputNotEscaped`, stays active). Read the
+  comment before widening one — and if you disagree, the comment is the thing
+  to argue with.
+
+The standards are registered through `<config name="installed_paths">` in the
+ruleset rather than `phpcs --config-set`, because the latter writes into
+`vendor/` and would be lost on the next `composer install`.
 
 ## Branches and pull requests
 
@@ -62,7 +86,7 @@ Skipping step 5 means you have not actually verified the merge.
 ### PR descriptions
 
 Use the PR template. For anything touching payment, auth or database schema,
-the description must carry the `AGENTS.md` §5 change gate as four explicit
+the description must carry the `AGENTS.md` §5 change gate as five explicit
 parts:
 
 1. **Problem statement**
@@ -159,19 +183,36 @@ suppressing the rule.
 
 ## Security rules that are not negotiable
 
-These come from `AGENTS.md` and are checked in review, not by CI:
+These come from `AGENTS.md`. Some are now enforced by `composer phpcs` in CI;
+the rest are enforced only by review, and are listed as such so nobody assumes
+a green build proves them.
+
+**Enforced by CI** (`phpcs.xml.dist` — WordPress security sniffs):
 
 - Escape all output per context: `esc_html()`, `esc_attr()`, `esc_url()`
-- Sanitize all input: `sanitize_text_field()`, `absint()`
-- Parameterize all SQL via `$wpdb->prepare()`
-- Nonce-verify every form/AJAX/REST action
+  (`WordPress.Security.EscapeOutput`)
+- Sanitize all input (`WordPress.Security.ValidatedSanitizedInput`)
+- Nonce-verify state-changing code
+  (`WordPress.Security.NonceVerification`)
+- Parameterize all SQL (`WordPress.DB.PreparedSQL`,
+  `PreparedSQLPlaceholders`)
+- Never write to the posts table directly (`WordPress.DB.DirectDatabaseQuery`)
+- No silenced error suppression (`WordPress.PHP.NoSilencedErrors`)
+
+**Enforced by review only** — no automated check exists for these:
+
+- `esc_url()` on every URL (partially covered above; the context rules are not)
 - Capability-check every privileged action (`current_user_can()`)
 - Never use `__return_true` as a `permission_callback`
-- Never write to the posts table directly — **HPOS is authoritative**, and all
-  order updates go through WooCommerce CRUD (`$order->update_status()`,
-  `$order->payment_complete()`)
+- Order updates go through WooCommerce CRUD
+  (`$order->update_status()`, `$order->payment_complete()`), never direct SQL
+  against order tables — the *absence* of `$wpdb` is visible in review, not
+  proven by a rule
 - Declare HPOS compatibility in the plugin main file:
   `FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true )`
+  — **no test covers this**; it is present in
+  `wp-content/plugins/bamero-zibal/bamero-zibal.php` and verified only by
+  reading the file
 
 ### Zibal-specific rules
 

@@ -19,14 +19,43 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 	private HttpTransport $transport;
 
+	private RateLimiter $rate_limiter;
+
 	/**
-	 * Both dependencies are optional and default to production behaviour:
-	 * WooCommerce constructs this class with no arguments.
+	 * M-01: attempts permitted from ONE client IP inside CALLBACK_WINDOW
+	 * seconds on the unauthenticated wc-api callback.
 	 *
-	 * @param AuditLogger|null  $audit     Injected by tests; defaults to WcAuditLogger/NullAuditLogger.
-	 * @param HttpTransport|null $transport Injected by tests; defaults to CurlTransport.
+	 * Deliberately generous. Iranian mobile carriers put many subscribers
+	 * behind one CGNAT address, so a tight per-IP budget would refuse
+	 * legitimate payers on a busy day - and a customer who cannot complete a
+	 * payment is a worse outcome than a bounded amount of extra work.
 	 */
-	public function __construct( ?AuditLogger $audit = null, ?HttpTransport $transport = null ) {
+	private const CALLBACK_IP_MAX = 60;
+
+	/**
+	 * M-01: attempts permitted against ONE order inside CALLBACK_WINDOW
+	 * seconds. This is the budget that actually matters for abuse: order ids
+	 * are enumerable, and each accepted hit on an unpaid order costs a DB read
+	 * plus, once trackId matches, an outbound call to Zibal /v1/verify.
+	 */
+	private const CALLBACK_ORDER_MAX = 20;
+
+	/** Shared fixed window for both budgets, in seconds. */
+	private const CALLBACK_WINDOW = 60;
+
+	/**
+	 * All three dependencies are optional and default to production
+	 * behaviour: WooCommerce constructs this class with no arguments.
+	 *
+	 * @param AuditLogger|null   $audit       Injected by tests; defaults to WcAuditLogger/NullAuditLogger.
+	 * @param HttpTransport|null $transport   Injected by tests; defaults to CurlTransport.
+	 * @param RateLimiter|null   $rate_limiter Injected by tests; defaults to TransientRateLimiter.
+	 */
+	public function __construct(
+		?AuditLogger $audit = null,
+		?HttpTransport $transport = null,
+		?RateLimiter $rate_limiter = null,
+	) {
 		$this->id                 = 'bamero_zibal';
 		$this->method_title       = __( 'Zibal (Bamero)', 'bamero-zibal' );
 		$this->method_description = __( 'Custom Zibal REST v1 payment gateway (HPOS compatible).', 'bamero-zibal' );
@@ -43,6 +72,12 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		$this->audit = $audit;
 
 		$this->transport = $transport ?? new CurlTransport();
+
+		// No function_exists() guard: attempt() is only ever reached from
+		// handle_wc_callback(), which is a WordPress web request, where
+		// transients are always available. The constructor must not decide
+		// differently from the call site.
+		$this->rate_limiter = $rate_limiter ?? new TransientRateLimiter( self::CALLBACK_WINDOW );
 
 		$this->title       = (string) $this->get_option( 'title', __( 'پرداخت اینترنتی زیبال', 'bamero-zibal' ) );
 		$this->description = (string) $this->get_option( 'description', __( 'پرداخت امن با کلیه کارت‌های عضو شتاب از طریق درگاه زیبال', 'bamero-zibal' ) );
@@ -112,6 +147,13 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 	}
 
 	public function handle_wc_callback(): void {
+		// M-01: cheapest check first. It needs no order lookup and no
+		// outbound call, so a flood is stopped before it costs anything.
+		$client_ip = $this->client_ip();
+		if ( ! $this->rate_limiter->attempt( 'ip:' . $client_ip, self::CALLBACK_IP_MAX ) ) {
+			$this->reject_rate_limited( 'client_ip', $client_ip );
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External gateway return verified server-side via Zibal /v1/verify.
 		$order_id = isset( $_GET['order_id'] ) ? absint( wp_unslash( $_GET['order_id'] ) ) : 0;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External gateway return verified server-side via Zibal /v1/verify.
@@ -120,6 +162,12 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		if ( $order_id <= 0 || $track_id <= 0 ) {
 			wp_safe_redirect( wc_get_checkout_url() );
 			exit;
+		}
+
+		// M-01 second budget, deliberately BEFORE wc_get_order(): a request
+		// this caller has already spent must not reach the database at all.
+		if ( ! $this->rate_limiter->attempt( 'order:' . $order_id, self::CALLBACK_ORDER_MAX ) ) {
+			$this->reject_rate_limited( 'order', (string) $order_id );
 		}
 
 		$order = wc_get_order( $order_id );
@@ -139,6 +187,57 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		}
 
 		wc_add_notice( __( 'پرداخت توسط درگاه زیبال تأیید نشد.', 'bamero-zibal' ), 'error' );
+		wp_safe_redirect( wc_get_checkout_url() );
+		exit;
+	}
+
+	/**
+	 * The TCP peer address, used as the per-client rate limit key.
+	 *
+	 * REMOTE_ADDR only - deliberately NOT X-Forwarded-For, which any client
+	 * can set for itself and which would therefore let an attacker choose a
+	 * fresh bucket per request, defeating the limit entirely.
+	 *
+	 * UNKNOWN: whether this store sits behind a reverse proxy or CDN. If it
+	 * does, every proxied request shares one REMOTE_ADDR and the per-IP
+	 * budget becomes a per-store budget, so CALLBACK_ORDER_MAX is what keeps
+	 * working. Recorded as an open question in docs/RELEASE-GATES.md.
+	 *
+	 * @return string Non-empty key. "unknown" when the SAPI supplied no
+	 *                address (CLI), so the bucket is still well defined.
+	 */
+	private function client_ip(): string {
+		$raw = isset( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+
+		return '' !== $raw ? $raw : 'unknown';
+	}
+
+	/**
+	 * Reject a request that exhausted its budget.
+	 *
+	 * Redirects rather than rendering a 429 body: handle_wc_callback()'s
+	 * contract is "always redirect, never echo", and a payer who somehow
+	 * trips the limit should land on checkout they can use instead of an
+	 * error page. The audit record is what makes the event observable -
+	 * H-02's whole point was that payment decisions leave a trace.
+	 *
+	 * @param string $scope Which budget was exhausted: client_ip or order.
+	 * @param string $key   The bucket value. Not a secret: no order key, no
+	 *                      trackId, no token - the AuditLogger contract
+	 *                      forbids those in $context.
+	 */
+	private function reject_rate_limited( string $scope, string $key ): void {
+		$this->audit->log(
+			'warning',
+			'Zibal callback rate limited',
+			array(
+				'scope' => $scope,
+				'key'   => $key,
+			)
+		);
+
 		wp_safe_redirect( wc_get_checkout_url() );
 		exit;
 	}

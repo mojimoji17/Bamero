@@ -15,7 +15,9 @@ declare(strict_types=1);
 namespace Bamero\Tests\Unit;
 
 use Bamero\Tests\Support\FakeTransport;
+use Bamero\Tests\Support\SpyAuditLogger;
 use Bamero\Tests\Support\WpStubs;
+use Bamero\Zibal\AuditLogger;
 use Bamero\Zibal\ZibalClient;
 use Bamero\Zibal\ZibalGateway;
 use PHPUnit\Framework\TestCase;
@@ -26,18 +28,40 @@ final class ZibalGatewayTest extends TestCase {
 	private const TRACK_ID = 4949329093;
 	private const ORDER_KEY = 'wc_order_testkey';
 
+	/** A documentation-range address, so no real host appears in the logs. */
+	private const CLIENT_IP = '203.0.113.7';
+
 	protected function setUp(): void {
 		WpStubs::reset();
 		$_GET = array();
+
+		$_SERVER['REMOTE_ADDR'] = self::CLIENT_IP;
 	}
 
 	protected function tearDown(): void {
 		WpStubs::reset();
 		$_GET = array();
+
+		unset( $_SERVER['REMOTE_ADDR'] );
 	}
 
-	private function gateway( ?FakeTransport $transport = null ): ZibalGateway {
-		return new ZibalGateway( null, $transport ?? new FakeTransport() );
+	private function gateway( ?FakeTransport $transport = null, ?AuditLogger $audit = null ): ZibalGateway {
+		return new ZibalGateway( $audit, $transport ?? new FakeTransport() );
+	}
+
+	/**
+	 * Run the callback to completion, which in this harness means until the
+	 * wp_safe_redirect() stub throws where the real code would have exited.
+	 *
+	 * @param ZibalGateway $gateway
+	 */
+	private function invoke_callback( ZibalGateway $gateway ): void {
+		try {
+			$gateway->handle_wc_callback();
+			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
+		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
+			// Redirect stood in for exit - expected.
+		}
 	}
 
 	/**
@@ -278,5 +302,179 @@ final class ZibalGatewayTest extends TestCase {
 
 		$this->assertSame( 'failure', $result['result'] );
 		$this->assertCount( 0, $transport->calls, 'A paid order must never reach Zibal /v1/request.' );
+	}
+
+	/**
+	 * M-01, first budget: one client cannot make the store do unlimited work.
+	 *
+	 * The requests carry no order_id at all, which is what a flood looks like -
+	 * garbage in, redirect out. They therefore consume only the per-IP budget
+	 * and never reach the order budget, so what is measured here is the flood
+	 * path in isolation.
+	 *
+	 * Input:    61 callbacks from IP 203.0.113.7 with no order_id
+	 * Action:   handle_wc_callback() x61
+	 * Expected: the first 60 are admitted silently; the 61st is rejected AND
+	 *           recorded with scope=client_ip; every one redirects to checkout
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_wc_callback_rejects_one_client_after_the_ip_budget(): void {
+		$audit   = new SpyAuditLogger();
+		$gateway = $this->gateway( null, $audit );
+
+		for ( $i = 0; $i < 60; $i++ ) {
+			$this->invoke_callback( $gateway );
+		}
+
+		$this->assertSame(
+			0,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'The first 60 requests are inside budget and must not be reported as rate limited.'
+		);
+
+		$this->invoke_callback( $gateway );
+
+		$this->assertSame(
+			1,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'The 61st request must be rejected and recorded.'
+		);
+		$this->assertSame(
+			'client_ip',
+			$audit->context_for( 'Zibal callback rate limited', 'scope' ),
+			'The IP budget is what must have fired.'
+		);
+		$this->assertSame(
+			self::CLIENT_IP,
+			$audit->context_for( 'Zibal callback rate limited', 'key' ),
+			'The record must name the offending client.'
+		);
+		$this->assertSame( 'warning', explode( '|', $audit->records[0] )[0], 'A rejection must be a warning, not an info line.' );
+
+		$this->assertContains(
+			WpStubs::$checkout,
+			WpStubs::$redirects,
+			'A rate-limited payer must still be redirected somewhere usable, not shown an error page.'
+		);
+		$this->assertSame(
+			0,
+			count( array_filter( WpStubs::$redirects, static fn ( string $u ): bool => str_contains( $u, 'order-received' ) ) ),
+			'Rate limiting must never produce an order-received redirect.'
+		);
+	}
+
+	/**
+	 * M-01, second budget - and the reason it exists.
+	 *
+	 * Every accepted hit on an unpaid order whose trackId matches costs one
+	 * outbound call to Zibal /v1/verify. Unbounded, that is amplification: a
+	 * caller with no credentials can make the store hammer its own payment
+	 * provider and risk being throttled by it.
+	 *
+	 * The transport is primed to FAIL so the order never becomes paid - which
+	 * keeps every request on the verify path instead of short-circuiting on
+	 * the idempotent replay.
+	 *
+	 * Input:    unpaid order 42 with matching trackId, /v1/verify -> 202,
+	 *           21 callbacks from one IP
+	 * Action:   handle_wc_callback() x21
+	 * Expected: exactly 20 outbound verify calls, not 21; the 21st is rejected
+	 *           with scope=order
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_wc_callback_bounds_outbound_verify_calls_per_order(): void {
+		$transport = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array( 'result' => 202 ),
+			)
+		);
+		$audit = new SpyAuditLogger();
+		$this->register_order( false, self::TRACK_ID );
+
+		$_GET['order_id'] = (string) self::ORDER_ID;
+		$_GET['trackId']  = (string) self::TRACK_ID;
+
+		$gateway = $this->gateway( $transport, $audit );
+
+		for ( $i = 0; $i < 20; $i++ ) {
+			$this->invoke_callback( $gateway );
+		}
+
+		$this->assertCount( 20, $transport->calls, 'The first 20 requests are inside the order budget.' );
+		$this->assertSame(
+			0,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'No request inside the budget may be reported as rate limited.'
+		);
+
+		$this->invoke_callback( $gateway );
+
+		$this->assertCount(
+			20,
+			$transport->calls,
+			'The 21st request must not reach Zibal. This count is the whole point of the order budget.'
+		);
+
+		$this->assertSame(
+			1,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'The 21st request must be rejected and recorded.'
+		);
+		$this->assertSame( 'order', $audit->context_for( 'Zibal callback rate limited', 'scope' ) );
+		$this->assertSame( (string) self::ORDER_ID, $audit->context_for( 'Zibal callback rate limited', 'key' ) );
+	}
+
+	/**
+	 * Exhausting one client's budget must not stop a different payer. This is
+	 * also why the key is REMOTE_ADDR and not an order id: an attacker who
+	 * could rotate the key would never fill any bucket.
+	 *
+	 * Input:    IP A exhausts its budget of 60; IP B then makes one request
+	 * Action:   handle_wc_callback() x61, changing $_SERVER['REMOTE_ADDR'] at 61
+	 * Expected: zero rate-limit records - IP B starts with its own budget
+	 * Actual:   see assertions below
+	 */
+	public function test_two_clients_do_not_share_a_budget(): void {
+		$audit   = new SpyAuditLogger();
+		$gateway = $this->gateway( null, $audit );
+
+		for ( $i = 0; $i < 60; $i++ ) {
+			$this->invoke_callback( $gateway );
+		}
+
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.9';
+		$this->invoke_callback( $gateway );
+
+		$this->assertSame(
+			0,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'A second client must have its own budget; one flooded IP must not lock out other payers.'
+		);
+	}
+
+	/**
+	 * The limit must not create false positives on the flow it exists to
+	 * protect. A paying customer reaching checkout once is not an attack.
+	 *
+	 * Input:    paid order 42 with its real trackId, one callback
+	 * Action:   handle_wc_callback()
+	 * Expected: order-received redirect reached, and NO rate-limit record
+	 * Actual:   see assertions below
+	 */
+	public function test_a_legitimate_callback_is_never_reported_as_rate_limited(): void {
+		$audit = new SpyAuditLogger();
+		$this->register_order( true, self::TRACK_ID );
+
+		$_GET['order_id'] = (string) self::ORDER_ID;
+		$_GET['trackId']  = (string) self::TRACK_ID;
+
+		$this->invoke_callback( $this->gateway( null, $audit ) );
+
+		$this->assertStringContainsString( 'order-received', WpStubs::first_redirect() ?? '' );
+		$this->assertSame(
+			0,
+			$audit->count_for( 'Zibal callback rate limited' ),
+			'A legitimate first callback must never be reported as rate limited.'
+		);
 	}
 }

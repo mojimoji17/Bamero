@@ -62,6 +62,14 @@ final class WpStubs {
 	public static array $option_overrides = array();
 
 	/**
+	 * Backing store for the get_transient()/set_transient() stubs.
+	 *
+	 * @var array<string, array{value: mixed, expires: int}> expires is a unix
+	 *      time; 0 means the transient never expires.
+	 */
+	public static array $transients = array();
+
+	/**
 	 * First URL redirected to - the one real code would have `exit`ed on.
 	 *
 	 * wp_safe_redirect() cannot actually exit (that would kill PHPUnit), so it
@@ -82,6 +90,7 @@ final class WpStubs {
 		self::$saves            = array();
 		self::$status_notes     = array();
 		self::$option_overrides = array();
+		self::$transients       = array();
 		self::$home             = 'https://store.test';
 		self::$checkout         = 'https://store.test/checkout/';
 	}

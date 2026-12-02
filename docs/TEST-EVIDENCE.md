@@ -197,6 +197,48 @@ GitHub هر دو فرم را رد می‌کرد. **جهش نگهبان جدید:
 
 **نکته دربارهٔ ترتیب دروازه‌ها:** `composer check` حالا چهار دروازه است (`lint`، `phpcs`، `analyse`، `test`) و `test_ci_workflow_runs_every_local_gate` تضمین می‌کند فهرست CI از فهرست محلی جدا نشود.
 
+## T-013 — پوشش مسیر HPOS/CRUD در `WooOrderGatewayAdapter` (شکافِ نام‌گذاری‌شدهٔ C-01)
+
+**Input:** پوششِ CIِ آخرین اجرای سبز: `WooOrderGatewayAdapter` برابر `Methods 20.00% (1/5)` و `Lines 73.91% (17/23)`.
+**Action:** ساخت `tests/Unit/WooOrderGatewayAdapterTest.php` (۱۰ تست) روی هر ۵ متد، و افزودن دو ثبتِ مشاهدَه به دوبلِ تست (`WpStubs::$saves` برای `WC_Order::save()` و `WpStubs::$status_notes` برای یادداشتِ وضعیت) + `get_status()` و `get_transaction_id()` روی دوبل.
+**Expected:** مسیرِ نوشتنِ سفارش (دقیقاً همان چیزی که ADR-001 قفل کرده) پوشش داده شود؛ هر سه جهشِ زیر باید build را بشکنند.
+**Actual:** محلی — `OK (99 tests, 442 assertions)` (پیش‌تر `89/421`)؛ `phpcs exit=0`؛ PHPStan `[OK] No errors`؛ lint روی ۳۷ فایل صفر خطا. CI — job پوششِ `46804944478` (روی PR #17؛ `headSha` با `git rev-parse HEAD` تطبیق داده شد) با **هر ۵ job سبز**.
+
+**مقایسهٔ اندازه‌گیری‌شده (همان روز، همان پیکربندی CI — دو اجرای مجزا، نه تخمین):**
+
+| | `main` `bc1f80d` ← run `46798682806` | PR #17 ← run `46804944478` |
+|---|---|---|
+| `WooOrderGatewayAdapter` | `Methods 20.00% (1/5)`، `Lines 73.91% (17/23)` | **`Methods 100.00% (5/5)`، `Lines 100.00% (23/23)`** |
+| Classes | `33.33% (3/9)` | `44.44% (4/9)` |
+| Methods | `66.67% (22/33)` | `78.79% (26/33)` |
+| Lines | `68.22% (264/387)` | `69.77% (270/387)` |
+| Suite | `OK (89 tests, 421 assertions)` | `OK (99 tests, 442 assertions)` |
+
+**هنوز پوشش‌داده‌نشده (صادقانه):** `CurlTransport` و `WcAuditLogger` هر دو **۰٪** و به‌همین دلیل در جدولِ per-class اصلاً ظاهر نمی‌شوند؛ هر دو `functions.php` کلاس نیستند و در جدول نیستند؛ به‌علاوه یک مетод در `RialConverter` (`50.00% (1/2)`)، یکی در `ThemeMetadata` (`66.67% (2/3)`) و یکی در `ZibalGateway` (`80.00% (4/5)`).
+
+**چرا این شکاف اهمیت دارد:** تنها متدِ پوشش‌داده‌شده، `get_order_summary()` بود — یعنی مجموعهٔ ثابت می‌کرد آداپتور **می‌تواند بخواند** و هیچ‌چیز دربارهٔ **نوشتن** نمی‌دانست، در حالی که ADR-001 و AGENTS.md §1/§4/§7 می‌گویند «همهٔ تغییرات سفارش فقط از طریق CRUD ووکامرس، بدون SQL مستقیم».
+
+**سه جهش (اثبات اینکه تستها واقعاً مسیر CRUD را می‌سنجهند):**
+
+| # | جهش تزریق‌شده | خروجی واقعی |
+|---|---|---|
+| A | `save_track_id()` متا را بنویسد اما `save()` را صدا نزند | `save_track_id() must call save(); WooCommerce persists meta only on save()` ← `phpunit exit=1` |
+| B | `mark_paid()` به‌جای `payment_complete()` از `update_status('completed', …)` استفاده کند | `the Zibal reference must reach the order as its transaction id` ← `phpunit exit=1` |
+| C | `require_order()` به‌جای استثنا، یک سفارشِ خالی برگرداند (بی‌صدایی) | ۲ شکست، از جمله `must throw when the order does not exist; a silent return would drop a payment decision.` ← `phpunit exit=1` |
+
+بازگردانیِ هر سه → `OK (10 tests, 21 assertions)` و `git diff` روی آداپتور خالی.
+
+**جهش B دقیقاً همان چیزی است که AGENTS.md §1 ممنوع کرده:** تغییر وضعیتِ سفارش با نوشتنِ مستقیمِ وضعیت به‌جای `$order->payment_complete()` — تست ثابت می‌کند این جایگزینیِ به‌ظاهر بی‌خطر رد می‌شود.
+
+**دو ایرادی که در همین دسته خودم وارد کردم و رفع شد:**
+
+1. **`var_export()` در پیامِ assertion** ← `phpcs` آن را `WordPress.PHP.DevelopmentFunctions.error_log_var_export` گزارش کرد و چون exit code = خطا + هشدار، build می‌شکست. جایگزین با `sprintf( …, get_debug_type( … ) )`.
+2. **`@dataProvider` در docblock** ← PHPUnit 11.5.58 آن را `PHPUnit test runner deprecation` اعلام کرد (در PHPUnit 12 حذف می‌شود). جایگزین با `#[DataProvider( 'unusableTrackIdProvider' )]`؛ پس از رفع، `--display-all-issues` هیچ خطایی نشان نمی‌دهد و خروجی دقیقاً `OK (99 tests, 442 assertions)` است.
+
+**نکتهٔ طراحی (چرا دوبل را باز کردم، نه `WC_Order` را):** `phpstan.neon` فایل `tests/Support/wp-stubs.php` را از تحلیل مستثنی می‌کند چون دوبلِ `WC_Order` را دوباره تعریف می‌کند؛ بنابراین هر دسترسی به پراپرتیِ اعلام‌نشده در `woocommerce-stubs` (مثل `status_log`) یا خطای PHPStan می‌شد یا مجبور می‌شدیم از APIِ واقعیِ ووکامرس فاصله بگیریم. راه‌حل: `get_status()` و `get_transaction_id()` (هر دو **اعلام‌شده در `woocommerce-stubs`**، به‌ترتیب خطوط 2114 و 33572) به دوبل اضافه شد، و `save()`/`update_status()` روی `WpStubs::$saves`/`$status_notes` ثبت می‌کنند تا تست بتواند «آیا پرسیست شد؟» را بپرسد.
+
+**نکتهٔ پوشش:** هیچ آستانه‌ای اجرا نمی‌شود و اینجا هم ادعایی دربارهٔ آن نمی‌شود — `AGENTS.md` §6 اجازهٔ اختراعِ baseline نمی‌دهد. اعداد بالا از job پوششِ CI خوانده شده‌اند، نه از این سمت.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

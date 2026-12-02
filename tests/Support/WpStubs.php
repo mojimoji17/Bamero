@@ -27,6 +27,24 @@ final class WpStubs {
 	/** @var array<int, \WC_Order> Registry served by wc_get_order(). */
 	public static array $orders = array();
 
+	/**
+	 * Order ids passed to WC_Order::save(), in call order.
+	 *
+	 * WooCommerce only persists meta when save() is called, and the double's
+	 * save() is a no-op - so without this record a test cannot tell an adapter
+	 * that persists from one that writes meta and drops it on the floor.
+	 *
+	 * @var list<int>
+	 */
+	public static array $saves = array();
+
+	/**
+	 * Notes passed to WC_Order::update_status(), in call order.
+	 *
+	 * @var list<string>
+	 */
+	public static array $status_notes = array();
+
 	/** Home URL returned by home_url(). */
 	public static string $home = 'https://store.test';
 
@@ -61,6 +79,8 @@ final class WpStubs {
 		self::$notices          = array();
 		self::$actions          = array();
 		self::$orders           = array();
+		self::$saves            = array();
+		self::$status_notes     = array();
 		self::$option_overrides = array();
 		self::$home             = 'https://store.test';
 		self::$checkout         = 'https://store.test/checkout/';

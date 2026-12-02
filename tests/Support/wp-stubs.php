@@ -237,6 +237,9 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		/** @var string */
 		private $order_key = 'wc_order_testkey';
 
+		/** @var string */
+		private $transaction_id = '';
+
 		/**
 		 * @param int|\WC_Order|null $order Order id (WooCommerce also accepts an
 		 *                                  order object or null; only the id form
@@ -305,6 +308,13 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		}
 
 		/**
+		 * @return string
+		 */
+		public function get_status() {
+			return $this->status;
+		}
+
+		/**
 		 * @return bool
 		 */
 		public function is_paid() {
@@ -343,7 +353,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		}
 
 		public function save(): void {
-			// Persisting is a no-op in memory.
+			// WooCommerce only persists meta when save() is called, so record
+			// the request: a test must be able to tell an adapter that persists
+			// from one that writes meta and silently drops it.
+			WpStubs::$saves[] = $this->id;
 		}
 
 		/**
@@ -351,10 +364,18 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		 * @return bool
 		 */
 		public function payment_complete( $transaction_id = '' ) {
-			$this->status       = 'completed';
-			$this->status_log[] = 'payment_complete:' . $transaction_id;
+			$this->status         = 'completed';
+			$this->transaction_id = (string) $transaction_id;
+			$this->status_log[]   = 'payment_complete:' . $transaction_id;
 
 			return true;
+		}
+
+		/**
+		 * @return string
+		 */
+		public function get_transaction_id() {
+			return $this->transaction_id;
 		}
 
 		/**
@@ -364,8 +385,9 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		 * @return bool
 		 */
 		public function update_status( $new_status, $note = '', $manual = false ) {
-			$this->status       = (string) $new_status;
-			$this->status_log[] = 'update_status:' . $new_status;
+			$this->status           = (string) $new_status;
+			$this->status_log[]     = 'update_status:' . $new_status;
+			WpStubs::$status_notes[] = (string) $note;
 
 			return true;
 		}

@@ -1,0 +1,117 @@
+<?xml version="1.0"?>
+<!--
+  Bamero PHP_CodeSniffer ruleset.
+
+  installed_paths is registered here rather than through the phpcs config-set
+  command, because that writes into vendor/squizlabs/php_codesniffer and would
+  be lost on every composer install. Declaring it in the ruleset is portable:
+  CI and a fresh clone resolve the same standards.
+
+  Paths are relative to the directory phpcs is invoked from (the repository
+  root).
+-->
+<ruleset name="Bamero">
+    <description>Bamero coding standard: WordPress security rules plus the Generic rules the existing phpcs:ignore annotations reference.</description>
+
+    <config name="installed_paths" value="vendor/wp-coding-standards/wpcs,vendor/phpcsstandards/phpcsutils,vendor/phpcsstandards/phpcsextra"/>
+
+    <file>wp-content</file>
+    <file>tests</file>
+    <file>bin</file>
+
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/node_modules/*</exclude-pattern>
+    <!-- Generated: languages/bamero.pot is produced by bin/make-pot.php. -->
+    <exclude-pattern>*/languages/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <!-- Show the sniff code alongside the message so a suppression can be
+         checked against the annotation that claims it. -->
+    <arg name="report" value="full"/>
+
+    <!--
+      Security rules. These are the ones AGENTS.md section 7 makes
+      non-negotiable, and the reason C-02 exists: ZibalGateway.php carries a
+      phpcs:ignore annotation for WordPress.Security.NonceVerification with
+      nothing installed that could tell whether that suppression is still
+      correct.
+    -->
+    <rule ref="WordPress.Security.NonceVerification"/>
+    <rule ref="WordPress.Security.ValidatedSanitizedInput"/>
+    <rule ref="WordPress.Security.SafeRedirect"/>
+    <rule ref="WordPress.Security.EscapeOutput"/>
+    <rule ref="WordPress.DB.PreparedSQL"/>
+    <rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+    <rule ref="WordPress.DB.DirectDatabaseQuery"/>
+    <rule ref="WordPress.PHP.DiscouragedPHPFunctions"/>
+    <rule ref="WordPress.PHP.NoSilencedErrors"/>
+    <rule ref="WordPress.WP.AlternativeFunctions"/>
+    <rule ref="WordPress.PHP.DevelopmentFunctions"/>
+
+    <!-- Referenced by the existing annotations in tests/Support/wp-stubs.php:
+         three classes deliberately share one file as test doubles. -->
+    <rule ref="Generic.Files.OneObjectStructurePerFile"/>
+
+    <!--
+      Deliberate exclusions. Each one is a measured decision, not a way to
+      make the build green; the reasoning is recorded here so a future reader
+      can challenge it.
+    -->
+
+    <!--
+      ExceptionNotEscaped fires on `throw new X( sprintf( ... ) )`. This
+      codebase never prints an exception message: ZibalGateway's catch blocks
+      pass literal __() strings to wc_add_notice(), which WooCommerce escapes
+      on display, and the messages are otherwise compared in tests.
+
+      Suppressing THIS code does not weaken the real check. WPCS reports
+      actual echo/print output under OutputNotEscaped (EscapeOutputSniff,
+      check_code_is_escaped() default) and ExceptionNotEscaped is used only
+      for throw statements - so unescaped echo is still an error.
+    -->
+    <rule ref="WordPress.Security.EscapeOutput">
+        <exclude name="WordPress.Security.EscapeOutput.ExceptionNotEscaped"/>
+    </rule>
+
+    <!--
+      file_get_contents() is flagged for every call, but the sniff cannot tell
+      a local read from a remote one. Audited: every use in this repository
+      reads a file inside the repo (theme templates, style.css, fixtures) -
+      grep for an http:// argument returns nothing. wp_remote_get() is for
+      remote URLs and would be wrong here.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions">
+        <exclude name="WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents"/>
+    </rule>
+
+    <!--
+      parse_url() vs wp_parse_url(): wp_parse_url() only differs on
+      malformed input across PHP versions. ZibalClient is deliberately free of
+      WordPress dependencies so it can be unit-tested without a runtime, and
+      it parses only URLs it built itself (is_valid_callback_url() is given a
+      constant template). Adopting wp_parse_url() would couple the client to
+      WordPress to buy nothing here. Revisit if it ever parses untrusted input.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions">
+        <exclude name="WordPress.WP.AlternativeFunctions.parse_url_parse_url"/>
+    </rule>
+
+    <!--
+      bin/ is a CLI development tool (bin/make-pot.php), guarded by
+      PHP_SAPI === 'cli'. It reads and writes the repository's own files and
+      prints a status line to stdout; WP_Filesystem and esc_html() do not
+      exist in that context and applying them would be wrong. The file also
+      carries a file-level phpcs:disable for EscapeOutput for the same reason.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_fwrite">
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_mkdir">
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents">
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+</ruleset>

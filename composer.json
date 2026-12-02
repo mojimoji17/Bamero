@@ -7,10 +7,13 @@
         "php": ">=8.2"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.5",
-        "phpstan/phpstan": "^2.3",
+        "php-stubs/woocommerce-stubs": "^11.3",
         "php-stubs/wordpress-stubs": "^6.7",
-        "php-stubs/woocommerce-stubs": "^11.3"
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^11.5",
+        "squizlabs/php_codesniffer": "^3.10",
+        "symfony/yaml": "^7.3",
+        "wp-coding-standards/wpcs": "^3.1"
     },
     "autoload": {
         "psr-4": {
@@ -26,24 +29,30 @@
     },
     "scripts": {
         "lint": "find wp-content tests bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
+        "phpcs": "php vendor/bin/phpcs --no-colors",
         "analyse": "php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
         "test": "php vendor/bin/phpunit --testsuite unit",
         "check": [
             "@lint",
+            "@phpcs",
             "@analyse",
             "@test"
         ]
     },
     "scripts-descriptions": {
-        "lint": "php -l every PHP file under wp-content/ and tests/.",
-        "analyse": "PHPStan level 6 against wp-content/ and tests/.",
+        "lint": "php -l every PHP file under wp-content/, tests/ and bin/.",
+        "phpcs": "PHP_CodeSniffer against phpcs.xml.dist (WordPress security sniffs). Exit code is errors + warnings, so any finding fails.",
+        "analyse": "PHPStan level 6 against wp-content/, tests/ and bin/.",
         "test": "Run the PHPUnit unit suite (tests/Unit).",
-        "check": "Full local gate: lint, then static analysis, then unit tests."
+        "check": "Full local gate: lint, then coding standard, then static analysis, then unit tests."
     },
     "config": {
         "platform": {
             "php": "8.2.28"
         },
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
     }
 }

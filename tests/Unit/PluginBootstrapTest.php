@@ -187,6 +187,63 @@ final class PluginBootstrapTest extends TestCase {
 	}
 
 	/**
+	 * False-green guard (found the hard way, 2026-12-02).
+	 *
+	 * composer.json PSR-4 maps Bamero\Zibal\ -> includes/, so PHPUnit can
+	 * autoload EVERY file in that directory. A `defined( 'ABSPATH' ) || exit;`
+	 * guard - correct in a WordPress entry file - therefore terminates the
+	 * PHPUnit process with exit code 0 the moment such a class is loaded.
+	 *
+	 * Observed: PaymentProcessorTest gained `AuditLogger $audit = new
+	 * NullAuditLogger()`; NullAuditLogger.php carried the guard; PHPUnit printed
+	 * its banner, autoloaded the file, exited, and the suite reported
+	 * `exit=0` having run ZERO tests. Only an external summary check could
+	 * catch it (see .github/workflows/ci.yml), so this test removes the cause.
+	 *
+	 * Entry files (bamero-zibal.php, bamero-commerce.php) are NOT scanned:
+	 * they are not PSR-4 mapped, are never autoloaded, and the guard is
+	 * correct and required there.
+	 */
+	public function test_autoloadable_includes_files_never_call_exit(): void {
+		// Files allowed to keep the guard. ZibalGateway.php extends
+		// WC_Payment_Gateway and is never referenced by a unit test.
+		$exceptions = array( 'ZibalGateway.php' );
+
+		$problems = array();
+		$scanned  = 0;
+
+		$roots = glob( $this->repo_root() . '/wp-content/plugins/*' );
+		$this->assertIsArray( $roots );
+
+		foreach ( $roots as $plugin_dir ) {
+			foreach ( glob( $plugin_dir . '/includes/*.php' ) ?: array() as $file ) {
+				++$scanned;
+				$code = (string) file_get_contents( $file );
+
+				if ( ! str_contains( $code, "defined( 'ABSPATH' ) || exit" ) ) {
+					continue;
+				}
+
+				if ( in_array( basename( $file ), $exceptions, true ) ) {
+					continue;
+				}
+
+				$problems[] = str_replace( $this->repo_root() . '/', '', $file );
+			}
+		}
+
+		$this->assertGreaterThan( 0, $scanned, 'No includes/*.php files were scanned.' );
+
+		$this->assertSame(
+			array(),
+			$problems,
+			"ABSPATH exit guard in an autoloadable class file - PHPUnit will die with exit code 0 and report a false green:\n"
+				. implode( "\n", $problems )
+				. "\nDrop the guard (entry files keep theirs) or add the file to \$exceptions with a reason."
+		);
+	}
+
+	/**
 	 * Each plugin directory must be a real plugin: an entry file at its root
 	 * that loads every file under its own includes/ directory.
 	 */

@@ -16,6 +16,7 @@ final class PaymentProcessor {
 	public function __construct(
 		private readonly ZibalClient $client,
 		private readonly OrderGatewayPort $orders,
+		private readonly AuditLogger $audit = new NullAuditLogger(),
 	) {
 	}
 
@@ -48,23 +49,61 @@ final class PaymentProcessor {
 
 		$this->orders->save_track_id( $order_id, $track_id );
 
+		$this->audit->log(
+			'info',
+			'Zibal transaction requested',
+			array(
+				'order_id'     => $order_id,
+				'amount_rial'  => $amount_rial,
+				'track_id'     => $track_id,
+			)
+		);
+
 		return $this->client->start_url( $track_id );
 	}
 
 	/**
 	 * Handle a Zibal callback deterministically and idempotently.
 	 *
+	 * H-01: the trackId check MUST run before any "already paid" answer.
+	 * Previously the paid shortcut returned true first, so a caller who knew
+	 * only an order id was told "yes" for any already-paid order, and
+	 * ZibalGateway::handle_wc_callback() then 302-redirected to
+	 * get_checkout_order_received_url() — whose query string carries that
+	 * order's secret key. trackId now gates every answer, including the
+	 * idempotent replay one, so a legitimate repeat callback (same order,
+	 * same trackId) still short-circuits without re-verifying.
+	 *
 	 * @throws \InvalidArgumentException On trackId mismatch.
 	 */
 	public function handle_callback( int $order_id, int $track_id ): bool {
 		$order = $this->orders->get_order_summary( $order_id );
 
-		if ( $order['paid'] ) {
-			return true;
+		if ( null === $order['track_id'] || $order['track_id'] !== $track_id ) {
+			$this->audit->log(
+				'warning',
+				'Zibal callback rejected: trackId does not match order',
+				array(
+					'order_id' => $order_id,
+					'track_id' => $track_id,
+					'paid'     => $order['paid'],
+				)
+			);
+
+			throw new \InvalidArgumentException( 'trackId does not match order' );
 		}
 
-		if ( null === $order['track_id'] || $order['track_id'] !== $track_id ) {
-			throw new \InvalidArgumentException( 'trackId does not match order' );
+		if ( $order['paid'] ) {
+			$this->audit->log(
+				'info',
+				'Zibal callback replayed for an already-paid order',
+				array(
+					'order_id' => $order_id,
+					'track_id' => $track_id,
+				)
+			);
+
+			return true;
 		}
 
 		$response = $this->client->verify( $track_id );
@@ -73,6 +112,16 @@ final class PaymentProcessor {
 			$ref_number = ZibalClient::response_int( $response, 'refNumber' );
 			$this->orders->mark_paid( $order_id, null !== $ref_number ? (string) $ref_number : (string) $track_id );
 
+			$this->audit->log(
+				'info',
+				'Zibal payment verified; order marked paid',
+				array(
+					'order_id'    => $order_id,
+					'track_id'    => $track_id,
+					'ref_number'  => $ref_number,
+				)
+			);
+
 			return true;
 		}
 
@@ -80,6 +129,16 @@ final class PaymentProcessor {
 		$this->orders->mark_failed(
 			$order_id,
 			sprintf( 'Zibal verify failed (result: %s)', null === $result ? 'unknown' : (string) $result )
+		);
+
+		$this->audit->log(
+			'warning',
+			'Zibal verify failed; order marked failed',
+			array(
+				'order_id' => $order_id,
+				'track_id' => $track_id,
+				'result'   => $result,
+			)
 		);
 
 		return false;

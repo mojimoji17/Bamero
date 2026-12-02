@@ -15,7 +15,9 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 	private string $merchant_id = 'zibal';
 
-	public function __construct() {
+	private AuditLogger $audit;
+
+	public function __construct( ?AuditLogger $audit = null ) {
 		$this->id                 = 'bamero_zibal';
 		$this->method_title       = __( 'Zibal (Bamero)', 'bamero-zibal' );
 		$this->method_description = __( 'Custom Zibal REST v1 payment gateway (HPOS compatible).', 'bamero-zibal' );
@@ -23,6 +25,13 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 		$this->init_form_fields();
 		$this->init_settings();
+
+		// Default to the WooCommerce logger in a real store; the Null logger
+		// keeps unit tests and CLI tooling free of a WC dependency.
+		if ( null === $audit ) {
+			$audit = function_exists( 'wc_get_logger' ) ? new WcAuditLogger() : new NullAuditLogger();
+		}
+		$this->audit = $audit;
 
 		$this->title       = (string) $this->get_option( 'title', __( 'پرداخت اینترنتی زیبال', 'bamero-zibal' ) );
 		$this->description = (string) $this->get_option( 'description', __( 'پرداخت امن با کلیه کارت‌های عضو شتاب از طریق درگاه زیبال', 'bamero-zibal' ) );
@@ -126,7 +135,8 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 	private function create_processor(): PaymentProcessor {
 		return new PaymentProcessor(
 			new ZibalClient( $this->merchant_id, new CurlTransport() ),
-			new WooOrderGatewayAdapter()
+			new WooOrderGatewayAdapter(),
+			$this->audit,
 		);
 	}
 }

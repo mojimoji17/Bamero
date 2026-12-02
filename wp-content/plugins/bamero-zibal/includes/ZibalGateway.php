@@ -81,7 +81,21 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 		$this->title       = (string) $this->get_option( 'title', __( 'پرداخت اینترنتی زیبال', 'bamero-zibal' ) );
 		$this->description = (string) $this->get_option( 'description', __( 'پرداخت امن با کلیه کارت‌های عضو شتاب از طریق درگاه زیبال', 'bamero-zibal' ) );
-		$merchant          = trim( (string) $this->get_option( 'merchant', 'zibal' ) );
+
+		// M-02 (sanitization half). AGENTS.md §7 requires every input to be
+		// sanitized; this was read with trim() alone.
+		//
+		// Honest threat model: merchant_id is NEVER echoed to HTML (verified -
+		// it appears only in ZibalClient payloads) and CurlTransport sends it
+		// through json_encode(), so there is no injection to exploit today.
+		// This is compliance plus defence in depth for a value that would be
+		// dangerous if it were ever logged raw or rendered later.
+		//
+		// Deliberately NOT validated against a merchant-ID pattern. Rejecting an
+		// unrecognised value by falling back to 'zibal' would quietly route
+		// PRODUCTION payments to the sandbox merchant - a worse failure than a
+		// value Zibal rejects itself with result 102. Sanitize, never redirect.
+		$merchant          = sanitize_text_field( (string) $this->get_option( 'merchant', 'zibal' ) );
 		$this->merchant_id = '' !== $merchant ? $merchant : 'zibal';
 
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );

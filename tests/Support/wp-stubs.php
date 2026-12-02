@@ -120,15 +120,22 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 	}
 }
 
-// --- M-01: rate limiting -------------------------------------------------
+// --- M-01 rate limiting, M-02 option sanitization --------------------------
 
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	/**
 	 * Deliberately narrower than WordPress' own implementation: it strips
-	 * markup and collapses whitespace, which is all the rate limit key needs.
-	 * wp-includes/formatting.php does considerably more. Nothing in this
-	 * repository may assert that WordPress sanitisation happened - only that
-	 * the gateway passed its input through the function WordPress provides.
+	 * markup and collapses whitespace runs to a single space, then trims.
+	 * wp-includes/formatting.php does considerably more (invalid UTF-8,
+	 * percent-encoded octets, octet stripping).
+	 *
+	 * Used by M-01 for the rate limit key and by M-02 for the merchant
+	 * option, so both halves of that behaviour are reproduced here.
+	 *
+	 * Nothing in this repository may assert that WordPress sanitisation
+	 * happened - only that the gateway passed its input through the
+	 * function WordPress provides. A test asserting the OUTPUT of this
+	 * stub is asserting the stub, not WordPress.
 	 *
 	 * @param string $str
 	 *
@@ -136,8 +143,9 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	 */
 	function sanitize_text_field( string $str ): string {
 		$stripped = preg_replace( '/<[^>]*>/', '', $str );
+		$collapsed = preg_replace( '/[\r\n\t ]+/', ' ', null === $stripped ? $str : $stripped );
 
-		return trim( null === $stripped ? $str : $stripped );
+		return trim( null === $collapsed ? $str : $collapsed );
 	}
 }
 

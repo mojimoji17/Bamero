@@ -1,0 +1,90 @@
+name: Bug report
+description: Report a defect in Bamero (theme, payment flow, checkout, CI).
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, check whether this is already tracked in
+        `docs/RELEASE-GATES.md` — that file is the authoritative backlog, and
+        every item carries an ID (`H-01`, `M-04`, `C-08`, …).
+
+        **Do not guess.** If you cannot observe something, write
+        `UNKNOWN: <what>` rather than approximating it (AGENTS.md §8).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Payment / Zibal
+        - Checkout / WooCommerce
+        - Theme / templates
+        - Tests / CI
+        - Docs
+        - Security
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: backlog_id
+    attributes:
+      label: Backlog ID
+      description: If this is already tracked in docs/RELEASE-GATES.md, cite its ID (e.g. M-07). Leave blank if new.
+      placeholder: "M-07"
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: Observed behaviour only — not a hypothesis about the cause.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Exact values, request, or command. Include the order id, trackId, or URL shape if relevant.
+      placeholder: |
+        Input:
+        Action:
+        Expected:
+        Actual:
+    validations:
+      required: true
+
+  - type: input
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Log path, CI run id, screenshot reference, or command output. Write "UNKNOWN: <what>" if none exists yet.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Blocker (payment or security)
+        - Major
+        - Minor
+        - Cosmetic
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Staging URL / PHP version / WooCommerce version if known. Note that staging details are currently UNKNOWN for most contributors.

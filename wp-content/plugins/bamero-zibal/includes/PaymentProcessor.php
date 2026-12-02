@@ -23,11 +23,26 @@ final class PaymentProcessor {
 	/**
 	 * Initiate a Zibal payment for an order and return the gateway redirect URL.
 	 *
+	 * M-04: refuses an order that is already settled, so a replayed checkout
+	 * submission (double click, stale cart, crafted POST) can never ask Zibal
+	 * for a second amount against a paid order.
+	 *
 	 * @throws \InvalidArgumentException On invalid amount, currency, or callback URL.
-	 * @throws \RuntimeException         When Zibal rejects the request.
+	 * @throws \RuntimeException         When the order is already paid, or Zibal rejects the request.
 	 */
 	public function start_payment( int $order_id, string $callback_url ): string {
-		$order       = $this->orders->get_order_summary( $order_id );
+		$order = $this->orders->get_order_summary( $order_id );
+
+		if ( $order['paid'] ) {
+			$this->audit->log(
+				'warning',
+				'Refused to start a payment for an order that is already paid',
+				array( 'order_id' => $order_id )
+			);
+
+			throw new \RuntimeException( sprintf( 'Order #%d is already paid', $order_id ) );
+		}
+
 		$amount_rial = RialConverter::to_rial( $order['amount'], $order['currency'] );
 
 		$response = $this->client->request_transaction(

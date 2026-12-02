@@ -33,6 +33,16 @@ final class ThemeStructureTest extends TestCase {
 		'404.html',
 	);
 
+	/** @var list<string> */
+	private const WOO_TEMPLATES = array(
+		'single-product.html',
+		'archive-product.html',
+		'product-search-results.html',
+		'page-cart.html',
+		'page-checkout.html',
+		'order-confirmation.html',
+	);
+
 	protected function setUp(): void {
 		self::$root = dirname( __DIR__, 2 );
 	}
@@ -75,6 +85,43 @@ final class ThemeStructureTest extends TestCase {
 		}
 	}
 
+	public function test_woocommerce_block_templates_exist(): void {
+		$present = self::glob_files( self::THEME . '/templates', '.html' );
+		$names   = array_map( static fn( string $p ): string => basename( $p ), $present );
+
+		foreach ( self::WOO_TEMPLATES as $required ) {
+			$this->assertContains(
+				$required,
+				$names,
+				"Missing templates/{$required}. Filenames come from docs/WOO-TEMPLATES-RESEARCH.md; note cart/checkout/order-received do NOT exist upstream - they are page-cart/page-checkout/order-confirmation."
+			);
+		}
+	}
+
+	public function test_woocommerce_templates_are_pure_html_block_templates(): void {
+		// Provenance: these are verbatim copies of woocommerce/woocommerce
+		// trunk (see docs/WOO-TEMPLATES-RESEARCH.md). This asserts only what
+		// is checkable offline - that each is a block template and carries no
+		// embedded PHP. Byte-identity with upstream needs network access and
+		// is NOT asserted here.
+		foreach ( self::WOO_TEMPLATES as $name ) {
+			$path = self::path( self::THEME . '/templates/' . $name );
+			$this->assertFileExists( $path );
+
+			$html = (string) file_get_contents( $path );
+			$this->assertStringContainsString(
+				'wp:',
+				$html,
+				"{$name} does not look like a block template."
+			);
+			$this->assertDoesNotMatchRegularExpression(
+				'/<\?(php|=)/',
+				$html,
+				"{$name} is an HTML block template; PHP must not be embedded in it."
+			);
+		}
+	}
+
 	public function test_template_part_references_resolve_to_files(): void {
 		$parts = array_map(
 			static fn( string $p ): string => basename( $p, '.html' ),
@@ -83,13 +130,24 @@ final class ThemeStructureTest extends TestCase {
 
 		foreach ( self::glob_files( self::THEME . '/templates', '.html' ) as $template ) {
 			$html = (string) file_get_contents( self::path( $template ) );
-			preg_match_all( '/wp:template-part\s+\{"slug":"([a-z0-9_-]+)"/', $html, $m );
+			preg_match_all( '/wp:template-part\s+\{([^}]*)\}/', $html, $m );
 
-			foreach ( $m[1] as $slug ) {
+			foreach ( $m[1] as $attrs ) {
+				if ( str_contains( $attrs, '"theme"' ) ) {
+					// A "theme" key makes WordPress resolve the part from that
+					// theme (WooCommerce ships its own checkout-header), so it
+					// must NOT exist in ours.
+					continue;
+				}
+
+				if ( ! preg_match( '/"slug":"([a-z0-9_-]+)"/', $attrs, $slug ) ) {
+					continue;
+				}
+
 				$this->assertContains(
-					$slug,
+					$slug[1],
 					$parts,
-					"{$template} references template part \"{$slug}\" but parts/{$slug}.html does not exist."
+					"{$template} references template part \"{$slug[1]}\" but parts/{$slug[1]}.html does not exist."
 				);
 			}
 		}

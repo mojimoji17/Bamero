@@ -86,7 +86,19 @@ jobs:
       - name: Install dependencies
         run: composer install $COMPOSER_FLAGS
       - name: Run unit tests with coverage report
-        run: vendor/bin/phpunit --testsuite unit --coverage-text
+        run: |
+          set -o pipefail
+          vendor/bin/phpunit --testsuite unit --coverage-text 2>&1 | tee phpunit.out
+          # False-green guard. A process exit inside any autoloaded file - the
+          # classic case is a `defined( 'ABSPATH' ) || exit;` guard in an
+          # includes/*.php class that PHPUnit loads - terminates PHPUnit right
+          # after the banner with exit code 0. Without this check the job would
+          # report success having executed ZERO tests.
+          if ! grep -qE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out; then
+            echo "::error::PHPUnit printed no 'OK (N tests, N assertions)' summary. The process exited early and zero tests ran. This is a false green, not a pass."
+            exit 1
+          fi
+          echo "Confirmed: $(grep -oE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out)"
 
   zibal-sandbox-smoke:
     name: Zibal sandbox smoke (request -> verify -> inquiry)

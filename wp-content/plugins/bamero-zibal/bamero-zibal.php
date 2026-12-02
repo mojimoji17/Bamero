@@ -55,6 +55,8 @@ add_action(
 			__DIR__ . '/includes/AuditLogger.php',
 			__DIR__ . '/includes/NullAuditLogger.php',
 			__DIR__ . '/includes/WcAuditLogger.php',
+			__DIR__ . '/includes/RateLimiter.php',
+			__DIR__ . '/includes/TransientRateLimiter.php',
 			__DIR__ . '/includes/ZibalGateway.php',
 		);
 

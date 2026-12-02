@@ -120,6 +120,74 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 	}
 }
 
+// --- M-01: rate limiting -------------------------------------------------
+
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	/**
+	 * Deliberately narrower than WordPress' own implementation: it strips
+	 * markup and collapses whitespace, which is all the rate limit key needs.
+	 * wp-includes/formatting.php does considerably more. Nothing in this
+	 * repository may assert that WordPress sanitisation happened - only that
+	 * the gateway passed its input through the function WordPress provides.
+	 *
+	 * @param string $str
+	 *
+	 * @return string
+	 */
+	function sanitize_text_field( string $str ): string {
+		$stripped = preg_replace( '/<[^>]*>/', '', $str );
+
+		return trim( null === $stripped ? $str : $stripped );
+	}
+}
+
+if ( ! function_exists( 'set_transient' ) ) {
+	/**
+	 * Stores into WpStubs::$transients with a real expiry, so a test can prove
+	 * a window both resets on elapsed time AND survives while it has not
+	 * elapsed. A plain array without expiry would prove neither.
+	 *
+	 * @param string $transient
+	 * @param mixed  $value
+	 * @param int    $expiration Seconds; 0 = never expires.
+	 *
+	 * @return bool
+	 */
+	function set_transient( string $transient, mixed $value, int $expiration = 0 ): bool {
+		WpStubs::$transients[ $transient ] = array(
+			'value'   => $value,
+			'expires' => $expiration > 0 ? time() + $expiration : 0,
+		);
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'get_transient' ) ) {
+	/**
+	 * Returns false for a missing OR expired transient, matching WordPress.
+	 *
+	 * @param string $transient
+	 *
+	 * @return mixed
+	 */
+	function get_transient( string $transient ): mixed {
+		$entry = WpStubs::$transients[ $transient ] ?? null;
+
+		if ( null === $entry ) {
+			return false;
+		}
+
+		if ( $entry['expires'] > 0 && $entry['expires'] <= time() ) {
+			unset( WpStubs::$transients[ $transient ] );
+
+			return false;
+		}
+
+		return $entry['value'];
+	}
+}
+
 /**
  * Concrete test double for WooCommerce's abstract WC_Payment_Gateway.
  *

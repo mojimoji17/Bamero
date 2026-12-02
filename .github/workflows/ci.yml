@@ -34,7 +34,7 @@ jobs:
           php-version: '8.2'
           coverage: none
       - name: Lint all PHP files
-        run: find wp-content tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find wp-content tests bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
   phpstan:
     name: PHPStan (level 6)

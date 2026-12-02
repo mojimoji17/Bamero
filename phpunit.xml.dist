@@ -14,4 +14,12 @@
              WordPress/WooCommerce runtime exists. Not declared yet so that
              `vendor/bin/phpunit` never resolves an empty suite. -->
     </testsuites>
+    <!-- Scope for code coverage: production code only (tests/ live outside
+         wp-content). CI supplies the pcov driver; the composer test script does
+         not request coverage so it stays runnable without one. -->
+    <source>
+        <include>
+            <directory suffix=".php">wp-content</directory>
+        </include>
+    </source>
 </phpunit>

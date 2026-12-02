@@ -1,6 +1,7 @@
 # BAMERO — Release Engineering & Gate 0 Project Definition
 
-Status: **Gate 0 Partially Complete (Blocked items isolated; unblocked foundation/CI work ready for Gate 1)**  
+Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to `main` (exit criteria NOT yet met) · Gate 4 DEFERRED (ADR-005) · Gates 5–6 not started · Release NOT approved**  
+Last audited: `df64413` (2026-12-01) — see "Known gaps" below.  
 Authority: `AGENTS.md` (v2.1.0), `SECURITY.md`
 
 ---
@@ -39,6 +40,44 @@ Every Gate transition requires verifiable evidence (`AGENTS.md` §6: Input / Act
 | **Gate 2 — Core Commerce** | WooCommerce + HPOS + Block/Child theme baseline | `wp-content/themes/` (Block + Child RTL), WC product/stock/tax/shipping config, HPOS active | `wp wc cot sync --status` reports no pending orders; checkout P95 & error targets measurable on staging | Restore pre-change DB snapshot + `git revert` | WP/WC Eng |
 | **Gate 3 — Payment** | Custom Zibal WooCommerce gateway + REST callback | `bamero-zibal.php` (HPOS compat), `WC_Payment_Gateway`, idempotent callback, CRUD order updates, audit log | Real `merchant="zibal"` staging flow (pay, fail, cancel, duplicate concurrent callback, inquiry) passes with evidence | Disable gateway in WC + `git revert` + reconcile pending orders via `inquiry()` `status` | Payment Eng + Owner approval (`AGENTS.md` §5) |
 | **Gate 4 — Identity** | Approved auth plugin (`bamero-auth`) | `wp-content/plugins/bamero-auth/` implementing approved ADR-005, rate limiting, atomic OTP, non-`__return_true` REST permissions | Parallel OTP race test (1 succeeds), rate-limit test, session/nonce/capability review pass | Disable `bamero-auth` + `git revert` | Security/Backend Eng + Owner approval (`AGENTS.md` §5) |
-| **Gate 5 — Quality** | End-to-end verification & performance/security gates | `tests/Integration/`, UAT sign-off, load test (`Checkout P95 < 3s`, `Add-to-cart error < 0.5%`), security audit | Zero critical/high security findings; P95/error targets met on staging; UAT signed off | Hold release; fix & re-verify before Gate 6 | QA / Security / Principal Eng |
+| **Gate 5 — Quality** | End-to-end verification & performance/security gates | `tests/Integration/` **plus re-adding the `integration` testsuite to `phpunit.xml.dist`** (deliberately removed — the directory did not exist), UAT sign-off, load test (`Checkout P95 < 3s`, `Add-to-cart error < 0.5%`), security audit | Zero critical/high security findings; P95/error targets met on staging; UAT signed off | Hold release; fix & re-verify before Gate 6 | QA / Security / Principal Eng |
 | **Gate 6 — Production Readiness** | Operational safety before traffic | Verified backup & **tested restore**, monitoring & alerting, Zibal IP-restricted token, `DISALLOW_FILE_EDIT=true`, uploads PHP block, Runbook | Executed restore drill succeeds; alerts fire in test; all `README.md` Deployment Gate items verified | Keep production in maintenance; do not cut over | DevOps / Release Eng |
 | **Gate 7 — Go-Live** | Controlled cutover & hypercare | Change freeze, tagged release, production smoke test, hypercare monitoring | Post-deploy smoke test passes; HPOS sync clean; P95 & error metrics stable through hypercare | Maintenance mode -> restore pre-deploy DB -> `git` revert tag -> `wp wc cot sync --status` -> smoke test | Release Manager + Owner (`AGENTS.md` §9) |
+
+---
+
+## 4. Known gaps (repository audit, 2026-12-01, tip `df64413`)
+
+Audit scope per AGENTS.md §1/§6: source, tests, CI, docs, TODO/FIXME, PHPCS annotations, open issues/PRs/branches, stubs, mocks, runtime/integration/deployment gaps.
+**Backlog is not empty — Project Completion is NOT declared.**
+
+### Closed in this audit
+| ID | Item | Fix |
+|---|---|---|
+| B-01 | `Bamero\Commerce\RialConverter` was never loaded in WordPress → checkout always failed silently | PR #4 (`df64413`) |
+| B-02 | `composer.lock` never committed → non-reproducible CI builds | PR #4 |
+| B-03 | No test covered the WordPress runtime load path | PR #4 |
+| L-01 | `phpunit.xml.dist` declared a non-existent `tests/Integration` suite | PR #4 |
+| L-03 | Dangling `Bamero\Auth\` PSR-4 mapping | PR #4 |
+| L-07 | Duplicated, permissive test doubles | PR #4 |
+| C-07 | No composer scripts | PR #4 |
+| L-02 | `TEST-EVIDENCE.md` reported `23 tests, 52 assertions` (real: 52/127) | PR #5 |
+| L-04 | 4 files space-indented, rest tab-indented | PR #5 |
+| L-06 | `RELEASE-GATES.md` status stale ("Gate 0 Partially") | PR #5 |
+| C-05 | Actions referenced by mutable tag | PR #5 |
+| C-06 | No `composer validate` / no dependency cache in CI | PR #5 |
+| C-03 | No `.github/dependabot.yml` (version updates only) | PR #5 |
+
+> **Note on SHAs:** batches are **squash**-merged, so the individual branch commits are *not* reachable from `main` (`git merge-base --is-ancestor 41594c2 main` → false). Evidence is therefore cited by **PR number and squash commit**, which is what `main`'s history actually contains.
+
+### Still open (executable without a human)
+- **Security** — H-01 unauthenticated order-key disclosure on an already-paid callback (`ZibalGateway::handle_wc_callback()` returns before the `trackId` check); H-02 no payment audit log (`wc_get_logger` absent, Gate 3 deliverable); M-01 callback rate limiting; M-02 unsanitized `merchant` option defaulting to sandbox `zibal`; M-04 no already-paid guard in `start_payment()`; M-06 `inquiry()`/`inquiry_is_paid()` implemented and tested but never wired (no reconciliation); M-07 30s cURL timeout inside synchronous checkout vs the P95 < 3s target.
+- **CI / deps** — C-01 coverage now **measured** on every run: `Lines 36.51% (115/315)`, `Methods 48.39%`, `Classes 14.29%` (run `46774157802`); still no enforced threshold — and the whole uncovered remainder is `ZibalGateway`, `WooOrderGatewayAdapter`, `CurlTransport` and both `functions.php`. C-02 `phpcs:ignore` annotations exist with no PHP_CodeSniffer installed; C-04 `phpstan ^1.12` is ~500 days stale (2.3.7 available), `wordpress-stubs ^6.7`, `woocommerce-stubs ^9.6` behind.
+- **Docs / DX** — C-08 `CONTRIBUTING.md`, `CHANGELOG.md`, PR/issue templates; L-05 `SECURITY.md` describes a Zibal access token the code does not use.
+- **Theme (Gate 2 exit)** — L-10 only `templates/index.html` exists: no `single`/`page`/`archive`/`search`/`404` and **no WooCommerce templates** (`archive-product`, `single-product`, `cart`, `checkout`, `order-received`); L-08 missing `languages/` + `.pot`; L-09 `Vazirmatn` declared but not bundled; L-11 `Tested up to: 6.7` stale; L-12 empty parent `style.css`.
+- **Integration / deployment** — C-10 no `tests/Integration` (Gate 5 blocked); C-11 no runbook, monitoring, backup-restore drill (Gate 6).
+
+### Requires owner decision
+- **H-03** `main` has **no required status checks** and `required_approving_review_count = 0`; CODEOWNERS is decorative — contradicts `docs/TEST-EVIDENCE.md`'s "merge only after green". GitHub repo settings, not repository files.
+- **H-04** Gate 3 payment code reached `main` inside PR #3 titled "Gate 2: RTL Block Theme" (squash `afeac68`, 0 reviews).
+- **UNKNOWN:** staging URL/DB, store currency, and whether the deployment loads Composer's autoloader. Blocks M-02's production guard, the theme template set, and Gates 5–6.

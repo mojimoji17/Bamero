@@ -52,6 +52,9 @@ add_action(
 			// Bamero\Commerce\RialConverter — used by PaymentProcessor::start_payment().
 			__DIR__ . '/../bamero-commerce/includes/RialConverter.php',
 			__DIR__ . '/includes/PaymentProcessor.php',
+			__DIR__ . '/includes/AuditLogger.php',
+			__DIR__ . '/includes/NullAuditLogger.php',
+			__DIR__ . '/includes/WcAuditLogger.php',
 			__DIR__ . '/includes/ZibalGateway.php',
 		);
 

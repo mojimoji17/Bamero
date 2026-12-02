@@ -117,6 +117,25 @@ Input / Action / Expected / Actual / Evidence
 
 > **نکته درباره شکستِ تست:** نسخهٔ اولِ این تست داخل `try` از `$this->fail()` استفاده می‌کرد و `catch (\RuntimeException)` آن را می‌گرفت — چون `PHPUnit\Framework\AssertionFailedError` خودش از `\RuntimeException` ارث می‌برد. نتیجه، پیام شکست ثانویه و گمراه‌کننده بود. تست بازنویسی شد تا exception در متغیر ذخیره و بیرون از `try` assert شود؛ شکست جهش حالا پیام تمیز `null is not null` می‌دهد.
 
+## T-010 — پوشش `ZibalGateway` و اثبات سرتاسری H-01 در لایهٔ HTTP
+
+**Input:** سفارش ۴۲ پرداخت‌شده با `trackId=4949329093` ذخیره‌شده؛ `$_GET['order_id']=42` و `$_GET['trackId']=111111`.
+**Action:** `ZibalGateway::handle_wc_callback()`
+**Expected:** فقط redirect به checkout — هیچ `order-received`، پس هیچ `key=` در هیچ هدر `Location`.
+**Actual:** فقط redirect به checkout. `OK (82 tests, 342 assertions)`.
+
+**اثبات جهش:** بازگرداندن ترتیب قدیمی (کوتاه‌سازِ `paid` **قبل** از بررسی `trackId`) داخل `handle_callback()`:
+```
+H-01 REGRESSION: a wrong trackId must never reach the order-received redirect.
+Failed asserting that 'https://store.test/checkout/order-received/42/?key=wc_order_testkey
+```
+یعنی تست دقیقاً همان URL نشتی را بازتولید می‌کند. تست لایهٔ `PaymentProcessor` هم در همان اجرا شکست می‌خورد.
+بازگردانی → `OK (82 tests, 342 assertions)`.
+
+**لایهٔ runtime جدید:** `tests/Support/wp-stubs.php` (شامل `ABSPATH`، ۱۱ تابع WP/WC، و دابل‌های `WC_Payment_Gateway` و `WC_Order`) — بدون آن `ZibalGateway.php` اصلاً قابل بارگذاری نبود چون با `defined('ABSPATH') || exit` محافظت شده است. `wp_safe_redirect()` به‌جای `exit` که PHPUnit را می‌کُشد، URL را ثبت و `SimulatedExit` پرتاب می‌کند؛ چون `ZibalGateway` اولین redirect را در `catch (\Throwable)` دارد، throw به redirect بعدی می‌افتد و یک مسیر می‌تواند چند URL ثبت کند — پس تست‌ها روی `first_redirect()` assert می‌کنند.
+
+**نکتهٔ PHPStan:** `WC_Order` و `WC_Payment_Gateway` از `woocommerce-stubs` resolve می‌شوند؛ بنابراین دابل‌ها باید API واقعی WooCommerce را آینه کنند (سازندهٔ ۰-۱ آرگومان، `set_total/set_currency/set_status/...`) نه سازندهٔ دلخواه. خودِ `wp-stubs.php` در `phpstan.neon` مستثنی است چون ناگزیر کلاس‌های سراسری را دوباره اعلام می‌کند و فقط تعارضِ کاذب تولید می‌کند — اما **فراخوانی‌ها** در `tests/Unit/*` همچنان در برابر امضاهای واقعی تحلیل می‌شوند.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

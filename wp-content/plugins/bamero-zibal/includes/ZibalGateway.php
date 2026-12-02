@@ -17,7 +17,16 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 	private AuditLogger $audit;
 
-	public function __construct( ?AuditLogger $audit = null ) {
+	private HttpTransport $transport;
+
+	/**
+	 * Both dependencies are optional and default to production behaviour:
+	 * WooCommerce constructs this class with no arguments.
+	 *
+	 * @param AuditLogger|null  $audit     Injected by tests; defaults to WcAuditLogger/NullAuditLogger.
+	 * @param HttpTransport|null $transport Injected by tests; defaults to CurlTransport.
+	 */
+	public function __construct( ?AuditLogger $audit = null, ?HttpTransport $transport = null ) {
 		$this->id                 = 'bamero_zibal';
 		$this->method_title       = __( 'Zibal (Bamero)', 'bamero-zibal' );
 		$this->method_description = __( 'Custom Zibal REST v1 payment gateway (HPOS compatible).', 'bamero-zibal' );
@@ -32,6 +41,8 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 			$audit = function_exists( 'wc_get_logger' ) ? new WcAuditLogger() : new NullAuditLogger();
 		}
 		$this->audit = $audit;
+
+		$this->transport = $transport ?? new CurlTransport();
 
 		$this->title       = (string) $this->get_option( 'title', __( 'پرداخت اینترنتی زیبال', 'bamero-zibal' ) );
 		$this->description = (string) $this->get_option( 'description', __( 'پرداخت امن با کلیه کارت‌های عضو شتاب از طریق درگاه زیبال', 'bamero-zibal' ) );
@@ -134,7 +145,7 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 	private function create_processor(): PaymentProcessor {
 		return new PaymentProcessor(
-			new ZibalClient( $this->merchant_id, new CurlTransport() ),
+			new ZibalClient( $this->merchant_id, $this->transport ),
 			new WooOrderGatewayAdapter(),
 			$this->audit,
 		);

@@ -54,17 +54,25 @@ Audit scope per AGENTS.md §1/§6: source, tests, CI, docs, TODO/FIXME, PHPCS an
 ### Closed in this audit
 | ID | Item | Fix |
 |---|---|---|
-| B-01 | `Bamero\Commerce\RialConverter` was never loaded in WordPress → checkout always failed silently | `41594c2` |
-| B-02 | `composer.lock` never committed → non-reproducible CI builds | `091d512` |
-| B-03 | No test covered the WordPress runtime load path | `a72a4b7` |
-| L-01 | `phpunit.xml.dist` declared a non-existent `tests/Integration` suite | `091d512` |
-| L-03 | Dangling `Bamero\Auth\` PSR-4 mapping | `091d512` |
-| L-07 | Duplicated, permissive test doubles | `b408af5` |
-| C-07 | No composer scripts | `091d512`, `38b0847` |
+| B-01 | `Bamero\Commerce\RialConverter` was never loaded in WordPress → checkout always failed silently | PR #4 (`df64413`) |
+| B-02 | `composer.lock` never committed → non-reproducible CI builds | PR #4 |
+| B-03 | No test covered the WordPress runtime load path | PR #4 |
+| L-01 | `phpunit.xml.dist` declared a non-existent `tests/Integration` suite | PR #4 |
+| L-03 | Dangling `Bamero\Auth\` PSR-4 mapping | PR #4 |
+| L-07 | Duplicated, permissive test doubles | PR #4 |
+| C-07 | No composer scripts | PR #4 |
+| L-02 | `TEST-EVIDENCE.md` reported `23 tests, 52 assertions` (real: 52/127) | PR #5 |
+| L-04 | 4 files space-indented, rest tab-indented | PR #5 |
+| L-06 | `RELEASE-GATES.md` status stale ("Gate 0 Partially") | PR #5 |
+| C-05 | Actions referenced by mutable tag | PR #5 |
+| C-06 | No `composer validate` / no dependency cache in CI | PR #5 |
+| C-03 | No `.github/dependabot.yml` (version updates only) | PR #5 |
+
+> **Note on SHAs:** batches are **squash**-merged, so the individual branch commits are *not* reachable from `main` (`git merge-base --is-ancestor 41594c2 main` → false). Evidence is therefore cited by **PR number and squash commit**, which is what `main`'s history actually contains.
 
 ### Still open (executable without a human)
 - **Security** — H-01 unauthenticated order-key disclosure on an already-paid callback (`ZibalGateway::handle_wc_callback()` returns before the `trackId` check); H-02 no payment audit log (`wc_get_logger` absent, Gate 3 deliverable); M-01 callback rate limiting; M-02 unsanitized `merchant` option defaulting to sandbox `zibal`; M-04 no already-paid guard in `start_payment()`; M-06 `inquiry()`/`inquiry_is_paid()` implemented and tested but never wired (no reconciliation); M-07 30s cURL timeout inside synchronous checkout vs the P95 < 3s target.
-- **CI / deps** — C-01 coverage threshold (reporting added, no baseline enforced); C-02 `phpcs:ignore` annotations exist with no PHP_CodeSniffer installed; C-04 `phpstan ^1.12` is ~500 days stale (2.3.7 available), `wordpress-stubs ^6.7`, `woocommerce-stubs ^9.6` behind.
+- **CI / deps** — C-01 coverage now **measured** on every run: `Lines 36.51% (115/315)`, `Methods 48.39%`, `Classes 14.29%` (run `46774157802`); still no enforced threshold — and the whole uncovered remainder is `ZibalGateway`, `WooOrderGatewayAdapter`, `CurlTransport` and both `functions.php`. C-02 `phpcs:ignore` annotations exist with no PHP_CodeSniffer installed; C-04 `phpstan ^1.12` is ~500 days stale (2.3.7 available), `wordpress-stubs ^6.7`, `woocommerce-stubs ^9.6` behind.
 - **Docs / DX** — C-08 `CONTRIBUTING.md`, `CHANGELOG.md`, PR/issue templates; L-05 `SECURITY.md` describes a Zibal access token the code does not use.
 - **Theme (Gate 2 exit)** — L-10 only `templates/index.html` exists: no `single`/`page`/`archive`/`search`/`404` and **no WooCommerce templates** (`archive-product`, `single-product`, `cart`, `checkout`, `order-received`); L-08 missing `languages/` + `.pot`; L-09 `Vazirmatn` declared but not bundled; L-11 `Tested up to: 6.7` stale; L-12 empty parent `style.css`.
 - **Integration / deployment** — C-10 no `tests/Integration` (Gate 5 blocked); C-11 no runbook, monitoring, backup-restore drill (Gate 6).

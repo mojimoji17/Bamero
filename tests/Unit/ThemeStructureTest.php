@@ -1,0 +1,309 @@
+<?php
+/**
+ * Structural tests for the Bamero block theme (Gate 2).
+ *
+ * There is no staging WordPress runtime yet (UNKNOWN), so these tests verify
+ * what CAN be proven statically: that templates exist, that block markup is
+ * well formed, and that every reference a template makes actually resolves.
+ *
+ * @package Bamero\Tests\Unit
+ */
+
+declare(strict_types=1);
+
+namespace Bamero\Tests\Unit;
+
+use Bamero\Theme\ThemeMetadata;
+use PHPUnit\Framework\TestCase;
+
+final class ThemeStructureTest extends TestCase {
+
+	private const THEME    = 'wp-content/themes/bamero';
+	private const CHILD    = 'wp-content/themes/bamero-child';
+
+	private static string $root = '';
+
+	/** @var list<string> */
+	private const REQUIRED_TEMPLATES = array(
+		'index.html',
+		'single.html',
+		'page.html',
+		'archive.html',
+		'search.html',
+		'404.html',
+	);
+
+	protected function setUp(): void {
+		self::$root = dirname( __DIR__, 2 );
+	}
+
+	private static function path( string $relative ): string {
+		return self::$root . '/' . $relative;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function glob_files( string $relative_dir, string $suffix ): array {
+		$dir = self::path( $relative_dir );
+		if ( ! is_dir( $dir ) ) {
+			return array();
+		}
+
+		$out = array();
+		foreach ( scandir( $dir ) ?: array() as $entry ) {
+			if ( str_ends_with( $entry, $suffix ) ) {
+				$out[] = $relative_dir . '/' . $entry;
+			}
+		}
+
+		sort( $out );
+
+		return $out;
+	}
+
+	public function test_required_block_templates_exist(): void {
+		$present = self::glob_files( self::THEME . '/templates', '.html' );
+		$names   = array_map( static fn( string $p ): string => basename( $p ), $present );
+
+		foreach ( self::REQUIRED_TEMPLATES as $required ) {
+			$this->assertContains(
+				$required,
+				$names,
+				"Block theme is missing templates/{$required} - WordPress falls back to index.html for it."
+			);
+		}
+	}
+
+	public function test_template_part_references_resolve_to_files(): void {
+		$parts = array_map(
+			static fn( string $p ): string => basename( $p, '.html' ),
+			self::glob_files( self::THEME . '/parts', '.html' )
+		);
+
+		foreach ( self::glob_files( self::THEME . '/templates', '.html' ) as $template ) {
+			$html = (string) file_get_contents( self::path( $template ) );
+			preg_match_all( '/wp:template-part\s+\{"slug":"([a-z0-9_-]+)"/', $html, $m );
+
+			foreach ( $m[1] as $slug ) {
+				$this->assertContains(
+					$slug,
+					$parts,
+					"{$template} references template part \"{$slug}\" but parts/{$slug}.html does not exist."
+				);
+			}
+		}
+	}
+
+	public function test_pattern_references_resolve_to_files(): void {
+		$patterns = array_map(
+			static fn( string $p ): string => basename( $p, '.php' ),
+			self::glob_files( self::THEME . '/patterns', '.php' )
+		);
+
+		$files = array_merge(
+			self::glob_files( self::THEME . '/templates', '.html' ),
+			self::glob_files( self::THEME . '/parts', '.html' )
+		);
+
+		foreach ( $files as $file ) {
+			$html = (string) file_get_contents( self::path( $file ) );
+			preg_match_all( '/wp:pattern\s+\{"slug":"bamero\/([a-z0-9_-]+)"/', $html, $m );
+
+			foreach ( $m[1] as $slug ) {
+				$this->assertContains(
+					$slug,
+					$patterns,
+					"{$file} references pattern \"bamero/{$slug}\" but patterns/{$slug}.php does not exist."
+				);
+			}
+		}
+	}
+
+	public function test_block_markup_is_well_formed(): void {
+		$files = array_merge(
+			self::glob_files( self::THEME . '/templates', '.html' ),
+			self::glob_files( self::THEME . '/parts', '.html' )
+		);
+
+		$this->assertNotEmpty( $files, 'No theme templates found to validate.' );
+
+		foreach ( $files as $file ) {
+			$html   = (string) file_get_contents( self::path( $file ) );
+			$stack  = array();
+			$matched = preg_match_all(
+				'/<!--\s+(\/)?wp:([a-z][a-z0-9-]*)(?:\s+(\{.*?\}))?\s*(\/)?-->/s',
+				$html,
+				$matches,
+				PREG_SET_ORDER
+			);
+
+			$this->assertNotFalse( $matched, "Regex failed on {$file}" );
+			$this->assertGreaterThan( 0, $matched, "{$file} contains no block comments at all." );
+
+			foreach ( $matches as $i => $match ) {
+				[ $whole, $closing, $name, $attrs, $self_closing ] = $match + array( 1 => '', 2 => '', 3 => null, 4 => '' );
+
+				if ( null !== $attrs && '' !== $attrs ) {
+					try {
+						json_decode( $attrs, true, 512, JSON_THROW_ON_ERROR );
+					} catch ( \JsonException $e ) {
+						$this->fail( "{$file}: block wp:{$name} has invalid attribute JSON ({$e->getMessage()})" );
+					}
+				}
+
+				$line = substr_count( substr( $html, 0, strpos( $html, $whole ) ?: 0 ), "\n" ) + 1;
+
+				if ( '' === $closing && '/' === $self_closing ) {
+					continue; // Self-closing: no stack entry.
+				}
+
+				if ( '' !== $closing ) {
+					$top = array_pop( $stack );
+					$this->assertSame(
+						$name,
+						$top,
+						"{$file}:{$line} closes wp:{$name} but the open block is " . ( $top ?? 'nothing' ) . '.'
+					);
+					continue;
+				}
+
+				$stack[] = $name;
+			}
+
+			$this->assertSame(
+				array(),
+				$stack,
+				"{$file}: unclosed block(s): " . implode( ', ', $stack )
+			);
+		}
+	}
+
+	public function test_spacing_presets_used_by_templates_are_defined_in_theme_json(): void {
+		$json = (string) file_get_contents( self::path( self::THEME . '/theme.json' ) );
+		$this->assertTrue( ThemeMetadata::validate_theme_json( $json ), 'theme.json is not valid.' );
+
+		$decoded = json_decode( $json, true, 512, JSON_THROW_ON_ERROR );
+
+		$defined = array();
+		foreach ( $decoded['settings']['spacing']['spacingSizes'] ?? array() as $size ) {
+			$defined[] = (string) ( $size['slug'] ?? '' );
+		}
+
+		$this->assertNotEmpty( $defined, 'theme.json must declare settings.spacing.spacingSizes.' );
+
+		$files = array_merge(
+			self::glob_files( self::THEME . '/templates', '.html' ),
+			self::glob_files( self::THEME . '/parts', '.html' )
+		);
+
+		foreach ( $files as $file ) {
+			$html = (string) file_get_contents( self::path( $file ) );
+
+			preg_match_all( '/var:preset\|spacing\|([a-z0-9]+)/', $html, $m );
+			preg_match_all( '/--wp--preset--spacing--([a-z0-9]+)/', $html, $m2 );
+
+			foreach ( array_merge( $m[1], $m2[1] ) as $slug ) {
+				$this->assertContains(
+					$slug,
+					$defined,
+					"{$file} uses spacing preset \"{$slug}\" which theme.json does not define."
+				);
+			}
+		}
+	}
+
+	public function test_child_theme_declares_parent_template(): void {
+		$css = (string) file_get_contents( self::path( self::CHILD . '/style.css' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/^\s*Template:\s*bamero\s*$/m',
+			$css,
+			'Child style.css must declare "Template: bamero" or WordPress will not link it to the parent.'
+		);
+	}
+
+	public function test_style_css_headers_are_present_and_text_domains_match_directories(): void {
+		$cases = array(
+			self::THEME => 'bamero',
+			self::CHILD => 'bamero-child',
+		);
+
+		foreach ( $cases as $dir => $expected_domain ) {
+			$css = (string) file_get_contents( self::path( $dir . '/style.css' ) );
+
+			foreach ( array( 'Theme Name', 'Version', 'Text Domain', 'Requires PHP', 'Tested up to' ) as $header ) {
+				$this->assertMatchesRegularExpression(
+					'/^\s*' . preg_quote( $header, '/' ) . ':\s*\S+/m',
+					$css,
+					"{$dir}/style.css is missing the \"{$header}\" header."
+				);
+			}
+
+			preg_match( '/^\s*Text Domain:\s*(\S+)/m', $css, $m );
+			$this->assertSame(
+				$expected_domain,
+				$m[1] ?? '',
+				"{$dir}/style.css Text Domain must be \"{$expected_domain}\" for translation lookups to work."
+			);
+		}
+	}
+
+	public function test_languages_directory_exists_where_load_theme_textdomain_points(): void {
+		$functions = (string) file_get_contents( self::path( self::THEME . '/functions.php' ) );
+
+		$this->assertStringContainsString(
+			"get_template_directory() . '/languages'",
+			$functions,
+			'functions.php must keep loading the textdomain from /languages.'
+		);
+
+		$dir = self::path( self::THEME . '/languages' );
+		$this->assertDirectoryExists(
+			$dir,
+			'load_theme_textdomain() points at /languages but the directory does not exist.'
+		);
+
+		$this->assertFileExists(
+			$dir . '/bamero.pot',
+			'languages/bamero.pot is missing - translators have nothing to work from.'
+		);
+	}
+
+	public function test_committed_pot_is_in_sync_with_source_strings(): void {
+		require_once self::path( 'bin/make-pot.php' );
+
+		$source = \Bamero\Tools\extract_theme_strings( self::path( self::THEME ), self::$root );
+
+		$expected = array();
+		foreach ( $source as $entry ) {
+			$expected[ $entry['msgid'] ] = true;
+		}
+
+		$pot = (string) file_get_contents( self::path( self::THEME . '/languages/bamero.pot' ) );
+		preg_match_all( '/^msgid "(.+)"$/mu', $pot, $m );
+
+		$actual = array();
+		foreach ( $m[1] as $msgid ) {
+			// The pattern uses (.+), so the empty header msgid is never matched.
+			$actual[ $msgid ] = true;
+		}
+
+		$this->assertEqualsCanonicalizing(
+			array_keys( $expected ),
+			array_keys( $actual ),
+			'languages/bamero.pot is out of date - run: php bin/make-pot.php'
+		);
+	}
+
+	public function test_theme_json_files_parse_and_declare_version(): void {
+		foreach ( array( self::THEME, self::CHILD ) as $dir ) {
+			$json = (string) file_get_contents( self::path( $dir . '/theme.json' ) );
+
+			$this->assertTrue(
+				ThemeMetadata::validate_theme_json( $json ),
+				"{$dir}/theme.json failed ThemeMetadata::validate_theme_json()."
+			);
+		}
+	}
+}

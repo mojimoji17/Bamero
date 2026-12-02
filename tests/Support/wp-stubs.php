@@ -1,0 +1,380 @@
+<?php
+/**
+ * Minimal WordPress + WooCommerce runtime for unit tests.
+ *
+ * Required explicitly by tests/bootstrap.php - it is NOT PSR-4 autoloaded
+ * because it declares global functions and global classes (WC_Payment_Gateway,
+ * WC_Order) that ZibalGateway and WooOrderGatewayAdapter resolve by their
+ * unqualified global names.
+ *
+ * EXCLUDED FROM PHPANALYSIS (phpstan.neon -> excludePaths). phpstan.neon loads
+ * php-stubs/woocommerce-stubs, which already declares WC_Order and
+ * WC_Payment_Gateway - and PHPStan resolves those authoritative declarations in
+ * preference to the duplicates here, so analysing this file only produces
+ * false conflicts (e.g. "constructor invoked with 6 parameters, 0-1 required").
+ * The CALL SITES remain analysed: tests/Unit/ZibalGatewayTest.php is checked
+ * against the real WooCommerce signatures, which is why these doubles mirror
+ * WooCommerce's own API (set_total/set_currency/set_status/...).
+ *
+ * Scope: only what wp-content/plugins/bamero-zibal actually calls. This layer
+ * lets PaymentProcessor's WordPress-facing adapters be exercised offline; it is
+ * NOT a WordPress implementation, and any assertion about WordPress' own
+ * behaviour must be checked against core source, not against these stubs.
+ *
+ * @package Bamero\Tests
+ */
+
+declare(strict_types=1);
+
+use Bamero\Tests\Support\SimulatedExit;
+use Bamero\Tests\Support\WpStubs;
+
+// ZibalGateway.php is guarded by `defined( 'ABSPATH' ) || exit;`. Defining it
+// here is what lets PHPUnit load that file at all.
+defined( 'ABSPATH' ) || define( 'ABSPATH', '/tmp/wordpress/' );
+
+if ( ! function_exists( '__' ) ) {
+	function __( string $text, string $domain = 'default' ): string {
+		return $text;
+	}
+}
+
+if ( ! function_exists( 'absint' ) ) {
+	function absint( mixed $maybeint ): int {
+		return abs( (int) $maybeint );
+	}
+}
+
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( mixed $value ): mixed {
+		return $value;
+	}
+}
+
+if ( ! function_exists( 'home_url' ) ) {
+	function home_url( string $path = '' ): string {
+		return rtrim( WpStubs::$home, '/' ) . '/' . ltrim( $path, '/' );
+	}
+}
+
+if ( ! function_exists( 'add_query_arg' ) ) {
+	/**
+	 * @param array<string, int|string> $args
+	 */
+	function add_query_arg( array $args, string $url ): string {
+		$separator = str_contains( $url, '?' ) ? '&' : '?';
+
+		$pairs = array();
+		foreach ( $args as $key => $value ) {
+			$pairs[] = rawurlencode( (string) $key ) . '=' . rawurlencode( (string) $value );
+		}
+
+		return $url . $separator . implode( '&', $pairs );
+	}
+}
+
+if ( ! function_exists( 'add_action' ) ) {
+	/**
+	 * @param callable $callback
+	 */
+	function add_action( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+		WpStubs::$actions[] = $hook;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wp_safe_redirect' ) ) {
+	/**
+	 * Records the URL, then throws instead of exiting - see SimulatedExit.
+	 *
+	 * @return bool Never reached; the throw stands in for `exit`.
+	 *
+	 * @throws SimulatedExit Always.
+	 */
+	function wp_safe_redirect( string $location, int $status = 302 ): bool {
+		WpStubs::$redirects[] = $location;
+
+		throw new SimulatedExit( $location );
+	}
+}
+
+if ( ! function_exists( 'wc_get_checkout_url' ) ) {
+	function wc_get_checkout_url(): string {
+		return WpStubs::$checkout;
+	}
+}
+
+if ( ! function_exists( 'wc_add_notice' ) ) {
+	function wc_add_notice( string $message, string $type = 'success' ): void {
+		WpStubs::$notices[] = $type . '|' . $message;
+	}
+}
+
+if ( ! function_exists( 'wc_get_order' ) ) {
+	/**
+	 * @return \WC_Order|false
+	 */
+	function wc_get_order( int $order_id ): \WC_Order|false {
+		return WpStubs::$orders[ $order_id ] ?? false;
+	}
+}
+
+/**
+ * Concrete test double for WooCommerce's abstract WC_Payment_Gateway.
+ *
+ * Property and method signatures are deliberately UNTYPED to match
+ * php-stubs/woocommerce-stubs, so PHPStan does not report the child as adding
+ * native types the parent does not have.
+ */
+if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound -- test double lives beside its siblings.
+	abstract class WC_Settings_API {
+
+		/** @var array<string, array<string, mixed>> */
+		public $form_fields = array();
+
+		/** @var array<string, mixed> */
+		public $settings = array();
+
+		/**
+		 * @param string $key
+		 * @param mixed  $empty_value
+		 * @return mixed
+		 */
+		public function get_option( $key, $empty_value = null ) {
+			if ( array_key_exists( (string) $key, $this->settings ) ) {
+				return $this->settings[ (string) $key ];
+			}
+
+			return $empty_value;
+		}
+	}
+
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound -- test double.
+	class WC_Payment_Gateway extends WC_Settings_API {
+
+		/** @var string */
+		public $id = '';
+
+		/** @var string */
+		public $method_title = '';
+
+		/** @var string */
+		public $method_description = '';
+
+		/** @var bool */
+		public $has_fields = false;
+
+		/** @var string */
+		public $title = '';
+
+		/** @var string */
+		public $description = '';
+
+		public function init_form_fields(): void {
+		}
+
+		public function init_settings(): void {
+			$settings = array();
+			foreach ( $this->form_fields as $key => $field ) {
+				if ( isset( $field['default'] ) ) {
+					$settings[ $key ] = $field['default'];
+				}
+			}
+
+			$this->settings = array_merge( $settings, WpStubs::$option_overrides );
+		}
+
+		public function process_admin_options(): bool {
+			return true;
+		}
+	}
+}
+
+/**
+ * Test double for WC_Order.
+ *
+ * The constructor matches WooCommerce's (0-1 argument) and data is set through
+ * the same setters WooCommerce exposes, so PHPStan - which resolves WC_Order
+ * from woocommerce-stubs - accepts every call site.
+ *
+ * get_checkout_order_received_url() reproduces what was read from official
+ * WooCommerce source (plugins/woocommerce/includes/class-wc-order.php):
+ *
+ *     $order_received_url = wc_get_endpoint_url( 'order-received', $this->get_id(), wc_get_checkout_url() );
+ *     $order_received_url = add_query_arg( 'key', $this->get_order_key(), $order_received_url );
+ *
+ * The `key` is the point of H-01: WC_Shortcode_Checkout::order_received()
+ * only renders the order when hash_equals( get_order_key(), $_GET['key'] ),
+ * so a redirect carrying it discloses the order.
+ */
+if ( ! class_exists( 'WC_Order' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound -- test double.
+	class WC_Order {
+
+		/** @var array<string, mixed> */
+		public $meta = array();
+
+		/** @var list<string> Status transitions recorded by update_status()/payment_complete(). */
+		public $status_log = array();
+
+		/** @var int */
+		public $id = 0;
+
+		/** @var string WooCommerce status slug. */
+		private $status = 'pending';
+
+		/** @var string */
+		private $total = '0';
+
+		/** @var string */
+		private $currency = 'IRR';
+
+		/** @var string */
+		private $billing_phone = '';
+
+		/** @var string */
+		private $order_key = 'wc_order_testkey';
+
+		/**
+		 * @param int|\WC_Order|null $order Order id (WooCommerce also accepts an
+		 *                                  order object or null; only the id form
+		 *                                  is used by these tests).
+		 */
+		public function __construct( $order = 0 ) {
+			$this->id = is_int( $order ) ? $order : 0;
+		}
+
+		// ---- data setters (WooCommerce API) --------------------------------
+
+		/**
+		 * @param string|float $value
+		 * @param string       $context
+		 */
+		public function set_total( $value = '', $context = 'edit' ): void {
+			$this->total = (string) $value;
+		}
+
+		/**
+		 * @param string $currency
+		 */
+		public function set_currency( $currency ): void {
+			$this->currency = (string) $currency;
+		}
+
+		/**
+		 * @param string $phone
+		 */
+		public function set_billing_phone( $phone ): void {
+			$this->billing_phone = (string) $phone;
+		}
+
+		/**
+		 * @param string $key
+		 */
+		public function set_order_key( $key ): void {
+			$this->order_key = (string) $key;
+		}
+
+		/**
+		 * Mirrors WooCommerce: only these statuses count as paid.
+		 *
+		 * @param string $new_status
+		 * @param string $note
+		 * @param bool   $manual
+		 */
+		public function set_status( $new_status, $note = '', $manual = false ): void {
+			$this->status = (string) $new_status;
+		}
+
+		// ---- data getters (WooCommerce API) --------------------------------
+
+		/**
+		 * @return string
+		 */
+		public function get_total() {
+			return $this->total;
+		}
+
+		/**
+		 * @return string
+		 */
+		public function get_currency() {
+			return $this->currency;
+		}
+
+		/**
+		 * @return bool
+		 */
+		public function is_paid() {
+			return in_array( $this->status, array( 'processing', 'completed' ), true );
+		}
+
+		/**
+		 * @return string
+		 */
+		public function get_billing_phone() {
+			return $this->billing_phone;
+		}
+
+		/**
+		 * @return string
+		 */
+		public function get_order_key() {
+			return $this->order_key;
+		}
+
+		/**
+		 * @param string $key
+		 * @param bool   $single
+		 * @return mixed
+		 */
+		public function get_meta( $key, $single = true ) {
+			return $this->meta[ (string) $key ] ?? '';
+		}
+
+		/**
+		 * @param string $key
+		 * @param mixed  $value
+		 */
+		public function update_meta_data( $key, $value ): void {
+			$this->meta[ (string) $key ] = $value;
+		}
+
+		public function save(): void {
+			// Persisting is a no-op in memory.
+		}
+
+		/**
+		 * @param string $transaction_id
+		 * @return bool
+		 */
+		public function payment_complete( $transaction_id = '' ) {
+			$this->status       = 'completed';
+			$this->status_log[] = 'payment_complete:' . $transaction_id;
+
+			return true;
+		}
+
+		/**
+		 * @param string $new_status
+		 * @param string $note
+		 * @param bool   $manual
+		 * @return bool
+		 */
+		public function update_status( $new_status, $note = '', $manual = false ) {
+			$this->status       = (string) $new_status;
+			$this->status_log[] = 'update_status:' . $new_status;
+
+			return true;
+		}
+
+		/**
+		 * @return string
+		 */
+		public function get_checkout_order_received_url() {
+			return 'https://store.test/checkout/order-received/' . $this->id . '/?key=' . rawurlencode( $this->order_key );
+		}
+	}
+}

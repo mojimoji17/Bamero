@@ -4,6 +4,16 @@ parameters:
         - wp-content
         - tests
         - bin
+    excludePaths:
+        # Declares global WC_Order / WC_Payment_Gateway as PHPUnit runtime
+        # doubles. phpstan.neon already loads woocommerce-stubs, and PHPStan
+        # resolves those authoritative declarations in preference to the
+        # duplicates here - analysing the file only yields false conflicts
+        # ("constructor invoked with 6 parameters, 0-1 required"). The call
+        # sites in tests/Unit/* ARE still analysed against the real
+        # WooCommerce signatures, which is what matters. Rationale is also
+        # recorded in the file's own docblock.
+        - tests/Support/wp-stubs.php
     scanFiles:
         - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
         - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php

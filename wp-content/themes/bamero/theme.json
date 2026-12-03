@@ -43,6 +43,16 @@
 					"slug": "system-rtl",
 					"name": "System RTL"
 				}
+			],
+			"fontFace": [
+				{
+					"fontFamily": "Vazirmatn",
+					"fontStyle": "normal",
+					"fontWeight": "100 900",
+					"src": [
+						"./assets/fonts/Vazirmatn-Variable.woff2"
+					]
+				}
 			]
 		},
 		"spacing": {

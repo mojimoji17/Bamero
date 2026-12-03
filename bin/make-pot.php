@@ -46,7 +46,7 @@ function php_files( string $dir ): array {
 	}
 
 	$out = array();
-	foreach ( scandir( $dir ) ?: array() as $entry ) {
+	foreach ( (array) scandir( $dir ) as $entry ) {
 		if ( '.' === $entry || '..' === $entry ) {
 			continue;
 		}
@@ -77,7 +77,7 @@ function extract_from_file( string $path, string $root ): array {
 		return array();
 	}
 
-	$rel = str_starts_with( $path, $root ) ? ltrim( substr( $path, strlen( $root ) ), '/' ) : $path;
+	$rel   = str_starts_with( $path, $root ) ? ltrim( substr( $path, strlen( $root ) ), '/' ) : $path;
 	$found = array();
 	$seen  = array();
 
@@ -143,7 +143,14 @@ function build_pot( array $entries, string $version ): string {
 	$entries = array_values( array_unique( $entries, SORT_REGULAR ) );
 	usort(
 		$entries,
-		static fn( array $a, array $b ): int => strcmp( $a['file'], $b['file'] ) ?: strcmp( $a['msgid'], $b['msgid'] )
+		// Order by file first, then by msgid, so the generated .pot is
+		// deterministic and diffable. strcmp() returns 0 for "equal", which a
+		// short ternary would read as "no answer" and silently drop.
+		static function ( array $a, array $b ): int {
+			$by_file = strcmp( $a['file'], $b['file'] );
+
+			return 0 !== $by_file ? $by_file : strcmp( $a['msgid'], $b['msgid'] );
+		}
 	);
 
 	$lines   = array();
@@ -208,7 +215,7 @@ function main( array $argv ): int {
 	}
 
 	if ( ! is_dir( dirname( $out ) ) && ! mkdir( dirname( $out ), 0755, true ) && ! is_dir( dirname( $out ) ) ) {
-		fwrite( STDERR, "Cannot create " . dirname( $out ) . "\n" );
+		fwrite( STDERR, 'Cannot create ' . dirname( $out ) . "\n" );
 
 		return 1;
 	}

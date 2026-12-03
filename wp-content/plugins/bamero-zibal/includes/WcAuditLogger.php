@@ -26,6 +26,17 @@ final class WcAuditLogger implements AuditLogger {
 	/** Levels WC_Logger::log() accepts. Anything else degrades to "info". */
 	private const WC_LEVELS = array( 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency' );
 
+	/**
+	 * Hand the record to WooCommerce's logger.
+	 *
+	 * @param string               $level   Severity label; anything outside
+	 *                                      WC_LEVELS is degraded to "info".
+	 * @param string               $message Human-readable audit line.
+	 * @param array<string, mixed> $context Structured fields; merged with the
+	 *                                      "bamero-zibal" source key.
+	 *
+	 * @return void
+	 */
 	public function log( string $level, string $message, array $context = array() ): void {
 		if ( ! function_exists( 'wc_get_logger' ) ) {
 			return;

@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 namespace Bamero\Theme;
 
+/**
+ * Deterministic theme metadata and configuration helpers.
+ *
+ * Reads nothing from the database and no global state, so the theme's
+ * version, support list and theme.json validation are testable without a
+ * WordPress runtime.
+ */
 final class ThemeMetadata {
 
 	public const DEFAULT_VERSION   = '0.1.0';
@@ -18,6 +25,11 @@ final class ThemeMetadata {
 	/**
 	 * Normalize a raw theme version header value (e.g. from WP_Theme::get('Version'))
 	 * into a non-empty string safe for wp_enqueue_style().
+	 *
+	 * @param mixed  $raw_version Value read from the theme header; any type accepted.
+	 * @param string $fallback    Returned when $raw_version is not a usable string.
+	 *
+	 * @return string The trimmed version, or $fallback.
 	 */
 	public static function normalize_version( mixed $raw_version, string $fallback = self::DEFAULT_VERSION ): string {
 		if ( ! is_string( $raw_version ) ) {
@@ -47,6 +59,14 @@ final class ThemeMetadata {
 
 	/**
 	 * Validate a WordPress block theme.json payload at compile/test time.
+	 *
+	 * Checks only what the theme relies on: a schema version of 2 or 3, and
+	 * that settings/styles are objects when present. It is not a full schema
+	 * validator, and does not claim to be one.
+	 *
+	 * @param string $json Raw theme.json contents.
+	 *
+	 * @return bool True when the payload is acceptable.
 	 */
 	public static function validate_theme_json( string $json ): bool {
 		try {

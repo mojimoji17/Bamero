@@ -20,6 +20,15 @@ namespace Bamero\Zibal;
  */
 final class NullAuditLogger implements AuditLogger {
 
+	/**
+	 * Discard the record.
+	 *
+	 * @param string               $level   Severity label (unused).
+	 * @param string               $message Human-readable audit line (unused).
+	 * @param array<string, mixed> $context Structured fields (unused).
+	 *
+	 * @return void
+	 */
 	public function log( string $level, string $message, array $context = array() ): void {
 		// Intentionally empty: silence is the contract of this implementation.
 	}

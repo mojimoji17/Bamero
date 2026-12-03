@@ -149,7 +149,7 @@ final class PluginBootstrapTest extends TestCase {
 			$required[] = $canonical;
 		}
 
-		$psr4   = $this->psr4_map();
+		$psr4    = $this->psr4_map();
 		$sources = array_merge( array( $this->canonical( $entrypoint ) ), $required );
 
 		foreach ( $sources as $file ) {
@@ -216,7 +216,7 @@ final class PluginBootstrapTest extends TestCase {
 		$this->assertIsArray( $roots );
 
 		foreach ( $roots as $plugin_dir ) {
-			foreach ( glob( $plugin_dir . '/includes/*.php' ) ?: array() as $file ) {
+			foreach ( (array) glob( $plugin_dir . '/includes/*.php' ) as $file ) {
 				++$scanned;
 				$code = (string) file_get_contents( $file );
 
@@ -271,7 +271,7 @@ final class PluginBootstrapTest extends TestCase {
 			$required = array();
 			foreach ( $entry_files as $entry_file ) {
 				foreach ( $this->declared_requires( $entry_file ) as $path ) {
-					$canonical = realpath( $path );
+					$canonical  = realpath( $path );
 					$required[] = false === $canonical ? $path : $canonical;
 				}
 			}

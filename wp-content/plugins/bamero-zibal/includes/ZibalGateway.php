@@ -11,14 +11,42 @@ namespace Bamero\Zibal;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * WooCommerce payment gateway adapter for the Zibal REST v1 API.
+ *
+ * This is the only WordPress-coupled class in the plugin: it owns the
+ * settings form, the customer redirect, and the wc-api callback. Everything
+ * that decides an outcome lives in PaymentProcessor and ZibalClient, which
+ * are WordPress-free and unit-tested.
+ */
 final class ZibalGateway extends \WC_Payment_Gateway {
 
+	/**
+	 * Zibal merchant code; 'zibal' is the sandbox merchant.
+	 *
+	 * @var string
+	 */
 	private string $merchant_id = 'zibal';
 
+	/**
+	 * Sink for payment audit records (H-02).
+	 *
+	 * @var AuditLogger
+	 */
 	private AuditLogger $audit;
 
+	/**
+	 * Transport used to reach Zibal; swapped for a fake in tests.
+	 *
+	 * @var HttpTransport
+	 */
 	private HttpTransport $transport;
 
+	/**
+	 * Per-IP and per-order budget for the unauthenticated callback (M-01).
+	 *
+	 * @var RateLimiter
+	 */
 	private RateLimiter $rate_limiter;
 
 	/**
@@ -44,11 +72,13 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 	private const CALLBACK_WINDOW = 60;
 
 	/**
+	 * Wire the gateway's collaborators, defaulting to production choices.
+	 *
 	 * All three dependencies are optional and default to production
 	 * behaviour: WooCommerce constructs this class with no arguments.
 	 *
-	 * @param AuditLogger|null   $audit       Injected by tests; defaults to WcAuditLogger/NullAuditLogger.
-	 * @param HttpTransport|null $transport   Injected by tests; defaults to CurlTransport.
+	 * @param AuditLogger|null   $audit        Injected by tests; defaults to WcAuditLogger/NullAuditLogger.
+	 * @param HttpTransport|null $transport    Injected by tests; defaults to CurlTransport.
 	 * @param RateLimiter|null   $rate_limiter Injected by tests; defaults to TransientRateLimiter.
 	 */
 	public function __construct(
@@ -102,6 +132,11 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		add_action( 'woocommerce_api_' . $this->id, array( $this, 'handle_wc_callback' ) );
 	}
 
+	/**
+	 * Register the gateway's settings form in the WooCommerce admin screen.
+	 *
+	 * @return void
+	 */
 	public function init_form_fields(): void {
 		$this->form_fields = array(
 			'enabled'     => array(
@@ -130,7 +165,9 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * @param int $order_id WooCommerce order ID.
+	 * Start a Zibal payment and hand WooCommerce the redirect.
+	 *
+	 * @param int $order_id WooCommerce order ID (untyped: WooCommerce calls this).
 	 *
 	 * @return array{result: string, redirect?: string}
 	 */
@@ -160,6 +197,19 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		}
 	}
 
+	/**
+	 * Serve the gateway return at ?wc-api=bamero_zibal.
+	 *
+	 * Every exit path ends in wp_safe_redirect() + exit: this runs inside a
+	 * WordPress web request, so a bare `return` would leave WooCommerce
+	 * printing a blank 200. Order id and trackId are read from the query
+	 * string without a nonce on purpose - the gateway cannot send one - and
+	 * are trusted only as far as PaymentProcessor::handle_callback() can
+	 * match them against the stored trackId, with Zibal /v1/verify as the
+	 * final authority (AGENTS.md section 4).
+	 *
+	 * @return void
+	 */
 	public function handle_wc_callback(): void {
 		// M-01: cheapest check first. It needs no order lookup and no
 		// outbound call, so a flood is stopped before it costs anything.
@@ -192,12 +242,17 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 		try {
 			$paid = $this->create_processor()->handle_callback( $order_id, $track_id );
-			if ( $paid ) {
-				wp_safe_redirect( $order->get_checkout_order_received_url() );
-				exit;
-			}
 		} catch ( \Throwable ) {
-			// Fall through to checkout error redirect.
+			// Fall through to the single error redirect below, so the customer
+			// sees "not verified" rather than a stack trace. The assignment is
+			// what keeps this catch from being empty - it is the honest way to
+			// say "no, and we are not going to say why" without a no-op.
+			$paid = false;
+		}
+
+		if ( $paid ) {
+			wp_safe_redirect( $order->get_checkout_order_received_url() );
+			exit;
 		}
 
 		wc_add_notice( __( 'پرداخت توسط درگاه زیبال تأیید نشد.', 'bamero-zibal' ), 'error' );
@@ -256,6 +311,15 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		exit;
 	}
 
+	/**
+	 * Assemble a PaymentProcessor from this gateway's configured pieces.
+	 *
+	 * Built per request rather than cached: WooCommerce constructs the
+	 * gateway itself, and the transport/audit/rate-limiter choices must be
+	 * the ones made in the constructor for THIS request.
+	 *
+	 * @return PaymentProcessor Ready-to-use orchestrator.
+	 */
 	private function create_processor(): PaymentProcessor {
 		return new PaymentProcessor(
 			new ZibalClient( $this->merchant_id, $this->transport ),

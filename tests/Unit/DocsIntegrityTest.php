@@ -210,11 +210,13 @@ final class DocsIntegrityTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_github_yaml_files_parse(): void {
-		$files = array_unique(array_merge(
-			glob( self::$root . '/.github/*.yml' ) ?: array(),
-			glob( self::$root . '/.github/**/*.yml' ) ?: array(),
-			glob( self::$root . '/.github/**/*.yaml' ) ?: array()
-		));
+		$files = array_unique(
+			array_merge(
+				(array) glob( self::$root . '/.github/*.yml' ),
+				(array) glob( self::$root . '/.github/**/*.yml' ),
+				(array) glob( self::$root . '/.github/**/*.yaml' )
+			)
+		);
 
 		$this->assertNotEmpty( $files, 'No YAML files found under .github/ - the glob is wrong, not the repository.' );
 

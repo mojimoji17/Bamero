@@ -44,10 +44,14 @@ final class TransientRateLimiter implements RateLimiter {
 	private const TRANSIENT_PREFIX = 'bamero_rl_';
 
 	/**
-	 * @param int        $window_seconds Window length in seconds. Must be >= 1.
-	 * @param \Closure|null $clock      Returns the current unix time; injected by
-	 *                                  tests so a window reset can be proven
-	 *                                  without sleeping. Defaults to time().
+	 * Validate the window length before any attempt is counted against it.
+	 *
+	 * @param int           $window_seconds Window length in seconds. Must be >= 1.
+	 * @param \Closure|null $clock          Returns the current unix time; injected by
+	 *                                      tests so a window reset can be proven
+	 *                                      without sleeping. Defaults to time().
+	 *
+	 * @throws \InvalidArgumentException When the window is shorter than one second.
 	 */
 	public function __construct(
 		private readonly int $window_seconds,
@@ -57,7 +61,20 @@ final class TransientRateLimiter implements RateLimiter {
 			throw new \InvalidArgumentException( 'Rate limit window must be at least one second.' );
 		}
 	}
-
+	/**
+	 * Count one attempt against this key and report whether it is allowed.
+	 *
+	 * The counter is incremented before the answer is computed, so an
+	 * over-budget caller still consumes a slot - rejecting the request does
+	 * not give it its attempt back.
+	 *
+	 * @param string $key          Caller-chosen bucket (IP, order id, ...).
+	 * @param int    $max_attempts Attempts permitted inside the window.
+	 *
+	 * @return bool True when this attempt is within budget.
+	 *
+	 * @throws \InvalidArgumentException When $max_attempts is below 1.
+	 */
 	public function attempt( string $key, int $max_attempts ): bool {
 		if ( $max_attempts < 1 ) {
 			// Fail closed and loudly. Clamping to 1 would hide a configuration
@@ -109,6 +126,11 @@ final class TransientRateLimiter implements RateLimiter {
 		);
 	}
 
+	/**
+	 * Current unix time, from the injected clock or from the system.
+	 *
+	 * @return int Unix timestamp in seconds.
+	 */
 	private function now(): int {
 		return null !== $this->clock ? (int) ( $this->clock )() : time();
 	}

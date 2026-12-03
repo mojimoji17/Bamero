@@ -12,6 +12,13 @@ declare(strict_types=1);
 
 namespace Bamero\Commerce;
 
+/**
+ * Converts WooCommerce store amounts to integer Rial for payment boundaries.
+ *
+ * IRT (Toman) is multiplied by 10 so both currencies reach Zibal in the unit
+ * its API documents. The rounding is explicit and half-up: a payment amount
+ * must never depend on the platform's default rounding mode.
+ */
 final class RialConverter {
 
 	public const CURRENCY_RIAL  = 'IRR';
@@ -19,6 +26,11 @@ final class RialConverter {
 
 	/**
 	 * Convert a positive store amount in IRR or IRT into integer Rial.
+	 *
+	 * @param int|float|string $amount   Store amount as WooCommerce returns it.
+	 * @param string           $currency ISO currency code, IRR or IRT.
+	 *
+	 * @return int Amount in Rial, always > 0.
 	 *
 	 * @throws \InvalidArgumentException When currency is unsupported or amount is invalid/non-positive.
 	 */
@@ -51,6 +63,16 @@ final class RialConverter {
 		return $rial;
 	}
 
+	/**
+	 * Report whether a currency this converter understands.
+	 *
+	 * Comparison is case-insensitive and ignores surrounding whitespace, so
+	 * "irr" and " IRR " both count.
+	 *
+	 * @param string $currency Candidate ISO currency code.
+	 *
+	 * @return bool True for IRR and IRT.
+	 */
 	public static function is_supported_currency( string $currency ): bool {
 		$normalized = strtoupper( trim( $currency ) );
 

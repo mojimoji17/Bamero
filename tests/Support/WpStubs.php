@@ -110,17 +110,17 @@ final class WpStubs {
 	}
 
 	public static function reset(): void {
-		self::$redirects                   = array();
-		self::$notices                     = array();
-		self::$actions                     = array();
-		self::$action_callbacks            = array();
-		self::$compatibility_declarations  = array();
-		self::$orders                      = array();
-		self::$saves                       = array();
-		self::$status_notes                = array();
-		self::$option_overrides            = array();
-		self::$transients                  = array();
-		self::$home                        = 'https://store.test';
-		self::$checkout                    = 'https://store.test/checkout/';
+		self::$redirects                  = array();
+		self::$notices                    = array();
+		self::$actions                    = array();
+		self::$action_callbacks           = array();
+		self::$compatibility_declarations = array();
+		self::$orders                     = array();
+		self::$saves                      = array();
+		self::$status_notes               = array();
+		self::$option_overrides           = array();
+		self::$transients                 = array();
+		self::$home                       = 'https://store.test';
+		self::$checkout                   = 'https://store.test/checkout/';
 	}
 }

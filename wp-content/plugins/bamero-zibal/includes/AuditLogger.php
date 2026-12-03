@@ -25,9 +25,11 @@ interface AuditLogger {
 	 * Implementations MUST NOT accept secrets (order keys, card data, gateway
 	 * tokens) in $context - this record is written to disk.
 	 *
-	 * @param string                      $level   One of debug|info|warning|error.
-	 * @param string                      $message Human readable event.
+	 * @param string                              $level   One of debug|info|warning|error.
+	 * @param string                              $message Human readable event.
 	 * @param array<string, int|string|bool|null> $context Structured non-secret fields.
+	 *
+	 * @return void
 	 */
 	public function log( string $level, string $message, array $context = array() ): void;
 }

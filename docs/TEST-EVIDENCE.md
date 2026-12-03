@@ -365,6 +365,49 @@ GitHub هر دو فرم را رد می‌کرد. **جهش نگهبان جدید:
 
 **دربارهٔ شناسه:** این شکاف هرگز شناسهٔ بک‌لاگ نگرفت و من هم نساختم — شناسه‌های این فایل مرجع‌اند و ساختنِ شناسهٔ جدید همان اشتباهی است که `C-12` را ساخت.
 
+## T-017 — باندلِ فونتِ Vazirmatn (L-09)
+
+**Input:** `theme.json` خانوادهٔ `Vazirmatn, Tahoma, system-ui, -apple-system, sans-serif` را به‌عنوان فونتِ فروشگاه اعلام کرده بود، اما هیچ فایل فونتی در مخزن وجود نداشت.
+**Action:** دانلود `vazirmatn-v33.003.zip` از release رسمی `rastikerdar/vazirmatn`، کپیِ `fonts/webfonts/Vazirmatn[wght].woff2` به `wp-content/themes/bamero/assets/fonts/Vazirmatn-Variable.woff2`، کپیِ `OFL.txt` در همان پوشه، افزودنِ `settings.typography.fontFace` با `fontWeight: "100 900"`، و چهار تست در `tests/Unit/ThemeFontBundleTest.php`.
+**Expected:** چهار خواصِ مستقل از هم شکسته شوند؛ پنج جهش هرکدام تستی را بشکنند.
+**Actual:** `OK (123 tests, 520 assertions)` (پیش‌تر `119/493`)؛ `phpcs exit=0`؛ PHPStan `[OK] No errors`؛ lint روی ۴۳ فایل صفر خطا.
+
+**اثرِ واقعیِ نقص:** مرورگر `Vazirmatn` را در اختیار نداشت و **همهٔ بازدیدکنندگان با Tahoma رندر می‌شدند**. رشتهٔ `fontFamily` یک *درخواست* است نه *تحویل* — هیچ‌چیز خطا نمی‌داد، هیچ‌چیز لاگ نمی‌شد و هیچ تستی هم نگاه نمی‌کرد.
+
+**اثباتِ یکتایی (فونت دست‌نوشته نیست، فقط کپی شده):**
+
+```
+upstream fonts/webfonts/Vazirmatn[wght].woff2  sha256 4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92
+bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92
+```
+
+**تنها نامِ فایل عوض شده** (حذفِ `[` `]` از URL)؛ خودِ فونت دست‌نخورده است — و همین است که توزیع را با OFL سازگار می‌کند نه یک اثرِ اشتقاقی. مجوز OFL §1 توزیع را فقط همراه با متنِ مجوز می‌پذیرد، پس `OFL.txt` کنارِ خودِ فونت می‌نشیند.
+
+**چهار تست و خواصِ مستقلِ هرکدام:**
+
+| تست | خواص | چرا جدا از بقیه |
+|---|---|---|
+| `…_resolves_to_a_bundled_file` | هر `src` به فایلِ واقعی روی دیسک می‌رسد | `@font-face`ِ اشاره‌کننده به فایلِ غایب یک درخواست هدر می‌دهد و بازدیدکننده را روی همان fallback می‌گذارد — همان نقصِ L-09 |
+| `…_structurally_intact_woff2_files` | magic `wOF2` **و** تطابقِ طولِ اعلام‌شدهٔ هدر با اندازهٔ واقعی | فقط magic برای فایلِ بریده‌شده کافی نیست؛ هدر WOFF2 طولِ خودِ فایل را در offset 8 نگه می‌دارد |
+| `…_licence_ships_beside_the_fonts` | وجودِ OFL.txt + نامِ مجوز + خطِ copyright | انطباقِ حقوقی — مستقل از اینکه فونت درست رندر شود |
+| `…_backed_by_a_font_face` | خانوادهٔ اولِ هر preset باید توسط یک `fontFace` ثبت شده باشد | این همان مکانیسمِ خاموشِ L-09 است: مرورگر بی‌صدا Tahoma می‌دهد و هیچ خطایی ثبت نمی‌شود |
+
+**پنج جهش، هرکدام بازگردانی شد و سبز:**
+
+| جهش | خروجی |
+|---|---|
+| A — حذفِ فایلِ فونت | `exit=1`، **۲** شکست: `…_resolves_to_a_bundled_file` و `…_structurally_intact_woff2_files` |
+| B — حذفِ `fontFace` از `theme.json` | `exit=1`، **۲** شکست: `…_resolves_to_a_bundled_file` و `…_backed_by_a_font_face` |
+| C — حذفِ `OFL.txt` | `exit=1`، **۱** شکست: `…_licence_ships_beside_the_fonts` |
+| D — اشارهٔ `src` به فایلِ ناموجود | `exit=1`، **۱** شکست: `…_resolves_to_a_bundled_file` |
+| E — بریدنِ فونت به‌اندازهٔ یک بایت | `exit=1`، **۱** شکست: `…_structurally_intact_woff2_files` |
+
+پس از بازگردانی: `sha256` هر دو فایل برابر نسخهٔ پشتیبان، `theme.json` با `diff` برابر، و `OK (123 tests, 520 assertions)`.
+
+**یک اشتباهِ خودم که تست اصلاحش کرد (ثبت می‌شود چون تکرارشدنی است):** نوشتهٔ اولِ تست، طولِ هدر را **little-endian** (`unpack('V')`) می‌خواند و روی فایلِ کاملاً سالمِ ۱۱۱۱۵۲بایتی شکست خورد: `the woff2 header declares 816972032 bytes`. هدر WOFF برخلافِ WOFF1 با **big-endian** است — با `unpack('N')` درست شد. یعنی فرض را خودِ تست رد کرد، نه اینکه من درستش کرده باشم.
+
+**نکتهٔ روششناختی دربارهٔ پوشش (اندازه‌گیری‌شده، نه پیش‌بینی):** خلاصهٔ پوششِ CI روی این PR دقیقاً `Lines 75.63% (329/435)` است — **بدونِ هیچ تغییری** نسبت به سرِ PR #20، با اینکه `wp-content` تغییر کرده. دلیلش این است که تنها فایلِ تغییریافتهٔ `wp-content` یعنی `theme.json` پسوندِ `.php` ندارد و پوشش فقط `.php`ها را می‌سنجد (`<source><include><directory suffix=".php">wp-content</directory>`). این عدد را از همان اجرای CI این PR (run `47026089030`) خواندم؛ اول گفتم «انتظار جابه‌جایی می‌رود» و اندازه‌گیری نادرستِ مرا رد کرد. آستانهٔ پوشش همچنان اجرا نمی‌شود (بدان‌بابتِ baseline صادقانه، AGENTS.md §6).
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

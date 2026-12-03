@@ -9,9 +9,16 @@
 
   Paths are relative to the directory phpcs is invoked from (the repository
   root).
+
+  HISTORY: this ruleset started as the security sniffs AGENTS.md section 7
+  names, plus Generic.Files.OneObjectStructurePerFile. It has since been
+  widened to the FULL WordPress standard (Core + Docs + Extra). The security
+  rules below are kept as explicit references even though <rule ref="WordPress"/>
+  subsumes them: they are the ones AGENTS.md makes non-negotiable, and naming
+  them keeps the link between the ruleset and that document readable.
 -->
 <ruleset name="Bamero">
-    <description>Bamero coding standard: WordPress security rules plus the Generic rules the existing phpcs:ignore annotations reference.</description>
+    <description>Bamero coding standard: the full WordPress standard, with documented exclusions where a locked decision or an audited context makes a sniff wrong.</description>
 
     <config name="installed_paths" value="vendor/wp-coding-standards/wpcs,vendor/phpcsstandards/phpcsutils,vendor/phpcsstandards/phpcsextra"/>
 
@@ -32,12 +39,15 @@
     <arg name="report" value="full"/>
 
     <!--
-      Security rules. These are the ones AGENTS.md section 7 makes
-      non-negotiable, and the reason C-02 exists: ZibalGateway.php carries a
-      phpcs:ignore annotation for WordPress.Security.NonceVerification with
-      nothing installed that could tell whether that suppression is still
-      correct.
+      THE FULL STANDARD. This is the widening: every sniff in WordPress-Core,
+      WordPress-Docs and WordPress-Extra now runs, instead of the hand-picked
+      subset that used to live below.
+
+      What was enforced before is still enforced - the list below is the
+      AGENTS.md section 7 set, retained as documentation of intent:
     -->
+    <rule ref="WordPress"/>
+
     <rule ref="WordPress.Security.NonceVerification"/>
     <rule ref="WordPress.Security.ValidatedSanitizedInput"/>
     <rule ref="WordPress.Security.SafeRedirect"/>
@@ -55,10 +65,31 @@
     <rule ref="Generic.Files.OneObjectStructurePerFile"/>
 
     <!--
-      Deliberate exclusions. Each one is a measured decision, not a way to
-      make the build green; the reasoning is recorded here so a future reader
-      can challenge it.
+      ==========================================================================
+      DELIBERATE EXCLUSIONS. Each one is a measured decision, not a way to make
+      the build green; the reasoning is recorded here so a future reader can
+      challenge it.
+      ==========================================================================
     -->
+
+    <!--
+      WordPress.Files.FileName (63 violations before exclusion) demands
+      hyphenated lowercase class files, i.e. class-zibal-gateway.php.
+
+      AGENTS.md section 2 locks the architecture and G-01 records the
+      consequence: Bamero\Zibal\ PSR-4-maps to includes/, so the class file
+      MUST be includes/ZibalGateway.php for composer to autoload it. Renaming
+      the files to satisfy this sniff would break autoloading of the payment
+      plugin - a change AGENTS.md section 5 would require a human to approve,
+      taken here purely for a naming convention.
+
+      The sniff is therefore excluded rather than the architecture broken.
+      Revisit only if the PSR-4 mapping itself is ever re-decided.
+    -->
+    <rule ref="WordPress.Files.FileName">
+        <exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+        <exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+    </rule>
 
     <!--
       ExceptionNotEscaped fires on `throw new X( sprintf( ... ) )`. This
@@ -112,6 +143,38 @@
         <exclude-pattern>*/bin/*</exclude-pattern>
     </rule>
     <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents">
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+
+    <!--
+      WordPress-Docs pulls in Squiz.Commenting and Generic.Commenting, which
+      require a short description plus a full @param/@return/@throws block on
+      EVERY function - 265 violations, essentially all of them on test methods.
+
+      A test method's name is its documentation: test_merchant_option_is_
+      sanitized_before_it_reaches_the_wire states its contract in the name, and
+      re-stating it as prose above the body adds nothing that a reader of the
+      body does not already have. PHPStan still type-checks every signature, so
+      the docblocks this sniff would demand are not what keeps the tests safe.
+
+      Excluded for tests/ and bin/ only. Shipped code under wp-content/ keeps
+      them in full - that is the code a future maintainer reads as API.
+
+      Also excluded for tests/Support/wp-stubs.php by the pattern above: it is a
+      file of WordPress function doubles whose signatures must match WordPress
+      exactly, so parameters after the last used one are unused by construction
+      and cannot be removed (Generic.CodeAnalysis.UnusedFunctionParameter).
+    -->
+    <rule ref="Squiz.Commenting">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+    <rule ref="Generic.Commenting.DocComment">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+    </rule>
+    <rule ref="Generic.CodeAnalysis.UnusedFunctionParameter">
+        <exclude-pattern>*/tests/*</exclude-pattern>
         <exclude-pattern>*/bin/*</exclude-pattern>
     </rule>
 </ruleset>

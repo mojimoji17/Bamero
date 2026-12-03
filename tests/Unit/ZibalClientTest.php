@@ -82,7 +82,10 @@ final class ZibalClientTest extends TestCase {
 	public function test_request_transaction_omits_optional_fields_when_empty(): void {
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 1 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 1,
+				),
 			)
 		);
 		$client    = new ZibalClient( 'zibal', $transport );
@@ -134,7 +137,10 @@ final class ZibalClientTest extends TestCase {
 	public function test_verify_sends_merchant_and_track_id_only(): void {
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::VERIFY_URL => array( 'result' => 202, 'message' => 'transaction failed' ),
+				ZibalClient::VERIFY_URL => array(
+					'result'  => 202,
+					'message' => 'transaction failed',
+				),
 			)
 		);
 		$client    = new ZibalClient( 'zibal', $transport );
@@ -143,7 +149,10 @@ final class ZibalClientTest extends TestCase {
 
 		$this->assertSame( 202, $response['result'] );
 		$this->assertSame(
-			array( 'merchant' => 'zibal', 'trackId' => 4943408749 ),
+			array(
+				'merchant' => 'zibal',
+				'trackId'  => 4943408749,
+			),
 			$transport->calls[0]['body']
 		);
 		$this->assertSame( ZibalClient::VERIFY_URL, $transport->calls[0]['url'] );
@@ -194,13 +203,13 @@ final class ZibalClientTest extends TestCase {
 	 */
 	public static function non_success_verify_results_provider(): array {
 		return array(
-			'payment failed'      => array( 202 ),
-			'track not found'     => array( 203 ),
-			'merchant not found'  => array( 102 ),
-			'merchant inactive'   => array( 103 ),
-			'amount too small'    => array( 105 ),
-			'invalid callback'    => array( 106 ),
-			'arbitrary failure'   => array( 999 ),
+			'payment failed'     => array( 202 ),
+			'track not found'    => array( 203 ),
+			'merchant not found' => array( 102 ),
+			'merchant inactive'  => array( 103 ),
+			'amount too small'   => array( 105 ),
+			'invalid callback'   => array( 106 ),
+			'arbitrary failure'  => array( 999 ),
 		);
 	}
 
@@ -225,7 +234,14 @@ final class ZibalClientTest extends TestCase {
 		$this->assertFalse( ZibalClient::inquiry_is_paid( $real_unpaid ) );
 
 		$this->assertTrue( ZibalClient::inquiry_is_paid( array( 'status' => 1 ) ) );
-		$this->assertTrue( ZibalClient::inquiry_is_paid( array( 'status' => 1, 'result' => 999 ) ) );
+		$this->assertTrue(
+			ZibalClient::inquiry_is_paid(
+				array(
+					'status' => 1,
+					'result' => 999,
+				)
+			)
+		);
 
 		$this->assertFalse( ZibalClient::inquiry_is_paid( array( 'status' => 2 ) ) );
 		$this->assertFalse( ZibalClient::inquiry_is_paid( array( 'status' => 3 ) ) );

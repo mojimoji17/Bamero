@@ -408,6 +408,39 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **نکتهٔ روششناختی دربارهٔ پوشش (اندازه‌گیری‌شده، نه پیش‌بینی):** خلاصهٔ پوششِ CI روی این PR دقیقاً `Lines 75.63% (329/435)` است — **بدونِ هیچ تغییری** نسبت به سرِ PR #20، با اینکه `wp-content` تغییر کرده. دلیلش این است که تنها فایلِ تغییریافتهٔ `wp-content` یعنی `theme.json` پسوندِ `.php` ندارد و پوشش فقط `.php`ها را می‌سنجد (`<source><include><directory suffix=".php">wp-content</directory>`). این عدد را از همان اجرای CI این PR (run `47026089030`) خواندم؛ اول گفتم «انتظار جابه‌جایی می‌رود» و اندازه‌گیری نادرستِ مرا رد کرد. آستانهٔ پوشش همچنان اجرا نمی‌شود (بدان‌بابتِ baseline صادقانه، AGENTS.md §6).
 
+## T-018 — باز کردنِ `phpcs.xml.dist` به استاندارد کاملِ WordPress
+
+**Input:** `phpcs.xml.dist` فقط زیرمجموعه‌ای از WPCS را اجرا می‌کرد ( sniffهای امنیتیِ §7 به‌علاوهٔ `Generic.Files.OneObjectStructurePerFile` ) و `docs/RELEASE-GATES.md` صراحتاً نوشته بود: *«Widening to the full standard is a **new backlog item, not started**.»* اندازه‌گیری روی همان درخت: **۳۹۹ خطا + ۱۰۱ هشدار در ۳۵ فایل** با استاندارد کامل.
+**Action:** افزودن `<rule ref="WordPress"/>` (Core + Docs + Extra) به ruleset، حفظِ پنج استثنای قبلی، افزودنِ سه استثنای جدیدِ مستندشده (`WordPress.Files.FileName` به‌دلیل قفلِ PSR-4 در G-01؛ `Squiz.Commenting`/`Generic.Commenting.DocComment`/`Generic.CodeAnalysis.UnusedFunctionParameter` فقط برای `tests/` و `bin/`)، سپس `phpcbf` برای ۸۶ مورد و اصلاحِ دستیِ ۷۴ مورد.
+**Expected:** `phpcs exit=0` بدونِ پایین‌آوردنِ هیچ‌یک از گیت‌های دیگر؛ شش جهش هرکدام `phpcs exit≠0` با نامِ sniff؛ بازگردانی بایت‌به‌بایت.
+**Actual:** `phpcs exit=0`؛ `OK (123 tests, 731 assertions)`؛ PHPStan `[OK] No errors`؛ lint صفر خطا؛ `composer.json` معتبر؛ هر شش جهش با نامِ sniff شکستند و همه بازگردانی شدند.
+
+**اثرِ واقعیِ نقص:** استانداردِ ناقص یعنی بخشِ بزرگی از کدِ منتشرشده هرگز قالب‌بندی، نام‌گذاری، i18n یا قواعد تفسیری را نمی‌سنجید — و `docs/RELEASE-GATES.md` همین را از قبل هشدار داده بود. دو مورد **رفتاری** بودند نه تزئینی:
+
+1. **`curl_close()` داخلِ یک `try/finally`** در `CurlTransport` — deprecated از PHP 8.5، و از PHP 8.0 به‌بعد no-op. چون AGENTS.md §2 روی PHP 8.2+ قفل است، نه لازم بود و نه `finally`ای که فقط برای تضمینِ فراخوانیِ آن وجود داشت. حذف شد.
+2. **`catch ( \Throwable )` کاملاً خالی** در `ZibalGateway::handle_wc_callback()` — تصمیمِ پرداختِ شده/نشده را بی‌صدا می‌بلعید. حالا `$paid = false` را اختصاص می‌دهد: هم صادقانه می‌گوید «نه، و دلیلش را نمی‌گوییم»، و هم بدنه دیگر خالی نیست.
+
+**شش جهش، هرکدام بازگردانی شد و سبز:**
+
+| # | جهش | خروجی |
+|---|---|---|
+| ۱ | بازگرداندنِ `curl_close( $ch );` | `Generic.PHP.DeprecatedFunctions.Deprecated` — `phpcs exit=1` |
+| ۲ | خالی‌کردنِ دوبارهٔ `catch ( \Throwable )` در ZibalGateway | `Generic.CodeAnalysis.EmptyStatement.DetectedCatch` ×۲ — `exit=2`، **با این حال `phpunit` همچنان `OK (123/731)`** |
+| ۳ | بازگرداندنِ `?:` در `bin/make-pot.php` | `Universal.Operators.DisallowShortTernary` — `exit=1` |
+| ۴ | حذفِ docblockِ کلاسِ `TransportException` | `Squiz.Commenting.ClassComment.Missing` — `exit=1` |
+| ۵ | حذفِ `<rule ref="WordPress"/>` | **۱۴۸ خطا** — `exit=۲` (جهتِ متضادِ انتظار؛ توضیح پایین) |
+| ۶ | افزودنِ `==` شل + کامنتِ `//` روی تابع | `Universal.Operators.StrictComparisons.LooseEqual` + `Squiz.Commenting.FunctionComment.WrongStyle` — **`exit=2` با widening، `exit=0` بدون آن** |
+
+جهش ۶ تنها‌کسی است که **خودِ widenedشدن** را اثبات می‌کند: زیرمجموعهٔ قدیمی هیچ‌کدام از این دو sniff را نمی‌بیند (`exit=0` روی همان کدِ مرتکب). جهش ۲ نکتهٔ روششناختیِ مهم‌تری دارد — ** sniff چیزی را می‌گیرد که سوئیت نمی‌گیرد**: با خالی‌شدنِ catch، PHPUnit سبز ماند و فقط phpcs شکست.
+
+**جهش ۵ برعکسِ انتظار بود و علتش را اندازه گرفتم، نه اینکه کنار بگذارم:** حذفِ یک خط باعث شد خطاها از ۰ به **۱۴۸** برسد نه کم شود. بررسی نشان داد `WordPress-Docs` خودش **۱۵ زیر sniff خامِ `Squiz.Commenting`/`Generic.Commenting` را مستثنا کرده** — `ClosingDeclarationComment.Missing`، `FileComment.MissingSubpackageTag`، `FunctionComment.IncorrectParamVarName`، `Generic.Commenting.DocComment.ContentAfterOpen` و بقیه — و هر ۱۵ مورد با تطبیق مستقیم روی `vendor/wp-coding-standards/wpcs/WordPress-Docs/ruleset.xml` **تأیید** شد (۱۵/۱۵). بدونِ آن خط، `<rule ref="Squiz.Commenting">`ِ خودِ ruleset بی‌مهار اجرا می‌شود و قراردادهایی را می‌خواهد که WordPress عمداً کنار گذاشته. پس این خط دو کار هم‌زمان می‌کند: چک‌های WordPress را **اضافه می‌کند** و استثناهای WordPress را برای همان Squiz **می‌پذیرد**.
+
+**پرشِ assertion از ۵۲۰ به ۷۳۱ (+۲۱۱) — اندازه‌گیری‌شده، نه حدس:** رفعِ catchِ خالی، `$this->addToAssertionCount(1)` را به `invoke_callback()` اضافه کرد که تست‌های بودجهٔ M-01 داخلِ حلقه صدایش می‌زنند. **۲۰۵ تکرارِ حلقه** (۶۰+۲۱+۶۱+۶۱ در چهار تست) **به‌علاوهٔ ۶ فراخوانیِ منفرد = ۲۱۱**، دقیقاً. مقایسهٔ `--log-junit` پیش و پس می‌گوید **۱۱ تست تغییر کردند و هیچ‌کدام دیگر**؛ سوئیت در اجرای مکرر قطعی است.
+
+**بازگردانی:** هر فایل از پشتیبانِ `sha256`-دار بازگردانده شد و برابری با `diff`/`sha256` تأیید شد؛ `phpcs exit=0` و `OK (123 tests, 731 assertions)` پس از بازگردانی.
+
+**`UNKNOWN`:** `pull_request` event برای PRهای جدید در این مخزن run نمی‌سازد — با `gh workflow run CI --ref <branch>` روی همان head SHA اجرا می‌شود و شمارهٔ run در بدنهٔ PR نوشته شده. **علتِ این رخداد نامشخص است.**
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

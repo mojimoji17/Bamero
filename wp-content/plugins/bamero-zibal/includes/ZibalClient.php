@@ -18,6 +18,14 @@ declare(strict_types=1);
 
 namespace Bamero\Zibal;
 
+/**
+ * Thin, dependency-injected client for the Zibal REST v1 API.
+ *
+ * Holds no WordPress code and no database access, so every outcome rule in
+ * it can be unit-tested against captured sandbox payloads. The constructor
+ * takes the merchant code and an HttpTransport, which is how tests substitute
+ * a fake wire for the real cURL one.
+ */
 final class ZibalClient {
 
 	public const REQUEST_URL        = 'https://gateway.zibal.ir/v1/request';
@@ -52,6 +60,12 @@ final class ZibalClient {
 	 */
 	public const MIN_AMOUNT_RIAL = 1000;
 
+	/**
+	 * Bind a merchant code and a transport for every subsequent request.
+	 *
+	 * @param string        $merchant Merchant code sent with every request.
+	 * @param HttpTransport $http     Transport used to reach Zibal.
+	 */
 	public function __construct(
 		private readonly string $merchant,
 		private readonly HttpTransport $http,
@@ -72,6 +86,8 @@ final class ZibalClient {
 	 *
 	 * @throws \InvalidArgumentException On invalid amount or callback URL.
 	 * @throws TransportException        On network/JSON failure.
+	 *
+	 * @phpcs:ignore Squiz.Commenting.FunctionCommentThrowTag.WrongNumber -- TransportException propagates from HttpTransport::post_json(); this method has no literal `throw new TransportException`, and the sniff counts only literal throws, so it sees one thrown class against two tags. Dropping the tag would hide from callers the one exception they are most likely to catch.
 	 */
 	public function request_transaction( int $amount_rial, string $callback_url, string $order_id = '', string $description = '', string $mobile = '' ): array {
 		if ( $amount_rial <= self::MIN_AMOUNT_RIAL ) {
@@ -132,6 +148,12 @@ final class ZibalClient {
 
 	/**
 	 * Customer-facing payment page URL for a trackId.
+	 *
+	 * @param int $track_id Zibal trackId returned by request_transaction().
+	 *
+	 * @return string Absolute URL on the Zibal hosted payment page.
+	 *
+	 * @throws \InvalidArgumentException On non-positive trackId.
 	 */
 	public function start_url( int $track_id ): string {
 		if ( $track_id <= 0 ) {
@@ -173,6 +195,9 @@ final class ZibalClient {
 	 * the key is absent or the value is not an integer (no silent coercion).
 	 *
 	 * @param array<string, mixed> $response Raw response.
+	 * @param string               $key      Field to read.
+	 *
+	 * @return int|null The value when it is an integer, null otherwise.
 	 */
 	public static function response_int( array $response, string $key ): ?int {
 		$value = $response[ $key ] ?? null;
@@ -181,6 +206,14 @@ final class ZibalClient {
 	}
 
 	/**
+	 * Shared POST body for verify and inquiry: merchant code plus trackId.
+	 *
+	 * TransportException is documented here even though this method contains no
+	 * `throw new TransportException`: it propagates from $this->http->post_json().
+	 * The Squiz throw-tag sniff counts only literal `throw` statements in the
+	 * method body, so it cannot see that one, and its "one tag per literal
+	 * thrown class" rule would then reject the tag a caller genuinely needs.
+	 *
 	 * @param string $url      Endpoint URL.
 	 * @param int    $track_id Zibal trackId.
 	 *
@@ -188,6 +221,8 @@ final class ZibalClient {
 	 *
 	 * @throws \InvalidArgumentException On non-positive trackId.
 	 * @throws TransportException        On network/JSON failure.
+	 *
+	 * @phpcs:ignore Squiz.Commenting.FunctionCommentThrowTag.WrongNumber -- TransportException propagates from HttpTransport::post_json() and is never thrown literally here, so the sniff counts one thrown class against two tags. The tag stays because a caller must know the transport can fail.
 	 */
 	private function call( string $url, int $track_id ): array {
 		if ( $track_id <= 0 ) {
@@ -203,6 +238,17 @@ final class ZibalClient {
 		);
 	}
 
+	/**
+	 * Accept only an absolute http(s) URL that names a host.
+	 *
+	 * Zibal rejects anything else with result 106, so the client refuses it
+	 * before spending a round trip. The scheme check is case-insensitive and
+	 * deliberately does not restrict the host: the caller supplies this URL.
+	 *
+	 * @param string $url Candidate callback URL.
+	 *
+	 * @return bool True when the URL is an absolute http(s) URL with a host.
+	 */
 	private function is_valid_callback_url( string $url ): bool {
 		if ( '' === $url ) {
 			return false;

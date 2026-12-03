@@ -85,7 +85,7 @@ if ( ! function_exists( 'add_action' ) ) {
 	 * @param callable $callback
 	 */
 	function add_action( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
-		WpStubs::$actions[]            = $hook;
+		WpStubs::$actions[]                   = $hook;
 		WpStubs::$action_callbacks[ $hook ][] = $callback;
 
 		return true;
@@ -150,7 +150,7 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	 * @return string
 	 */
 	function sanitize_text_field( string $str ): string {
-		$stripped = preg_replace( '/<[^>]*>/', '', $str );
+		$stripped  = preg_replace( '/<[^>]*>/', '', $str );
 		$collapsed = preg_replace( '/[\r\n\t ]+/', ' ', null === $stripped ? $str : $stripped );
 
 		return trim( null === $collapsed ? $str : $collapsed );
@@ -212,7 +212,7 @@ if ( ! function_exists( 'get_transient' ) ) {
  * native types the parent does not have.
  */
 if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
-	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound -- test double lives beside its siblings.
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- this file IS the WordPress runtime stand-in: the global function doubles and the conditional WooCommerce class doubles are loaded together, once, by tests/bootstrap.php. Splitting them would move the class_exists() guard, which only makes sense beside the functions it stands in for, into a file of its own.
 	abstract class WC_Settings_API {
 
 		/** @var array<string, array<string, mixed>> */
@@ -469,8 +469,8 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		 * @return bool
 		 */
 		public function update_status( $new_status, $note = '', $manual = false ) {
-			$this->status           = (string) $new_status;
-			$this->status_log[]     = 'update_status:' . $new_status;
+			$this->status            = (string) $new_status;
+			$this->status_log[]      = 'update_status:' . $new_status;
 			WpStubs::$status_notes[] = (string) $note;
 
 			return true;

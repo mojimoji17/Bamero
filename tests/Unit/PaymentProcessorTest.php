@@ -21,12 +21,15 @@ final class PaymentProcessorTest extends TestCase {
 	private const CALLBACK = 'https://bamero.example.com/wp-json/bamero-zibal/v1/callback';
 
 	public function test_start_payment_converts_toman_saves_track_id_and_returns_start_url(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 4949329093,
+				),
 			)
 		);
-		$orders    = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, null, '09120000000' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
@@ -38,12 +41,15 @@ final class PaymentProcessorTest extends TestCase {
 	}
 
 	public function test_handle_callback_marks_order_paid_on_verify_100(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::VERIFY_URL => array( 'result' => 100, 'refNumber' => 987654 ),
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+				),
 			)
 		);
-		$orders    = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
@@ -54,8 +60,8 @@ final class PaymentProcessorTest extends TestCase {
 	}
 
 	public function test_handle_callback_is_idempotent_when_order_already_paid(): void {
-		$transport = new FakeTransport();
-		$orders    = new InMemoryOrderGateway();
+		$transport          = new FakeTransport();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', true, 4949329093, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
@@ -66,7 +72,7 @@ final class PaymentProcessorTest extends TestCase {
 	}
 
 	public function test_handle_callback_rejects_mismatched_track_id(): void {
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 111111, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', new FakeTransport() ), $orders );
@@ -76,12 +82,12 @@ final class PaymentProcessorTest extends TestCase {
 	}
 
 	public function test_handle_callback_marks_order_failed_on_verify_202(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
 				ZibalClient::VERIFY_URL => array( 'result' => 202 ),
 			)
 		);
-		$orders    = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
@@ -106,7 +112,7 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertion below
 	 */
 	public function test_handle_callback_rejects_wrong_track_id_even_when_order_is_already_paid(): void {
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', true, 4949329093, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', new FakeTransport() ), $orders );
@@ -125,8 +131,8 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_handle_callback_idempotent_replay_still_short_circuits_after_h01_fix(): void {
-		$transport = new FakeTransport();
-		$orders    = new InMemoryOrderGateway();
+		$transport          = new FakeTransport();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', true, 4949329093, '' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
@@ -145,7 +151,7 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_handle_callback_records_an_audit_entry_when_it_rejects_a_callback(): void {
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, null, '' );
 
 		$audit     = new SpyAuditLogger();
@@ -155,7 +161,8 @@ final class PaymentProcessorTest extends TestCase {
 			$processor->handle_callback( 42, 999 );
 			$this->fail( 'Expected \\InvalidArgumentException for a callback with no stored trackId.' );
 		} catch ( \InvalidArgumentException ) {
-			// Expected.
+			// Expected: reaching here proves the missing trackId was rejected.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$this->assertSame( array( 'warning' ), $audit->levels() );
@@ -171,12 +178,15 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_handle_callback_records_an_audit_entry_when_it_marks_an_order_paid(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::VERIFY_URL => array( 'result' => 100, 'refNumber' => 987654 ),
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+				),
 			)
 		);
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
 
 		$audit     = new SpyAuditLogger();
@@ -195,12 +205,12 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_handle_callback_records_an_audit_entry_when_verify_fails(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
 				ZibalClient::VERIFY_URL => array( 'result' => 202 ),
 			)
 		);
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
 
 		$audit     = new SpyAuditLogger();
@@ -219,12 +229,15 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_start_payment_records_an_audit_entry(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 4949329093,
+				),
 			)
 		);
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, null, '09120000000' );
 
 		$audit     = new SpyAuditLogger();
@@ -248,12 +261,15 @@ final class PaymentProcessorTest extends TestCase {
 	 * order.
 	 */
 	public function test_start_payment_refuses_an_order_that_is_already_paid(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 4949329093,
+				),
 			)
 		);
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 15000, 'IRT', true, 4949329093, '09120000000' );
 
 		$audit     = new SpyAuditLogger();
@@ -294,12 +310,15 @@ final class PaymentProcessorTest extends TestCase {
 	 * Actual:   see assertions below
 	 */
 	public function test_start_payment_still_requests_a_transaction_for_an_unpaid_order(): void {
-		$transport = new FakeTransport(
+		$transport          = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => 4949329093 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 4949329093,
+				),
 			)
 		);
-		$orders = new InMemoryOrderGateway();
+		$orders             = new InMemoryOrderGateway();
 		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, null, '09120000000' );
 
 		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );

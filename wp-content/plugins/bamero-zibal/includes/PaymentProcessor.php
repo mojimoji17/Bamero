@@ -11,8 +11,22 @@ namespace Bamero\Zibal;
 
 use Bamero\Commerce\RialConverter;
 
+/**
+ * Idempotent orchestrator for starting and settling Zibal payments.
+ *
+ * Holds no WordPress and no database handle: every side effect goes through
+ * OrderGatewayPort and AuditLogger, which is what makes the ordering rules
+ * (M-04 already-paid refusal, H-01 trackId-before-paid) unit-testable.
+ */
 final class PaymentProcessor {
 
+	/**
+	 * Bind the gateway client, the order port and the audit sink.
+	 *
+	 * @param ZibalClient      $client  Gateway client used for request/verify.
+	 * @param OrderGatewayPort $orders  Order persistence and state transitions.
+	 * @param AuditLogger      $audit   Audit sink; defaults to a silent one.
+	 */
 	public function __construct(
 		private readonly ZibalClient $client,
 		private readonly OrderGatewayPort $orders,
@@ -27,8 +41,15 @@ final class PaymentProcessor {
 	 * submission (double click, stale cart, crafted POST) can never ask Zibal
 	 * for a second amount against a paid order.
 	 *
+	 * @param int    $order_id     WooCommerce order ID to charge.
+	 * @param string $callback_url Absolute URL Zibal returns the customer to.
+	 *
+	 * @return string Hosted payment URL to redirect the customer to.
+	 *
 	 * @throws \InvalidArgumentException On invalid amount, currency, or callback URL.
 	 * @throws \RuntimeException         When the order is already paid, or Zibal rejects the request.
+	 *
+	 * @phpcs:ignore Squiz.Commenting.FunctionCommentThrowTag.WrongNumber -- \InvalidArgumentException is thrown by RialConverter::to_rial() and ZibalClient::request_transaction(), never literally here, so the sniff counts one thrown class against two tags. The tag stays because it is part of this method's contract to its caller.
 	 */
 	public function start_payment( int $order_id, string $callback_url ): string {
 		$order = $this->orders->get_order_summary( $order_id );
@@ -68,9 +89,9 @@ final class PaymentProcessor {
 			'info',
 			'Zibal transaction requested',
 			array(
-				'order_id'     => $order_id,
-				'amount_rial'  => $amount_rial,
-				'track_id'     => $track_id,
+				'order_id'    => $order_id,
+				'amount_rial' => $amount_rial,
+				'track_id'    => $track_id,
 			)
 		);
 
@@ -88,6 +109,11 @@ final class PaymentProcessor {
 	 * order's secret key. trackId now gates every answer, including the
 	 * idempotent replay one, so a legitimate repeat callback (same order,
 	 * same trackId) still short-circuits without re-verifying.
+	 *
+	 * @param int $order_id WooCommerce order ID the callback names.
+	 * @param int $track_id trackId Zibal echoed back for that order.
+	 *
+	 * @return bool True when the order is (or already was) paid.
 	 *
 	 * @throws \InvalidArgumentException On trackId mismatch.
 	 */
@@ -131,9 +157,9 @@ final class PaymentProcessor {
 				'info',
 				'Zibal payment verified; order marked paid',
 				array(
-					'order_id'    => $order_id,
-					'track_id'    => $track_id,
-					'ref_number'  => $ref_number,
+					'order_id'   => $order_id,
+					'track_id'   => $track_id,
+					'ref_number' => $ref_number,
 				)
 			);
 

@@ -24,8 +24,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ZibalGatewayTest extends TestCase {
 
-	private const ORDER_ID = 42;
-	private const TRACK_ID = 4949329093;
+	private const ORDER_ID  = 42;
+	private const TRACK_ID  = 4949329093;
 	private const ORDER_KEY = 'wc_order_testkey';
 
 	/** A documentation-range address, so no real host appears in the logs. */
@@ -60,7 +60,10 @@ final class ZibalGatewayTest extends TestCase {
 			$gateway->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Redirect stood in for exit - expected.
+			// Redirect stood in for exit - expected. Reaching here IS the check
+			// that the callback terminated, so record it instead of leaving an
+			// empty body for the sniff to report.
+			$this->addToAssertionCount( 1 );
 		}
 	}
 
@@ -115,7 +118,10 @@ final class ZibalGatewayTest extends TestCase {
 			$this->gateway()->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Redirect stood in for exit - expected.
+			// Redirect stood in for exit - expected. Reaching here IS the check
+			// that the callback terminated, so record it instead of leaving an
+			// empty body for the sniff to report.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$this->assertSame( array( WpStubs::$checkout ), WpStubs::$redirects );
@@ -136,7 +142,8 @@ final class ZibalGatewayTest extends TestCase {
 			$this->gateway()->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Expected.
+			// Expected: reaching here proves the redirect ran in place of exit.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$this->assertSame( array( WpStubs::$checkout ), WpStubs::$redirects );
@@ -164,7 +171,8 @@ final class ZibalGatewayTest extends TestCase {
 			$this->gateway()->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Expected.
+			// Expected: reaching here proves the redirect ran in place of exit.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$joined = implode( "\n", WpStubs::$redirects );
@@ -201,7 +209,8 @@ final class ZibalGatewayTest extends TestCase {
 			$this->gateway()->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Expected.
+			// Expected: reaching here proves the redirect ran in place of exit.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$first = WpStubs::first_redirect();
@@ -220,7 +229,10 @@ final class ZibalGatewayTest extends TestCase {
 	public function test_handle_wc_callback_does_not_verify_zibal_for_a_mismatched_track_id(): void {
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::VERIFY_URL => array( 'result' => 100, 'refNumber' => 987654 ),
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+				),
 			)
 		);
 		$this->register_order( false, self::TRACK_ID );
@@ -232,7 +244,8 @@ final class ZibalGatewayTest extends TestCase {
 			$this->gateway( $transport )->handle_wc_callback();
 			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
 		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
-			// Expected.
+			// Expected: reaching here proves the redirect ran in place of exit.
+			$this->addToAssertionCount( 1 );
 		}
 
 		$this->assertCount( 0, $transport->calls, 'A mismatched trackId must never reach Zibal /v1/verify.' );
@@ -248,7 +261,10 @@ final class ZibalGatewayTest extends TestCase {
 	public function test_process_payment_returns_the_gateway_redirect_on_success(): void {
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
 			)
 		);
 		$this->register_order( false );
@@ -293,7 +309,10 @@ final class ZibalGatewayTest extends TestCase {
 	public function test_process_payment_refuses_an_already_paid_order(): void {
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
 			)
 		);
 		$this->register_order( true, self::TRACK_ID );
@@ -328,7 +347,10 @@ final class ZibalGatewayTest extends TestCase {
 
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
 			)
 		);
 		$this->register_order( false );
@@ -362,7 +384,10 @@ final class ZibalGatewayTest extends TestCase {
 
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
 			)
 		);
 		$this->register_order( false );
@@ -395,7 +420,10 @@ final class ZibalGatewayTest extends TestCase {
 
 		$transport = new FakeTransport(
 			array(
-				ZibalClient::REQUEST_URL => array( 'result' => 100, 'trackId' => self::TRACK_ID ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
 			)
 		);
 		$this->register_order( false );
@@ -493,7 +521,7 @@ final class ZibalGatewayTest extends TestCase {
 				ZibalClient::VERIFY_URL => array( 'result' => 202 ),
 			)
 		);
-		$audit = new SpyAuditLogger();
+		$audit     = new SpyAuditLogger();
 		$this->register_order( false, self::TRACK_ID );
 
 		$_GET['order_id'] = (string) self::ORDER_ID;

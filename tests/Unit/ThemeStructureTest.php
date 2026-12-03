@@ -18,8 +18,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ThemeStructureTest extends TestCase {
 
-	private const THEME    = 'wp-content/themes/bamero';
-	private const CHILD    = 'wp-content/themes/bamero-child';
+	private const THEME = 'wp-content/themes/bamero';
+	private const CHILD = 'wp-content/themes/bamero-child';
 
 	private static string $root = '';
 
@@ -61,7 +61,7 @@ final class ThemeStructureTest extends TestCase {
 		}
 
 		$out = array();
-		foreach ( scandir( $dir ) ?: array() as $entry ) {
+		foreach ( (array) scandir( $dir ) as $entry ) {
 			if ( str_ends_with( $entry, $suffix ) ) {
 				$out[] = $relative_dir . '/' . $entry;
 			}
@@ -187,8 +187,8 @@ final class ThemeStructureTest extends TestCase {
 		$this->assertNotEmpty( $files, 'No theme templates found to validate.' );
 
 		foreach ( $files as $file ) {
-			$html   = (string) file_get_contents( self::path( $file ) );
-			$stack  = array();
+			$html    = (string) file_get_contents( self::path( $file ) );
+			$stack   = array();
 			$matched = preg_match_all(
 				'/<!--\s+(\/)?wp:([a-z][a-z0-9-]*)(?:\s+(\{.*?\}))?\s*(\/)?-->/s',
 				$html,
@@ -200,7 +200,12 @@ final class ThemeStructureTest extends TestCase {
 			$this->assertGreaterThan( 0, $matched, "{$file} contains no block comments at all." );
 
 			foreach ( $matches as $i => $match ) {
-				[ $whole, $closing, $name, $attrs, $self_closing ] = $match + array( 1 => '', 2 => '', 3 => null, 4 => '' );
+				[ $whole, $closing, $name, $attrs, $self_closing ] = $match + array(
+					1 => '',
+					2 => '',
+					3 => null,
+					4 => '',
+				);
 
 				if ( null !== $attrs && '' !== $attrs ) {
 					try {
@@ -210,7 +215,7 @@ final class ThemeStructureTest extends TestCase {
 					}
 				}
 
-				$line = substr_count( substr( $html, 0, strpos( $html, $whole ) ?: 0 ), "\n" ) + 1;
+				$line = substr_count( substr( $html, 0, (int) strpos( $html, $whole ) ), "\n" ) + 1;
 
 				if ( '' === $closing && '/' === $self_closing ) {
 					continue; // Self-closing: no stack entry.

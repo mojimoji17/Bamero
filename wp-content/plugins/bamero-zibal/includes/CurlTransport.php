@@ -16,10 +16,28 @@ namespace Bamero\Zibal;
 // (and is what backlog item M-07 is about). Disabling AlternativeFunctions
 // here therefore covers curl_* and json_encode() for this file only.
 // phpcs:disable WordPress.WP.AlternativeFunctions
+
+/**
+ * HTTP transport that talks to Zibal over raw cURL.
+ *
+ * Implements HttpTransport so the gateway can be handed a fake in tests
+ * while production still uses this class; see the file header above for why
+ * curl_* is the deliberate choice here rather than wp_remote_post().
+ */
 final class CurlTransport implements HttpTransport {
 
+	/**
+	 * HTTP status of the most recent request.
+	 *
+	 * @var int 0 before any request has been sent.
+	 */
 	private int $last_http_code = 0;
 
+	/**
+	 * Build a transport with a fixed whole-request timeout.
+	 *
+	 * @param int $timeout_seconds Whole-request cURL timeout, in seconds.
+	 */
 	public function __construct( private readonly int $timeout_seconds = 30 ) {
 	}
 
@@ -41,33 +59,35 @@ final class CurlTransport implements HttpTransport {
 			throw new TransportException( 'curl_init() failed' );
 		}
 
-		try {
-			curl_setopt_array(
-				$ch,
-				array(
-					CURLOPT_POST           => true,
-					CURLOPT_RETURNTRANSFER => true,
-					CURLOPT_TIMEOUT        => $this->timeout_seconds,
-					CURLOPT_CONNECTTIMEOUT => 10,
-					CURLOPT_HTTPHEADER     => array(
-						'Content-Type: application/json',
-						'Accept: application/json',
-					),
-					CURLOPT_POSTFIELDS     => $payload,
-				)
+		curl_setopt_array(
+			$ch,
+			array(
+				CURLOPT_POST           => true,
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_TIMEOUT        => $this->timeout_seconds,
+				CURLOPT_CONNECTTIMEOUT => 10,
+				CURLOPT_HTTPHEADER     => array(
+					'Content-Type: application/json',
+					'Accept: application/json',
+				),
+				CURLOPT_POSTFIELDS     => $payload,
+			)
+		);
+
+		$raw                  = curl_exec( $ch );
+		$this->last_http_code = (int) curl_getinfo( $ch, CURLINFO_RESPONSE_CODE );
+
+		if ( false === $raw ) {
+			throw new TransportException(
+				sprintf( 'cURL error (%d): %s', curl_errno( $ch ), curl_error( $ch ) )
 			);
-
-			$raw                  = curl_exec( $ch );
-			$this->last_http_code = (int) curl_getinfo( $ch, CURLINFO_RESPONSE_CODE );
-
-			if ( false === $raw ) {
-				throw new TransportException(
-					sprintf( 'cURL error (%d): %s', curl_errno( $ch ), curl_error( $ch ) )
-				);
-			}
-		} finally {
-			curl_close( $ch );
 		}
+
+		// No curl_close() here. It has been a no-op since PHP 8.0 - the handle
+		// is released with $ch when this method returns or throws - and it is
+		// deprecated as of PHP 8.5. AGENTS.md section 2 locks PHP 8.2+, so no
+		// runtime this plugin supports needs the call, and the try/finally that
+		// existed only to guarantee it went with it.
 
 		try {
 			$decoded = json_decode( (string) $raw, true, 512, JSON_THROW_ON_ERROR );
@@ -79,7 +99,14 @@ final class CurlTransport implements HttpTransport {
 			throw new TransportException( 'Zibal response JSON did not decode to an object' );
 		}
 
-		/** @var array<string, mixed> $decoded */
+		/**
+		 * Decoded payload, asserted to the shape post_json() promises.
+		 *
+		 * The is_array() guard above has proved it is an array; this states the
+		 * key/value types json_decode() cannot express on its own.
+		 *
+		 * @var array<string, mixed> $decoded
+		 */
 		return $decoded;
 	}
 

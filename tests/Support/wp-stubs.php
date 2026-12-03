@@ -33,6 +33,13 @@ use Bamero\Tests\Support\WpStubs;
 // here is what lets PHPUnit load that file at all.
 defined( 'ABSPATH' ) || define( 'ABSPATH', '/tmp/wordpress/' );
 
+// WooCommerce's FeaturesUtil, as a runtime double. woocommerce-stubs is a
+// static-analysis package with no autoload rule, so without this the class
+// does not exist in the PHPUnit process and the entrypoint's
+// `class_exists( FeaturesUtil::class )` guard silently skips the ADR-001
+// declaration. See tests/Support/FeaturesUtilSpy.php.
+require_once __DIR__ . '/FeaturesUtilSpy.php';
+
 if ( ! function_exists( '__' ) ) {
 	function __( string $text, string $domain = 'default' ): string {
 		return $text;
@@ -78,7 +85,8 @@ if ( ! function_exists( 'add_action' ) ) {
 	 * @param callable $callback
 	 */
 	function add_action( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
-		WpStubs::$actions[] = $hook;
+		WpStubs::$actions[]            = $hook;
+		WpStubs::$action_callbacks[ $hook ][] = $callback;
 
 		return true;
 	}

@@ -109,6 +109,106 @@ final class WpStubs {
 	 */
 	public static array $logger_calls = array();
 
+	/** @var list<string> Features passed to add_theme_support(). */
+	public static array $theme_supports = array();
+
+	/**
+	 * Styles handed to wp_enqueue_style(), in call order.
+	 *
+	 * @var list<array{handle: string, src: string, deps: list<string>, ver: string|false, media: string}>
+	 */
+	public static array $enqueued_styles = array();
+
+	/**
+	 * Domain and path passed to load_theme_textdomain(), in call order.
+	 *
+	 * @var list<array{0: string, 1: string|false}>
+	 */
+	public static array $textdomain_loads = array();
+
+	/**
+	 * Translation calls the block patterns made, as
+	 * array{0: string, 1: string, 2: string} = function, source text, domain.
+	 *
+	 * Recording the FUNCTION name is the point: AGENTS.md section 7 requires
+	 * output escaped per context, so which escaping translator a pattern used
+	 * (esc_html__ for element text, esc_attr__ for an attribute) is the
+	 * contract. Asserting the stub's RETURN value would only assert the stub.
+	 *
+	 * @var list<array{0: string, 1: string, 2: string}>
+	 */
+	public static array $i18n_calls = array();
+
+	/** @var list<string> Hook names passed to add_filter(), in call order. */
+	public static array $filters = array();
+
+	/**
+	 * Callbacks add_filter() received, keyed by hook name - the filter
+	 * counterpart of $action_callbacks.
+	 *
+	 * @var array<string, list<callable>>
+	 */
+	public static array $filter_callbacks = array();
+
+	/**
+	 * Priority each add_filter() registration used, keyed by hook name.
+	 *
+	 * @var array<string, list<int>>
+	 */
+	public static array $filter_priorities = array();
+
+	/**
+	 * Priority each add_action() registration used, keyed by hook name.
+	 *
+	 * add_action() recorded the hook and the callback but threw the priority
+	 * away, which made "the child stylesheet must enqueue AFTER the parent"
+	 * unassertable - WordPress fires 10 before 20, and that order is the only
+	 * thing making the child's overrides win the CSS cascade.
+	 *
+	 * @var array<string, list<int>>
+	 */
+	public static array $action_priorities = array();
+
+	// --- Theme bootstrap configuration (set by reset(), read by the doubles) ---
+
+	/** Slug of the parent (template) theme - what get_template() returns. */
+	public static string $template = 'bamero';
+
+	/** Slug of the active (stylesheet) theme - what get_stylesheet() returns. */
+	public static string $stylesheet = 'bamero-child';
+
+	/**
+	 * Filesystem path of the parent theme directory.
+	 *
+	 * Deliberately the parent even when the child theme is active, matching
+	 * WordPress: the child's functions.php reaches for
+	 * get_template_directory() . '/inc/ThemeMetadata.php' precisely because
+	 * ThemeMetadata lives in the PARENT. A double that returned the child path
+	 * here would make a wrong-but-passing require look right.
+	 */
+	public static string $template_directory = '';
+
+	/** @var string URI of the parent theme directory. */
+	public static string $template_directory_uri = 'https://store.test/wp-content/themes/bamero';
+
+	/** @var string URI of the active theme's stylesheet - get_stylesheet_uri(). */
+	public static string $stylesheet_uri = 'https://store.test/wp-content/themes/bamero-child/style.css';
+
+	/**
+	 * Version header per theme slug, served by the WP_Theme double.
+	 *
+	 * The two values are deliberately DIFFERENT. The parent enqueues with
+	 * wp_get_theme( get_template() )->get( 'Version' ) and the child with
+	 * wp_get_theme()->get( 'Version' ); if either call resolved the wrong
+	 * theme the assertions below would see the wrong number.
+	 *
+	 * @var array<string, string>
+	 */
+	public static array $theme_versions = array(
+		'bamero'       => '1.2.3',
+		'bamero-child' => '4.5.6',
+	);
+
 	/**
 	 * First URL redirected to - the one real code would have `exit`ed on.
 	 *
@@ -127,6 +227,7 @@ final class WpStubs {
 		self::$notices                    = array();
 		self::$actions                    = array();
 		self::$action_callbacks           = array();
+		self::$action_priorities          = array();
 		self::$compatibility_declarations = array();
 		self::$orders                     = array();
 		self::$saves                      = array();
@@ -134,7 +235,104 @@ final class WpStubs {
 		self::$option_overrides           = array();
 		self::$transients                 = array();
 		self::$logger_calls               = array();
+		self::$theme_supports             = array();
+		self::$enqueued_styles            = array();
+		self::$textdomain_loads           = array();
+		self::$i18n_calls                 = array();
+		self::$filters                    = array();
+		self::$filter_callbacks           = array();
+		self::$filter_priorities          = array();
+		self::$template                   = 'bamero';
+		self::$stylesheet                 = 'bamero-child';
+		self::$template_directory         = dirname( __DIR__, 2 ) . '/wp-content/themes/bamero';
+		self::$template_directory_uri     = 'https://store.test/wp-content/themes/bamero';
+		self::$stylesheet_uri             = 'https://store.test/wp-content/themes/bamero-child/style.css';
+		self::$theme_versions             = array(
+			'bamero'       => '1.2.3',
+			'bamero-child' => '4.5.6',
+		);
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
+	}
+
+	/**
+	 * Fire a hook the way WordPress does: lowest priority first, and within
+	 * one priority in registration order.
+	 *
+	 * Calling the callbacks in registration order instead would be close enough
+	 * for today's registrations and silently wrong the moment anything is added
+	 * at a priority between them - the child theme's `wp_enqueue_scripts` at 20
+	 * exists specifically to run AFTER the parent's at 10, and that ordering is
+	 * what makes its overrides win the cascade.
+	 *
+	 * @param string $hook Hook name.
+	 * @param mixed  ...$args Arguments passed to each callback.
+	 *
+	 * @return int Number of callbacks invoked.
+	 */
+	public static function fire_action( string $hook, mixed ...$args ): int {
+		$callbacks  = self::$action_callbacks[ $hook ] ?? array();
+		$priorities = self::$action_priorities[ $hook ] ?? array();
+
+		$indexed = array();
+		foreach ( $callbacks as $index => $callback ) {
+			$indexed[] = array(
+				'priority' => $priorities[ $index ] ?? 10,
+				'index'    => $index,
+				'callback' => $callback,
+			);
+		}
+
+		usort(
+			$indexed,
+			static function ( array $a, array $b ): int {
+				$by_priority = $a['priority'] <=> $b['priority'];
+
+				return 0 !== $by_priority ? $by_priority : $a['index'] <=> $b['index'];
+			}
+		);
+
+		foreach ( $indexed as $entry ) {
+			$entry['callback']( ...$args );
+		}
+
+		return count( $indexed );
+	}
+
+	/**
+	 * Fire a filter the way WordPress does, passing and returning the value.
+	 *
+	 * @param string $hook  Hook name.
+	 * @param mixed  $value Value passed through each callback in priority order.
+	 *
+	 * @return mixed Whatever the last callback returned.
+	 */
+	public static function apply_filters( string $hook, mixed $value ): mixed {
+		$callbacks  = self::$filter_callbacks[ $hook ] ?? array();
+		$priorities = self::$filter_priorities[ $hook ] ?? array();
+
+		$indexed = array();
+		foreach ( $callbacks as $index => $callback ) {
+			$indexed[] = array(
+				'priority' => $priorities[ $index ] ?? 10,
+				'index'    => $index,
+				'callback' => $callback,
+			);
+		}
+
+		usort(
+			$indexed,
+			static function ( array $a, array $b ): int {
+				$by_priority = $a['priority'] <=> $b['priority'];
+
+				return 0 !== $by_priority ? $by_priority : $a['index'] <=> $b['index'];
+			}
+		);
+
+		foreach ( $indexed as $entry ) {
+			$value = $entry['callback']( $value );
+		}
+
+		return $value;
 	}
 }

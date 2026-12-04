@@ -509,6 +509,85 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **گیت‌های اجرای CI، هر پنج مورد success:** `PHP syntax (php -l)`، `PHPUnit (unit + coverage)`، `Zibal sandbox smoke (request -> verify -> inquiry)`، `PHPStan (level 6)`، `PHP_CodeSniffer`.
 
+## T-020 — پوششِ باقی‌ماندهٔ C-01: دو `functions.php`، سه `patterns/*.php` و هر دو entrypoint
+
+**چرا این دسته اهمیت دارد:** هیچ‌کدام از این‌ها به یک بررسیِ ایستا دیده نمی‌شوند. اگر `load_theme_textdomain` حذف شود، همهٔ متن‌های فارسی انگلیسی نمایش داده می‌شوند و هیچ assertion جایی شکست نمی‌خورد. اگر یکی از شش `add_theme_support()` از حلقه بیفتد، همان feature خاموش می‌شود. اگر استایل‌شیتِ child دیگر `bamero-style` را dependency خودش نداند، ترتیبِ CSS به‌جایِ تضمین، به ترتیبِ queue وابسته می‌شود. اگر child با priority 10 enqueue شود (نه 20)، overrideهایش **بی‌صدا** دیگر برندهٔ cascade نمی‌شوند و همهٔ assertionهای دیگرِ همان فایل سبز می‌مانند. و اگر یک pattern با تابعِ اشتباهِ escape ترجمه کند، برای همین رشته‌های فارسی **دقیقاً یکسان** رندر می‌شود — یعنی مقایسهٔ خروجی اصلاً نمی‌تواند ببیند. `AGENTS.md` §7 آخری را غیرقابل‌مذاکره کرده.
+
+**دو فایل تست جدید:** `tests/Unit/ThemeBootstrapTest.php` (۱۰ تست) و `tests/Unit/PluginEntrypointRuntimeTest.php` (۳ تست).
+
+**Input:** سوئیت کامل، `php vendor/bin/phpunit --no-coverage`
+**Action:** اجرای ۱۵۰ تست
+**Expected:** `OK`
+**Actual:** `OK (150 tests, 845 assertions)`
+**Evidence:** خروجی مستقیم PHPUnit؛ پرشِ assertion از **۷۷۰ به ۸۴۵ (+۷۵)** و از **۱۳۷ به ۱۵۰ تست (+۱۳)**.
+
+**گیت‌های محلی، هر پنج مورد:**
+
+| گیت | نتیجه |
+|---|---|
+| `phpunit --no-coverage` | `OK (150 tests, 845 assertions)` |
+| `phpcs` | `exit=0`، ۰ خطا و ۰ هشدار |
+| `phpstan analyse` (سطح ۶) | `[OK] No errors` |
+| `php -l` روی `wp-content` + `tests` + `bin` | `exit=0` |
+| `composer validate` | `./composer.json is valid` |
+
+**دو استراتژیِ متضادِ بارگذاری، و اینکه تست‌ها چطور با آن کنار می‌آیند:** `bamero-zibal.php` هیچ کلاس/تابع/ثابتی declare نمی‌کند، پس می‌توان بعد از `WpStubs::reset()` دوباره `require`اش کرد — تنها راهِ ثبت دوبارهٔ hookها برای تست بعدی. هر دو `functions.php`ِ تم **تابعِ سراسری** declare می‌کنند، پس `require` دوم با `Cannot redeclare bamero_theme_setup()` fatal می‌شود؛ آن‌ها یک‌بار در `setUpBeforeClass()` بارگذاری می‌شوند و `setUp()` عمداً `WpStubs::reset()` را صدا نمی‌زند (چون دقیقاً همان registrationهایی را پاک می‌کند که تست‌ها آتش می‌زنند) و فقط آرایه‌هایِ ثبتِ خروجی را خالی می‌کند.
+
+**قراردادِ ترتیب به‌صورتِ زوجِ واحد assert می‌شود، نه دو واقعیتِ جدا:** `assertSame` روی هر دو آرایه با هم — `bamero_enqueue_styles` با priority 10 و `bamero_child_enqueue_styles` با priority 20. جداگانه assert کردن سبز می‌ماند اگر جابه‌جا شوند، در حالی که WordPress 10 را قبل از 20 اجرا می‌کند. نسخه‌ها هم با دو header **متفاوت** (`1.2.3` در برابر `4.5.6`) و بعد با بازنویسیِ هر دو به `7.7.7` / `8.8.8` assert شده‌اند — همین است که ثابت می‌کند مقدار زنده از `WP_Theme::get( 'Version' )` خوانده می‌شود، نه اینکه با یک ثابت اتفاقی جور درمی‌آید.
+
+**فیلترِ gateway دقیقاً یک‌بار آتش می‌خورد، عمداً:** دوباره آتش زدنِ `plugins_loaded` فیلتر را دوبار ثبت می‌کند و `apply_filters` آن‌وقت `ZibalGateway` را **دو بار** append می‌کند. پس بررسیِ deferral، بررسیِ include، ثبتِ فیلتر و semanticsِ append همه در **یک تست** با یک بار آتش زدن assert شده‌اند. آن تست با `assertFalse( class_exists( ZibalGateway::class, false ) )` شروع می‌شود: autoloadِ Composer همان‌قدر خوشحال کلاس را پیدا می‌کند که خطِ `require_once` از لیست حذف شده باشد، پس «کلاس وجود دارد» چیزی ثابت نمی‌کند مگر اینکه یک لحظه قبل **معلوم** نبوده باشد. بعد `get_included_files()` ثابت می‌کند حلقه واقعاً اجرا شده — این آرایه فقط فایل‌هایی را دارد که PHP در همین پروسه واقعاً include کرده.
+
+**سه سقفِ دائمی، مستند و عمداً حذف‌نشده:**
+1. بدنهٔ `if ( ! class_exists( ThemeMetadata::class ) ) { require_once … }` در هر دو `functions.php` (`L15`) — غیرقابل‌دسترس چون Composer با PSR-4 خودش `Bamero\Theme\ThemeMetadata` را load می‌کند و شرط همیشه false است؛ همان طبقه‌ای که `curl_init()` در CurlTransport دارد.
+2. `return;` داخلِ `plugins_loaded` در `bamero-zibal.php` (`L37`، خروجِ زودهنگامِ نبودِ WooCommerce) — غیرقابل‌دسترس چون `tests/Support/wp-stubs.php` کلاس `WC_Payment_Gateway` را declare کرده؛ حذفِ آن double با fatal شدنِ `ZibalGateway extends \WC_Payment_Gateway` تمام می‌شود.
+3. هر guardِ `defined( 'ABSPATH' ) || exit;` — فقط با **ندانستنِ** `ABSPATH` قابل‌اجراست، یعنی کشتنِ PHPUnit با `exit=0` (G-01، T-008).
+
+**تشخیصِ پوششِ محلی این بار هم اجرا شد و **قابلِ اعتماد نبود** — پنهان نشده، نوشته شد، و به‌عنوانِ دلیل استفاده نشد:** خطوطِ اجرانشدهٔ `wp-content` عددِ **۱۳۹ → ۱۱۲** را نشان داد و هر سه `patterns/*.php` کامل از فهرست خارج شدند، اما این عدد قابلِ انتشار به‌عنوانِ دلیل نیست و سه دلیلِ مستقل دارد — هر سه بازتولید شده‌اند:
+
+1. `phpdbg_end_oplog()` در اجرای کاملِ ۱۵۰تایی برای `bamero-zibal.php` **کلیدِ خطِ خراب** برگرداند (`538976288`، `1864397676`، … — قطعه‌های ۴بایتیِ ASCII با بایت‌چینیِ کوچک) کنارِ یک زیرمجموعهٔ درست.
+2. **یک فایلِ واحد بسته به نحوهٔ اجرا فرق می‌کند:** `bamero-commerce.php` در اجرای کامل `L23` را اجراشده می‌بیند ولی وقتی فقط `PluginEntrypointRuntimeTest` فیلتر می‌شود **هیچ** خطی ثبت نمی‌کند؛ و `HposCompatibilityTest` **به‌تنهایی** خطوط `L27`/`L28` را ثبت می‌کند که اجرای کامل ثبت نمی‌کند.
+3. یک بازتولیدِ حداقلی بیرون از مخزن ثابت کرد `defined( 'ABSPATH' ) || exit;` را **هرگز** حتی با اجرا شدن ثبت نمی‌کند، و داخلِ هر دو closureِ `add_action`ِ entrypoint هم در اجرایِ تک‌تستی ثبت نمی‌شود — با اینکه رد شدنِ `WpStubs::$filters === array( 'woocommerce_payment_gateways' )` خودش ثابت می‌کند آن بدنه اجرا شده.
+
+**نتیجه، طوری نوشته می‌شود که بعداً قابلِ سوءبرداشت نباشد: oplog در این مخزن دلیل نیست.** دلیلِ واقعیِ این PR همان سوئیتِ اجراشده به‌همراهِ پانزده جهش و pcovِ CI است؛ oplog سرنخی است که حالا سه‌بار نادرست بودنش نشان داده شده.
+
+**پانزده جهش، همه کشته شدند، همه بازگردانی و بایت‌به‌بایت تأیید شدند** (`cmp`؛ و `git status` بعد از هر کدام فقط همین فایل‌های بچ را نشان داد). چهاردهتاش `phpunit exit=1` با نامِ تستِ جدید؛ پانزدهمی `exit=255`.
+
+| # | جهش | کشته‌شده توسط |
+|---|---|---|
+| ۱ | حذفِ `load_theme_textdomain()` | `test_after_setup_theme_loads_the_textdomain_and_registers_every_support` |
+| ۲ | حذفِ `add_theme_support()` در حلقه | `test_after_setup_theme_loads_the_textdomain_and_registers_every_support` |
+| ۳ | enqueueِ parent با priority 20 | `test_child_enqueues_after_the_parent_so_its_overrides_win` |
+| ۴ | `style.css`ِ parent از مسیرِ stylesheet | `test_parent_stylesheet_is_enqueued_with_the_parent_version` |
+| ۵ | handleِ اشتباهِ استایلِ parent | `test_parent_stylesheet_is_enqueued_with_the_parent_version` |
+| ۶ | حذفِ dependencyِ parent در child | `test_child_stylesheet_is_enqueued_with_the_parent_as_a_dependency` |
+| ۷ | enqueueِ child با priority پیش‌فرض 10 | `test_child_enqueues_after_the_parent_so_its_overrides_win` |
+| ۸ | `style.css`ِ child از مسیرِ template | `test_child_stylesheet_is_enqueued_with_the_parent_as_a_dependency` |
+| ۹ | patternِ `404`: `esc_html__` → `esc_attr__` | `test_block_patterns_translate_through_the_right_escaping_function` |
+| ۱۰ | patternِ `no-results`: text domain → `bamero-child` | `test_block_patterns_translate_through_the_right_escaping_function` |
+| ۱۱ | تغییرِ نامِ hookِ فیلترِ gateway | `test_plugins_loaded_loads_every_include_and_registers_the_gateway_filter` |
+| ۱۲ | جایگزینیِ gateways به‌جایِ append | `test_plugins_loaded_loads_every_include_and_registers_the_gateway_filter` |
+| ۱۳ | حذفِ `ZibalGateway.php` از لیستِ include | **دو تستِ `PluginBootstrapTest`** + `test_plugins_loaded_loads_every_include_and_registers_the_gateway_filter` |
+| ۱۴ | حذفِ بدنهٔ حلقهٔ include | `test_plugins_loaded_loads_every_include_and_registers_the_gateway_filter` |
+| ۱۵ | `require_once` به `require` در commerce | `exit=255`، `Fatal error: Cannot redeclare class Bamero\Commerce\RialConverter` |
+
+جهش ۱۳ تنها موردی است که **سه** تست آن را می‌کشند — دو تستِ ایستای `PluginBootstrapTest` که متعلق به این PR نیستند. یعنی نیمهٔ runtime و نیمهٔ ایستایِ قراردادِ لیستِ include حالا مستقل از هم شکست می‌خورند. جهش ۱۵ تستی را با نام نمی‌کشد چون تجدیدِ تعریفِ کلاس fatal است؛ `exit=255` سیگنالِ درست همان است، و همین است که ادعایِ خودِ entrypoint («`require_once` دو مسیر را idempotent نگه می‌دارد») را قابلِ تست می‌کند به‌جایِ اینکه فقط در نثر ادعا شده باشد.
+
+**عددِ نهاییِ پوشش از CI خوانده شد، نه پیش‌بینی شد** — روی این ماشین درایورِ پوشش نیست، پس فقط pcovِ CI می‌تواند عددِ صادقانه چاپ کند. **PR #24، دو اجرای مستقلِ `pull_request` به نام‌های `47284246405` و `47286099290` — هر دو ۵/۵ success و هر دو خروجیِ بایت‌به‌بایتِ یکسان** (دومی فقط amendِ مستنداتِ اولی است، پس یکسان بودنِ خروجی خودش چکی است مبنی بر اینکه چیزِ رفتاری جابه‌جا نشده). شمارهٔ دقیقِ اجرایِ هِدکامیت در بدنهٔ خودِ PR #24 آمده، چون squash هر SHAٔ میانی را ناخوانا می‌کند.
+
+| | قبل (`main` `82068ab`، اجرای `47273674230`) | بعد (PR #24، اجرای `47284246405`) |
+|---|---|---|
+| Summary — Lines | `83.91% (365/435)` | **`96.53% (417/432)`** |
+| Summary — Methods | `89.74% (35/39)` | `89.74% (35/39)` |
+| Summary — Classes | `70.00% (7/10)` | `70.00% (7/10)` |
+| خطوطِ پوشش‌نیافته | **۷۰** | **۱۵** |
+| suite | `OK (137 tests, 770 assertions)` | `OK (150 tests, 845 assertions)` |
+
+**اثباتِ حسابیِ اینکه ۵۲ خطِ تازه کجا نشسته:** جدولِ per-classِ هر دو اجرا **بایت‌به‌بایت یکسان** است — ده کلاس جمع‌شان `۳۵۹` خط است که `۳۵۲`تایشان پوشیده، در هر دو بار. پس کلِ اختلاف در باقی‌ماندهٔ non-class می‌نشیند: پوششِ non-class از `۱۳` به `۶۵` رسیده (یعنی `+۵۲`) و همان فایل‌هایی است که این بچ به آن‌ها دست زده. `git diff --stat 82068ab..HEAD -- wp-content` خالی است — چون این PR فقط به `tests/` و `docs/` دست می‌زند.
+
+**`UNKNOWN`: مخرج ۴۳۵ → ۴۳۲ شد در حالی که درختِ production بایت‌به‌بایت ثابت است.** باقی‌ماندهٔ non-class از گزارش (`summary − ده کلاسِ فهرست‌شده`) `۷۶` خط قبل و `۷۳` خط بعد می‌شود، در حالی که `ParsingFileAnalyser` برای همین هفت فایل **۷۶** و برای کل `wp-content` **۴۳۶** می‌شمارد — همان اختلافِ pcov در برابر php-parser که برای `bamero-zibal.php` ثبت شده، حالا چهار خط و بدونِ تغییرِ منبع. هیچ فایلِ production، نه `phpunit.xml.dist`، نه filter و نه تنظیمات phpcs/phpstan بینِ این دو اجرا عوض نشده، پس علت از داخلِ این مخزن قابلِ شناسایی نیست. **عدد `۴۱۷/۴۳۲` دقیقاً همان‌طور که pcov چاپ کرده گزارش می‌شود و دستکاری یا نرمال‌سازی نشده** — هر کار دیگری اختراعِ عددی است که `AGENTS.md` §6 ممنوع کرده. این نتیجه را تضعیف نمی‌کند: سودِ ۵۵خطی (و دقیقاً ۵۲ خطِ پوشیدهٔ تازه) از *خطوطِ پوشیده* حساب می‌شود که فقط بالا رفته، و پانزده جهشِ بالا همان چیزی است که ثابت می‌کند assertionهای جدید گاز می‌گیرند.
+
+**باقی‌ماندهٔ C-01 بعد از PR #24:** چیز جدیدی باز نمانده — سقف‌های بالا و آنچه pcovِ CI روی شاخه‌های غیرقابل‌دسترسِ `bamero-zibal.php` گزارش کند. (ناهنجاریِ `pull_request` که T-019 ثبت کرده این‌جا دوباره تکرار نمی‌شود؛ برای همین PR هم رخ داد و `gh workflow run` همان جایگزین است.)
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

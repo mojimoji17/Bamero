@@ -489,7 +489,25 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** هر فایل از پشتیبانِ `cp` گرفته شد، پس از جهش با `cmp` برابریِ بازگردانی تأیید شد و `git status` بعد از هر هفت جهش فقط همان هفت تغییرِ اصلیِ بچ را نشان داد.
 
-**`UNKNOWN`:** چرا `pull_request` event برای PRهای #19 تا #21 اجرا نشد ولی برای #22 اجرا شد — نامشخص؛ مثلِ قبلی با `gh workflow run CI --ref <branch>` جبران می‌شود. عددِ نهاییِ پوشش را **CI با pcov چاپ می‌کند**؛ تشخیصِ بالا فقط برای «کدام خط هرگز اجرا نشده» است و شمارشِ خطوطِ oplog با pcov یکی نیست.
+**`UNKNOWN`:** چرا `pull_request` event برای PRهای #19 تا #21 اجرا نشد ولی برای #22 و **#23** اجرا شد — نامشخص؛ مثلِ قبلی با `gh workflow run CI --ref <branch>` جبران می‌شود.
+
+**عددِ نهاییِ پوشش از CI خوانده شد، نه پیش‌بینی شد** — روی این ماشین درایورِ پوشش نیست (نه pcov، نه xdebug، نه `pecl`، نه `autoconf` برای ساختشان، و php-code-coverage v11 درایورِ phpdbg را حذف کرده)، پس فقط pcovِ CI می‌تواند عددِ صادقانه چاپ کند. **PR #23، اجرای `pull_request` `47272742822` (head SHA `f0481c4` = HEAD محلی، ۵/۵ success):**
+
+| | `main` `f39b32f` — run `47036869033` | PR #23 — run `47272742822` |
+|---|---|---|
+| `CurlTransport` | `Methods 0.00% (0/3)`, `Lines 0.00% (0/32)` | **`Methods 66.67% (2/3)`, `Lines 96.88% (31/32)`** |
+| `WcAuditLogger` | `Methods 0.00% (0/1)`, `Lines 0.00% (0/4)` | **`Methods 0.00% (0/1)`, `Lines 75.00% (3/4)`** |
+| `ThemeMetadata` | `Methods 66.67% (2/3)` | **`Methods 100.00% (3/3)`, `Lines 100.00% (25/25)`** |
+| Summary — Classes | `50.00% (5/10)` | **`70.00% (7/10)`** |
+| Summary — Methods | `79.49% (31/39)` | **`89.74% (35/39)`** |
+| Summary — Lines | `75.63% (329/435)` | **`83.91% (365/435)`** |
+| Suite | `OK (123 tests, 731 assertions)` | `OK (137 tests, 770 assertions)` |
+
+**حساب و کتاب دقیقاً درمی‌آید و همین است که دلیلِ چاپش است:** `+4` متد = `CurlTransport` constructor + `last_http_code()` (۲)، `ThemeMetadata::validate_theme_json()` (۱)، `RialConverter::to_rial()` (۱). `+36` خط = `CurlTransport` ۳۱ + `WcAuditLogger` ۳ + `RialConverter` ۱ + `ThemeMetadata` ۱. `+2` کلاس = `CurlTransport` و `ThemeMetadata`.
+
+**`WcAuditLogger` با `Lines 75.00%` هنوز `Methods 0.00%` است — تناقض نیست:** طبق `Report/Text.php:225` یک متد فقط وقتی شمرده می‌شود که پوششش دقیقاً ۱۰۰ باشد، و `log()` همان `L42`ِ غیرقابل‌دسترس را دارد. همین قاعده است که `CurlTransport` را `2/3` نشان می‌دهد: `post_json()` روی `31/32` است پس شمرده نمی‌شود.
+
+**گیت‌های اجرای CI، هر پنج مورد success:** `PHP syntax (php -l)`، `PHPUnit (unit + coverage)`، `Zibal sandbox smoke (request -> verify -> inquiry)`، `PHPStan (level 6)`، `PHP_CodeSniffer`.
 
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 

@@ -66,4 +66,33 @@ final class ThemeMetadataTest extends TestCase {
 		$this->assertFalse( ThemeMetadata::validate_theme_json( '{"version":2,"settings":"bad"}' ) );
 		$this->assertFalse( ThemeMetadata::validate_theme_json( '{"version":2,"styles":"bad"}' ) );
 	}
+
+	/**
+	 * Valid JSON that is not an object has to be refused by the is_array() guard.
+	 *
+	 * '{not-json' only proves the JsonException path; a bare number, string,
+	 * boolean or null parses happily and reaches a different branch, one that
+	 * would otherwise never run. theme.json is an object or it is nothing.
+	 *
+	 * Input:    '5', '"bamero"', 'null', 'true', '42.5' - all valid JSON
+	 * Action:   ThemeMetadata::validate_theme_json()
+	 * Expected: false from the non-array guard, not from the version check
+	 * Actual:   see assertions below
+	 */
+	public function test_validate_theme_json_rejects_json_that_is_not_an_object(): void {
+		$scalars = array(
+			'integer' => '5',
+			'string'  => '"bamero"',
+			'null'    => 'null',
+			'boolean' => 'true',
+			'float'   => '42.5',
+		);
+
+		foreach ( $scalars as $kind => $payload ) {
+			$this->assertFalse(
+				ThemeMetadata::validate_theme_json( $payload ),
+				"A valid JSON $kind payload was accepted as a theme.json."
+			);
+		}
+	}
 }

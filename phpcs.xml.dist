@@ -147,6 +147,27 @@
     </rule>
 
     <!--
+      Same reasoning as bin/, applied to tests/: the PHPUnit process has no
+      WordPress loaded - only the doubles in tests/Support - so WP_Filesystem
+      does not exist to be called. The calls in question are writing a router
+      script to the system temp dir and closing loopback sockets in
+      CurlTransportTest; both are the test doing its job, and the endpoint
+      under test is a real HTTP one precisely because a double would prove
+      nothing about the one class that puts bytes on the wire.
+
+      Production code under wp-content/ keeps all of these.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_fclose">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.file_system_operations_fsockopen">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+
+    <!--
       WordPress-Docs pulls in Squiz.Commenting and Generic.Commenting, which
       require a short description plus a full @param/@return/@throws block on
       EVERY function - 265 violations, essentially all of them on test methods.

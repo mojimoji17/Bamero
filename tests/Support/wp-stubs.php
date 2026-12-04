@@ -85,10 +85,180 @@ if ( ! function_exists( 'add_action' ) ) {
 	 * @param callable $callback
 	 */
 	function add_action( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
-		WpStubs::$actions[]                   = $hook;
-		WpStubs::$action_callbacks[ $hook ][] = $callback;
+		WpStubs::$actions[]                    = $hook;
+		WpStubs::$action_callbacks[ $hook ][]  = $callback;
+		WpStubs::$action_priorities[ $hook ][] = $priority;
 
 		return true;
+	}
+}
+
+if ( ! function_exists( 'add_filter' ) ) {
+	/**
+	 * WordPress registers actions and filters in the same table; the stubs
+	 * keep them apart so a test can fire one without running the other.
+	 *
+	 * @param callable $callback
+	 */
+	function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+		WpStubs::$filters[]                    = $hook;
+		WpStubs::$filter_callbacks[ $hook ][]  = $callback;
+		WpStubs::$filter_priorities[ $hook ][] = $priority;
+
+		return true;
+	}
+}
+
+// --- Block theme bootstrap: what the two functions.php files and the patterns call ---
+
+if ( ! function_exists( 'get_template' ) ) {
+	function get_template(): string {
+		return WpStubs::$template;
+	}
+}
+
+if ( ! function_exists( 'get_template_directory' ) ) {
+	/**
+	 * Always the PARENT theme directory, even when the child is active -
+	 * WordPress resolves template lookups against the template, not the
+	 * stylesheet. The child's functions.php depends on that: it reaches for
+	 * get_template_directory() . '/inc/ThemeMetadata.php', which only exists
+	 * in the parent.
+	 */
+	function get_template_directory(): string {
+		return WpStubs::$template_directory;
+	}
+}
+
+if ( ! function_exists( 'get_template_directory_uri' ) ) {
+	function get_template_directory_uri(): string {
+		return WpStubs::$template_directory_uri;
+	}
+}
+
+if ( ! function_exists( 'get_stylesheet_uri' ) ) {
+	function get_stylesheet_uri(): string {
+		return WpStubs::$stylesheet_uri;
+	}
+}
+
+if ( ! function_exists( 'load_theme_textdomain' ) ) {
+	function load_theme_textdomain( string $domain, string|false $path = false ): bool {
+		WpStubs::$textdomain_loads[] = array( $domain, $path );
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'add_theme_support' ) ) {
+	function add_theme_support( string $feature, mixed ...$args ): bool {
+		WpStubs::$theme_supports[] = $feature;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wp_enqueue_style' ) ) {
+	function wp_enqueue_style(
+		string $handle,
+		string $src = '',
+		array $deps = array(),
+		string|false $ver = false,
+		string $media = 'all'
+	): void {
+		WpStubs::$enqueued_styles[] = array(
+			'handle' => $handle,
+			'src'    => $src,
+			'deps'   => array_values( $deps ),
+			'ver'    => $ver,
+			'media'  => $media,
+		);
+	}
+}
+
+if ( ! function_exists( 'wp_get_theme' ) ) {
+	/**
+	 * Returns the theme WordPress would resolve for the given slug: the
+	 * stylesheet (child) when no slug is passed, the named theme otherwise.
+	 *
+	 * @param string $stylesheet Slug, or '' for the active stylesheet theme.
+	 * @param string $theme_root Unused; the double has one root.
+	 *
+	 * @return \WP_Theme
+	 */
+	function wp_get_theme( string $stylesheet = '', string $theme_root = '' ): \WP_Theme {
+		return new \WP_Theme( '' === $stylesheet ? WpStubs::$stylesheet : $stylesheet );
+	}
+}
+
+if ( ! class_exists( 'WP_Theme' ) ) {
+	/**
+	 * Only what the theme bootstrap reads: the Version header.
+	 *
+	 * Deliberately UNTYPED like php-stubs/wordpress-stubs, so the double adds
+	 * no native types the real class does not have.
+	 */
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double for the global WP_Theme class, declared beside the wp_get_theme() double that constructs it; splitting them would separate the factory from its return type.
+	class WP_Theme {
+
+		/** @var string Slug this instance was resolved for. */
+		private string $slug;
+
+		/**
+		 * @param string $slug Theme slug.
+		 */
+		public function __construct( string $slug ) {
+			$this->slug = $slug;
+		}
+
+		/**
+		 * @param string $header Header name, e.g. 'Version'.
+		 * @param bool   $markup Unused.
+		 * @param bool   $translate Unused.
+		 *
+		 * @return string
+		 */
+		public function get( $header, $markup = true, $translate = true ) {
+			if ( 'Version' !== $header ) {
+				return '';
+			}
+
+			return WpStubs::$theme_versions[ $this->slug ] ?? '';
+		}
+	}
+}
+
+if ( ! function_exists( 'esc_html__' ) ) {
+	/**
+	 * Records the call, then escapes exactly as the real function does.
+	 *
+	 * Recording matters more than the escaping here: which translator a pattern
+	 * reached for is the AGENTS.md section 7 contract, and the stub's return
+	 * value on its own would only prove the stub.
+	 *
+	 * @param string $text   Source string.
+	 * @param string $domain Text domain.
+	 *
+	 * @return string
+	 */
+	function esc_html__( string $text, string $domain = 'default' ): string {
+		WpStubs::$i18n_calls[] = array( 'esc_html__', $text, $domain );
+
+		return htmlspecialchars( $text, ENT_QUOTES );
+	}
+}
+
+if ( ! function_exists( 'esc_attr__' ) ) {
+	/**
+	 * @param string $text   Source string.
+	 * @param string $domain Text domain.
+	 *
+	 * @return string
+	 */
+	function esc_attr__( string $text, string $domain = 'default' ): string {
+		WpStubs::$i18n_calls[] = array( 'esc_attr__', $text, $domain );
+
+		return htmlspecialchars( $text, ENT_QUOTES );
 	}
 }
 

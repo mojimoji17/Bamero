@@ -441,6 +441,56 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **`UNKNOWN`:** `pull_request` event برای PRهای جدید در این مخزن run نمی‌سازد — با `gh workflow run CI --ref <branch>` روی همان head SHA اجرا می‌شود و شمارهٔ run در بدنهٔ PR نوشته شده. **علتِ این رخداد نامشخص است.**
 
+## T-019 — بستنِ شکاف‌های نام‌گذاری‌شدهٔ C-01 (CurlTransport، WcAuditLogger، یک خط در RialConverter و یک خط در ThemeMetadata)
+
+**Input:** سطر C-01 در `docs/RELEASE-GATES.md` می‌نوشت: *«Still uncovered: `CurlTransport` and `WcAuditLogger` (both 0%), both `functions.php`, plus one method each in `RialConverter`, `ThemeMetadata` and `ZibalGateway`.»* اندازه‌گیری قبلی: `CurlTransport` ۰٪ از **۳۲ خط / ۳ متد**، `WcAuditLogger` ۰٪ از **۴ خط / ۱ متد**، به‌علاوهٔ `RialConverter::to_rial()` یک خطِ `throw` و `ThemeMetadata::validate_theme_json()` یک `return false`.
+**Action:** چهار گروه تستِ جدید: `tests/Unit/CurlTransportTest.php` (۷ تست، با سرورِ `php -S` روی loopback که از `proc_open` ساخته می‌شود و اگر بالا نیامد **fail می‌کند نه skip**)، `tests/Unit/WcAuditLoggerTest.php` (۵ تست روی داده‌هایی که به `wc_get_logger()` می‌رسند)، یک تستِ `to_rial( 0.4, 'IRR' )` در `RialConverterTest` و یک تستِ JSONِ scalar در `ThemeMetadataTest`. برای اینکه `WcAuditLogger` در پروسهٔ تست زنده باشد، `wc_get_logger()` و `WC_Logger` به `tests/Support/wp-stubs.php` اضافه شدند و state روی `WpStubs::$logger_calls` ماند (همان دلیلِ `$option_overrides`).
+**Expected:** هر گروه از خطوطِ هدف از فهرستِ خطوطِ اجرا‌نشده خارج شود؛ هر چهار گیت محلی `exit=0`؛ هفت جهش هرکدام `phpunit exit≠0` با نامِ تست.
+**Actual:** `OK (137 tests, 770 assertions)`؛ `phpcs exit=0`؛ PHPStan `[OK] No errors`؛ lint صفر خطا؛ `composer.json` معتبر؛ هر هفت جهش با نامِ تستِ مربوطه شکستند و بایت‌به‌بایت بازگردانی شدند.
+
+**اثرِ واقعیِ نقص:** کلاسِ حمل‌ونقلِ cURL — تنها جایی که این پلاگین واقعاً بایت روی سیم می‌فرستد — هرگز در سوئیت فراخوانی نشده بود، چون همه‌جا یک transport جای‌گزین سر کار بود. یعنی **هیچ‌کس تا امروز ثابت نکرده بود** که `post_json()` درخواست را به‌صورت JSON می‌فرستد، پاسخ را decode می‌کند، یا یک پاسخِ نامعتبر را به `TransportException` تبدیل می‌کند — سه‌چیزی که AGENTS.md §4 (جداکردن `result` از `status`) و §7 (هر ورودیِ پاسخ باید validation شود) مستقیماً به آن وابسته‌اند. `WcAuditLogger` هم صفر بود، یعنی هیچ تستی نمی‌گفت آیا رکوردِ حسابرسیِ پرداخت با کلیدِ `source=bamero-zibal` به WooCommerce می‌رسد یا نه — و بدونِ همان کلید، اپراتور هرگز نمی‌تواند این خطوط را در *WooCommerce > Status > Logs* پیدا کند.
+
+**چرا `CurlTransportTest` سرور واقعی می‌سازد، نه double:** یک double به این تست می‌گفت «ما این آرگومان‌ها را به cURL دادیم» و هیچ‌چیز دربارهٔ اینکه آیا cURL واقعاً آن‌ها را می‌فرستد نمی‌گفت. پس یک `php -S` روی `127.0.0.1` با routerای که `/echo`، `/invalid`، `/scalar` و `/boom` را جواب می‌دهد ساخته شد. **هرگز فراتر از loopback نمی‌رود.** اگر سرور پس از ۱۰ تلاش بالا نیامد، تست **`fail` می‌کند نه `skip`** — یک skip بی‌صدا کلاس را دوباره به ۰٪ برمی‌گرداند و همان سبزِ دروغینِ T-008 را تکرار می‌کرد.
+
+**نکتهٔ `BAMERO_PHP_BINARY`:** `PHP_BINARY` تحتِ phpdbg خودِ phpdbg را برمی‌گرداند که `-S` ندارد. متغیرِ محیطی `BAMERO_PHP_BINARY` راهِ فرار می‌دهد تا سوئیت زیرِ phpdbg هم برای تشخیصِ پوشش اجرا شود. در CI مقداری ندارد و از `PHP_BINARY` عادی استفاده می‌کند.
+
+**تشخیصِ پوشش بدونِ driver (روشی که هزینه‌اش را دادم):** روی این ماشین نه pcov هست نه xdebug، نه `pecl` و نه `autoconf` (پس هیچ‌کدام قابلِ ساخت نیستند)، و php-code-coverage v11 درایورِ phpdbg را حذف کرده. phpdbg هم در PHP 8.5 `phpdbg_start_code_coverage()` را حذف کرده، اما `phpdbg_start_oplog()` هر opcodeِ اجراشده را با فایل و خطِ خودش ثبت می‌کند. با یک wrapperِ خارج از مخزن (`pdwrap.php`) این لاگ به یک subscriber روی رویدادِ `ExecutionFinished` PHPUnit وصل شد و با `ParsingFileAnalyser` روی خطوطِ اجراشده diff شد. **دو اشتباهِ پرهزینه، هرکدام یک اجرا:**
+
+1. باید به `ExecutionFinished` گره بخورد نه به shutdown function — phpdbg وقتی اسکریپت با `exit()` تمام می‌شود shutdown را اجرا نمی‌کند، و `Application`ِ PHPUnit همیشه با `exit()` تمام می‌شود.
+2. نباید لاگِ خام را `var_export` کرد: لاگِ opcodeِ سوئیتِ ۱۳۷تایی **۱۷ گیگابایت** خواست و کلِ پروسه با `exit=137` کشته شد (dump صفر بایت شد). diff داخلِ خودِ subscriber انجام شد تا خروجی فقط خطوطِ موردنظر باشد.
+
+**نتیجهٔ تشخیص، خط به خط:**
+
+| فایل | قبل | بعد | باقی‌مانده و دلیل |
+|---|---|---|---|
+| `CurlTransport.php` | **۳۲/۳۲ نپوشیده** | **۷** | یکی `L59` = `throw` ساختارِ `curl_init() === false` (**سقفِ دائمی**، PHPStan خودش این چک را می‌خواهد)؛ شش تای دیگر خطوطِ آرگومانِ چندخطیِ `curl_setopt_array()` هستند که oplog به‌اشتباه نپوشیده می‌بیند — تأیید با اینکه `ZibalClient` در CI **۱۰۰٪** گزارش شده و باز هم پنج خطِ مشابه در همین فهرست دارد |
+| `WcAuditLogger.php` | **۴/۴ نپوشیده** | **۱** | فقط `L42` = زودترین `return`ِ داخلِ `function_exists('wc_get_logger')` — **سقفِ دائمی**؛ تنها محلِ ساختِ کلاس خودش محافظت‌شده است |
+| `RialConverter.php` | ۱ خط (`L60`) | **۰** | `throw` مبلغِ گردشده به صفر، حالا با `to_rial( 0.4, 'IRR' )` اجرا می‌شود |
+| `ThemeMetadata.php` | ۱ خط (`L79`) | **۰** | `return false`ِ داخلِ `is_array()`، حالا با پنج payloadِ scalar معتبر (`5`، `"bamero"`، `null`، `true`، `42.5`) اجرا می‌شود |
+| `ZibalGateway.php` | ۵ خط | **۵** | پنج `exit;` (L228/L240/L255/L260/L311) — **سقفِ دائمی**؛ `wp_safe_redirect()` در تست جایی `throw` می‌کند که در production برمی‌گردد و بعد `exit` |
+
+**سه سقفِ دائمی را حذف نمی‌کنم، و علتش را می‌نویسم:** هر سه اگر برای بالا بردنِ عدد پاک شوند، **دروغ** است نه بهبود. پنج `exit;`ِ `ZibalGateway` با `exit=0` کشتنِ PHPUnit (G-01، T-008) تمام می‌شوند؛ `throw`ِ `curl_init()` را خودِ PHPStan واجب می‌داند و حذفش یعنی `curl_init()` بدونِ چک استفاده شود؛ `return`ِ اولِ `WcAuditLogger` را فقط می‌توان با برداشتنِ محافظتش اجرا کرد — یعنی حذفِ یک guard ازِ یک کلاسِ حسابرسیِ پرداخت. عددِ پوشش یک هدف نیست، **کدِ صادق است.**
+
+**هفت جهش، هرکدام `phpunit exit≠0` با نامِ تست، همه بازگردانی و بایت‌به‌بایت تأیید شدند:**
+
+| # | جهش | خروجی |
+|---|---|---|
+| ۱ | `CURLOPT_POSTFIELDS => $payload` به `''` | `did not arrive at the server` |
+| ۲ | `throw`ِ پاسخِ غیرJSON در CurlTransport به `return array()` | `test_a_non_json_body_raises_a_transport_exception` |
+| ۳ | `throw`ِ پاسخِ scalar در CurlTransport به `return array()` | `test_a_scalar_json_body_raises_a_transport_exception` |
+| ۴ | حذفِ `+ array( 'source' => 'bamero-zibal' )` در WcAuditLogger | `test_the_record_reaches_the_woocommerce_logger_with_its_source_key` |
+| ۵ | غیرفعال‌کردنِ عادی‌سازیِ سطحِ log در WcAuditLogger | `test_an_unrecognised_level_degrades_to_info` |
+| ۶ | `if ( $rial <= 0 )` به `if ( false )` در RialConverter | `test_rejects_an_amount_that_rounds_to_zero_rial` |
+| ۷ | `return false` به `return true` در گاردِ `is_array()`ِ ThemeMetadata | `test_validate_theme_json_rejects_json_that_is_not_an_object` |
+
+جهش ۱ در اولین تلاش **شکست نخورد** — `CURLOPT_HTTPGET` جایگزین شد و سوئیت سبز ماند. علتش این است که cURL با دیدنِ `CURLOPT_POSTFIELDS` خودش دوباره POST را فعال می‌کند، پس جهش اصلاً به رفتارِ تست‌شده نرسید. به `''` کردنِ خودِ body عوض شد و آن‌وقت شکست. **این را نگه داشتم چون نشان می‌دهد «جهش شکست خورد» لزوماً یعنی تستِ خوبی نداری، گاهی یعنی جهش به جایِ درست نخورده.**
+
+**پرشِ assertion از ۷۳۱ به ۷۷۰ (+۳۹):** ۱۴ تستِ جدید (۷ CurlTransport + ۵ WcAuditLogger + ۱ RialConverter + ۱ ThemeMetadata) و ۱۳۷ تست در مجموع؛ شمارش با `phpunit` مستقیماً خوانده شد.
+
+**بازگردانی:** هر فایل از پشتیبانِ `cp` گرفته شد، پس از جهش با `cmp` برابریِ بازگردانی تأیید شد و `git status` بعد از هر هفت جهش فقط همان هفت تغییرِ اصلیِ بچ را نشان داد.
+
+**`UNKNOWN`:** چرا `pull_request` event برای PRهای #19 تا #21 اجرا نشد ولی برای #22 اجرا شد — نامشخص؛ مثلِ قبلی با `gh workflow run CI --ref <branch>` جبران می‌شود. عددِ نهاییِ پوشش را **CI با pcov چاپ می‌کند**؛ تشخیصِ بالا فقط برای «کدام خط هرگز اجرا نشده» است و شمارشِ خطوطِ oplog با pcov یکی نیست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

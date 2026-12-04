@@ -59,4 +59,23 @@ final class RialConverterTest extends TestCase {
 		$this->assertTrue( RialConverter::is_supported_currency( 'irt' ) );
 		$this->assertFalse( RialConverter::is_supported_currency( 'EUR' ) );
 	}
+
+	/**
+	 * The last line of defence: a positive amount that ROUNDS to zero Rial.
+	 *
+	 * Everything above it passes - the currency is supported, the amount is
+	 * numeric, finite and greater than zero - so only the post-rounding check
+	 * can refuse it. Without it the payment boundary would receive 0 Rial.
+	 *
+	 * Input:    to_rial( 0.4, 'IRR' ): positive, numeric, supported, rounds to 0
+	 * Action:   RialConverter::to_rial()
+	 * Expected: InvalidArgumentException naming the converted amount
+	 * Actual:   see assertions below
+	 */
+	public function test_rejects_an_amount_that_rounds_to_zero_rial(): void {
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'Converted Rial amount must be greater than zero' );
+
+		RialConverter::to_rial( 0.4, 'IRR' );
+	}
 }

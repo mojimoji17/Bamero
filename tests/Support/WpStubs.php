@@ -97,6 +97,19 @@ final class WpStubs {
 	public static array $transients = array();
 
 	/**
+	 * Records handed to the WC_Logger double by wc_get_logger().
+	 *
+	 * One entry per log() call: array{0: string, 1: string, 2: array<string, mixed>}.
+	 * Lives here rather than on WC_Logger for the same reason $option_overrides
+	 * lives here rather than on WC_Payment_Gateway: PHPStan resolves the
+	 * WooCommerce class from woocommerce-stubs in preference to any double, so
+	 * state kept on the double is invisible at the call site.
+	 *
+	 * @var list<array{0: string, 1: string, 2: array<string, mixed>}>
+	 */
+	public static array $logger_calls = array();
+
+	/**
 	 * First URL redirected to - the one real code would have `exit`ed on.
 	 *
 	 * wp_safe_redirect() cannot actually exit (that would kill PHPUnit), so it
@@ -120,6 +133,7 @@ final class WpStubs {
 		self::$status_notes               = array();
 		self::$option_overrides           = array();
 		self::$transients                 = array();
+		self::$logger_calls               = array();
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
 	}

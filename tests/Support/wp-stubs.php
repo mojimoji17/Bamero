@@ -128,6 +128,47 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 	}
 }
 
+// --- H-02 audit sink: what WcAuditLogger hands to WooCommerce ---------------
+//
+// Declaring this flips ZibalGateway's default logger from NullAuditLogger to
+// WcAuditLogger, which is what a real store gets because WooCommerce is always
+// present there. It also means the guard at the top of WcAuditLogger::log() can
+// never be false in this process - that branch is unreachable and is recorded
+// as a coverage ceiling in docs/RELEASE-GATES.md rather than deleted: removing
+// a guard from a payment-audit class to raise a number is not a fix.
+
+if ( ! function_exists( 'wc_get_logger' ) ) {
+	/**
+	 * WooCommerce returns one shared logger; the double returns a recording one.
+	 *
+	 * @return \WC_Logger
+	 */
+	function wc_get_logger(): \WC_Logger {
+		return new \WC_Logger();
+	}
+}
+
+if ( ! class_exists( 'WC_Logger' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double living beside the global function doubles it is returned from; splitting it would separate wc_get_logger() from the class it hands back.
+	class WC_Logger {
+
+		/**
+		 * Record one line so a test can assert on WcAuditLogger's arguments.
+		 *
+		 * Deliberately UNTYPED, matching php-stubs/woocommerce-stubs, so the
+		 * double adds no native types the real class does not have.
+		 *
+		 * @param string               $level
+		 * @param string               $message
+		 * @param array<string, mixed> $context
+		 * @return void
+		 */
+		public function log( $level, $message, $context = array() ): void {
+			WpStubs::$logger_calls[] = array( $level, $message, $context );
+		}
+	}
+}
+
 // --- M-01 rate limiting, M-02 option sanitization --------------------------
 
 if ( ! function_exists( 'sanitize_text_field' ) ) {

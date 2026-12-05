@@ -116,6 +116,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #30 — the docs-integrity guard now covers what it could not see.**
+  `DocsIntegrityTest` pinned the core document set with a hardcoded list, so
+  `docs/RUNBOOK.md` (added in PR #28, linked from `README.md`) was absent from
+  it — deleting the file would have left README pointing at nothing with a
+  green suite, the exact failure the class exists to prevent. Two tests were
+  added instead of a longer list: one derives every local path named in
+  `README.md`/`CONTRIBUTING.md` and asserts it exists (bare names such as
+  `composer.json` are excluded deliberately, since they are config keys rather
+  than paths), and one asserts every `docs/*.md` is cited by an entrypoint, so
+  an orphaned or half-renamed document also fails. Three mutations each killed
+  exactly their intended test; evidence in `docs/TEST-EVIDENCE.md` T-023.
 - **PR #29 — a fourth false CI-anomaly claim corrected (docs only).**
   T-020 asserted in a parenthetical that the missing-`pull_request` anomaly also
   hit PR #24 and that `gh workflow run` was the workaround. Measuring the branch

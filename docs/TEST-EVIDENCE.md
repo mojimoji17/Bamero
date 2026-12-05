@@ -701,6 +701,47 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** این T فقط سند است؛ هیچ فایلِ کدی تغییر نکرده (`git diff --stat` روی `wp-content` خالی است).
 
+## T-023 — شکافِ guardِ یکپارچگیِ اسناد: `docs/RUNBOOK.md` پوششِ داده نشده بود
+
+**چطور پیدا شد (بازبینیِ قاعدهٔ ۱، نه حدس):** بعد از merge شدن PR #28، `docs/RUNBOOK.md` به‌عنوان سندِ جدیدِ Gate 6 اضافه شد و `README.md` به آن لینک داد. اما `DocsIntegrityTest` یک **لیستِ hardcoded** از هشت سند داشت و `docs/RUNBOOK.md` داخلش نبود — یعنی **حذفِ فایل، سوئیت را سبز نگه می‌داشت** و README به هیچ‌جا اشاره می‌کرد. دقیقاً همان نقصی که docblockِ خودِ کلاس می‌گفت برایش ساخته شده: «a renamed or deleted document fails the suite instead of quietly becoming a broken link». تستِ hardcoded نمی‌تواند سندِ *بعدی* را ببیند، برای همین راه‌حل لیست را بیشتر نکرد — **مسیرها را از خودِ سند استخراج می‌کند.**
+
+**دو تستِ جدید، دو جهتِ مکمل:**
+
+1. `test_local_paths_named_in_entrypoint_documents_exist()` — هر توکنِ backticked در `README.md` و `CONTRIBUTING.md` که **شامل `/` باشد و پسوندِ شناخته‌شده داشته باشد**، به‌عنوان مسیرِ نسبی خوانده می‌شود و باید وجود داشته باشد. توکن‌های بدونِ `/` عمداً حذف می‌شوند: `composer.json` و `config.platform.php` و `ZibalGateway.php` یک کلیدِ composer و نامِ فایل در متن‌اند نه مسیر از ریشه — assert کردن روی آن‌ها guard را برای دلایلی بی‌ربط به لینکِ خراب قرمز می‌کرد.
+2. `test_every_document_in_docs_is_reachable_from_an_entrypoint()` — جهتِ برعکس: هر `docs/*.md` باید از یکی از `README.md` / `CONTRIBUTING.md` / `CHANGELOG.md` نام‌برده شود. فایلی که هیچ‌کس به آن لینک ندهد، یا فایلی است که کسی نمی‌خواند، یا نتیجهٔ rename‌ای است که فقط یک طرفِ لینکش را به‌روز کرده‌اند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage`
+**Action:** اجرای سوئیت
+**Expected:** `OK`
+**Actual:** `OK (160 tests, 899 assertions)`
+**Evidence:** خروجی مستقیم PHPUnit؛ پرش از **158 تست / 871 assertion** به **160 / 899** (+2 تست، +28 assertion).
+
+**گیت‌های محلی، هر پنج مورد:**
+
+| گیت | نتیجه |
+|---|---|
+| `phpunit --no-coverage` | `OK (160 tests, 899 assertions)` |
+| `phpcs` | `exit=0`، ۰ خطا و ۰ هشدار |
+| `phpstan analyse` (سطح ۶) | `[OK] No errors` |
+| `php -l` روی `wp-content` + `tests` + `bin` | `exit=0` |
+| `composer validate` | `./composer.json is valid` |
+
+**سه جهش، هر کدام دقیقاً تستِ خودش را کشت، همه بازگردانی شدند:**
+
+| جهش | Input | Expected | Actual | Evidence |
+|---|---|---|---|---|
+| **M1** حذفِ `docs/RUNBOOK.md` | `rm docs/RUNBOOK.md` | شکست با نامِ سند | `exit=1`، **دو شکست**: `test_documents_referenced_by_contributing_exist_and_are_non_empty` («CONTRIBUTING.md relies on docs/RUNBOOK.md, which does not exist.») و `test_local_paths_named_in_entrypoint_documents_exist` («README.md names \`docs/RUNBOOK.md\`, which does not exist») | خروجی کاملِ PHPUnit |
+| **M2** لینکِ خراب در README (موردی که لیستِ hardcoded هرگز نمی‌دید) | `sed` روی README: \`docs/RUNBOOK.md\` → \`docs/NOT-A-DOC.md\` | شکست با نامِ مسیر | `exit=1`، **یک شکست**: `test_local_paths_named_in_entrypoint_documents_exist` («README.md names \`docs/NOT-A-DOC.md\`, which does not exist») | خروجی کاملِ PHPUnit |
+| **M3** سندِ یتیم | ساختِ `docs/zz-orphan.md` بدونِ هیچ لینکی | شکست با نامِ سند | `exit=1`، **یک شکست**: `test_every_document_in_docs_is_reachable_from_an_entrypoint` («docs/zz-orphan.md is cited by no entrypoint document») | خروجی کاملِ PHPUnit |
+
+**بازگردانی، پس از هر سه جهش:** `OK (160 tests, 899 assertions)` و `git status --porcelain` فقط ` M tests/Unit/DocsIntegrityTest.php` را نشان داد — یعنی هیچ جهشی در درخت باقی نمانده.
+
+**چیزی که ادعا نمی‌شود:** این guard جایِ reviewِ انسانی را نمی‌گیرد. اگر کسی همزمان هم فایل را حذف کند و هم همهٔ لینک‌هایش را، لیستِ `$required` تنها چیزی است که جلویش می‌ایستد — و به‌همین دلیل `docs/RUNBOOK.md` به آن لیست هم اضافه شد، نه فقط به تستِ استخراجی.
+
+**بازبینیِ منفیِ همین اجرا (ثبت می‌شود، چون خالی بودن هم شواهد است):** ادعاهای «سقف‌های دائمی» با اندازه‌گیری دوباره **تأیید شدند و هیچ‌کدام نادرست نبود** — `ZibalGateway` پنج `exit;` دقیقاً روی خطوط `228/240/255/260/311`، `CurlTransport` استثنا روی `59`، `WcAuditLogger::log()` بازگشتِ زودهنگام روی `42`، هر دو `functions.php` روی خط `15`، و `bamero-zibal.php` روی `37`. چون PR #22 (باز کردن phpcs) همین فایل‌ها را ویرایش کرده بود، این عددها خط‌به‌خط بازشمرده شدند نه به‌خاطر سپرده‌شده.
+
+**بازگردانی:** تست‌های تازه فقط `tests/Unit/DocsIntegrityTest.php` را تغییر می‌دهند؛ `git diff --stat` روی `wp-content` خالی است.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

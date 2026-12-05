@@ -56,6 +56,7 @@ final class DocsIntegrityTest extends TestCase {
 			'docs/RELEASE-GATES.md',
 			'docs/TEST-EVIDENCE.md',
 			'docs/WOO-TEMPLATES-RESEARCH.md',
+			'docs/RUNBOOK.md',
 		);
 
 		foreach ( $required as $relative ) {
@@ -303,6 +304,100 @@ final class DocsIntegrityTest extends TestCase {
 			$this->assertFalse(
 				$ends_sha && ! $cites_pr,
 				"Backlog row cites a bare SHA with no PR number - squash merges make branch commits unreachable from main:\n$row"
+			);
+		}
+	}
+
+	/**
+	 * Local paths named in the entrypoint documents must exist.
+	 *
+	 * The hardcoded list above pins the core set, but it cannot see a document
+	 * added later: `docs/RUNBOOK.md` landed in PR #28, was linked from
+	 * README.md, and was absent from that list - deleting it would have left
+	 * README pointing at nothing while this suite stayed green, which is the
+	 * exact failure this class exists to prevent. Deriving the paths from the
+	 * documents themselves closes that gap for every future addition too.
+	 *
+	 * Only tokens containing a slash are treated as paths. Bare names are
+	 * deliberately excluded: `composer.json`, `config.platform.php` and
+	 * `ZibalGateway.php` are a composer config key and filenames mentioned in
+	 * prose rather than paths from the repository root, so asserting on them
+	 * would make this guard fail for reasons unrelated to a broken link.
+	 *
+	 * Input:    README.md and CONTRIBUTING.md
+	 * Action:   extract every backticked token containing "/" and ending in a
+	 *           known file extension, then stat it from the repository root
+	 * Expected: at least one path extracted per document, and every one exists
+	 * Actual:   see assertions below
+	 */
+	public function test_local_paths_named_in_entrypoint_documents_exist(): void {
+		$extensions = 'md|php|yml|yaml|xml|json|pot|woff2|txt|neon|dist';
+
+		foreach ( array( 'README.md', 'CONTRIBUTING.md' ) as $document ) {
+			$contents = $this->read( $document );
+
+			preg_match_all( '/`([^`]*\/[^`]*)`/', $contents, $matches );
+			$paths = array_values(
+				array_filter(
+					array_unique( $matches[1] ),
+					static fn ( string $token ): bool => (bool) preg_match( '/\.(?:' . $extensions . ')$/', $token )
+				)
+			);
+
+			$this->assertNotEmpty(
+				$paths,
+				"No local paths extracted from $document - the extraction pattern is wrong, not the document."
+			);
+
+			foreach ( $paths as $path ) {
+				$this->assertFileExists(
+					self::$root . '/' . $path,
+					"$document names `$path`, which does not exist - a dead link in an entrypoint document."
+				);
+			}
+		}
+	}
+
+	/**
+	 * Every document in docs/ must be reachable from an entrypoint.
+	 *
+	 * The test above proves named paths resolve; this proves the converse for
+	 * the document set - a file that nothing links to is a file nobody reads,
+	 * and it is also what a rename looks like when only one side of the link
+	 * was updated. Together the two directions mean a document cannot silently
+	 * disappear from, or become orphaned within, the documentation set.
+	 *
+	 * Entry points are README.md, CONTRIBUTING.md and CHANGELOG.md: the three
+	 * documents a reader reaches first, and the only ones outside docs/ that
+	 * cite docs/ files by path.
+	 *
+	 * Input:    every docs/*.md, plus README.md, CONTRIBUTING.md, CHANGELOG.md
+	 * Action:   for each document, search the three entrypoints for its name
+	 * Expected: every docs/ file is cited by at least one entrypoint
+	 * Actual:   see assertions below
+	 */
+	public function test_every_document_in_docs_is_reachable_from_an_entrypoint(): void {
+		$documents = glob( self::$root . '/docs/*.md' );
+		$this->assertIsArray( $documents );
+		$this->assertNotEmpty( $documents, 'No documents found under docs/ - the glob is wrong, not the repository.' );
+
+		$entrypoints = array();
+		foreach ( array( 'README.md', 'CONTRIBUTING.md', 'CHANGELOG.md' ) as $relative ) {
+			$entrypoints[ $relative ] = $this->read( $relative );
+		}
+
+		foreach ( $documents as $path ) {
+			$name     = basename( $path );
+			$cited_by = array_keys(
+				array_filter(
+					$entrypoints,
+					static fn ( string $contents ): bool => str_contains( $contents, 'docs/' . $name )
+				)
+			);
+
+			$this->assertNotEmpty(
+				$cited_by,
+				"docs/$name is cited by no entrypoint document - it is unreachable for a reader, or it was renamed with only one side of the link updated."
 			);
 		}
 	}

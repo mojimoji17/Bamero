@@ -401,4 +401,106 @@ final class DocsIntegrityTest extends TestCase {
 			);
 		}
 	}
+
+	/**
+	 * SECURITY.md must not list a fixed gap as an open one.
+	 *
+	 * This guard exists because the defect it catches already happened twice in
+	 * this file, in opposite directions. L-05 was this file claiming controls
+	 * as "Enforced" that the code does not implement. On 2026-12-05 the
+	 * "Known security gaps" list was found claiming M-01 (callback rate
+	 * limiting, closed in PR #18) and the sanitization half of M-02 (closed in
+	 * PR #19) were still open. Understating the posture is the safe direction,
+	 * but it is still a false statement about the code, and a security file is
+	 * the last place one should stand.
+	 *
+	 * The check reads the backlog rather than a second hardcoded list: an item
+	 * marked `~~ID~~` in docs/RELEASE-GATES.md is closed, so SECURITY.md may
+	 * list it only if its own bullet says the closure was partial ("half",
+	 * "only", "part", "remaining" ...). M-02 is exactly that case - the
+	 * sanitization half is closed while the sandbox-default half is not.
+	 *
+	 * Honest limitation: this catches a contradiction between the two files,
+	 * not a bullet that falsely claims "still open" about an item the backlog
+	 * also calls open. No document can check itself for that.
+	 *
+	 * Input:    SECURITY.md's "Known security gaps" section, and RELEASE-GATES
+	 * Action:   take the section's `- ` bullets (blockquotes are commentary
+	 *           about the list, not entries in it), extract each ID, and
+	 *           compare against the backlog's `~~ID~~` closed markers
+	 * Expected: every ID exists in the backlog, and none that is fully closed
+	 *           is presented as an open gap
+	 * Actual:   see assertions below
+	 */
+	public function test_security_gap_list_agrees_with_the_backlog(): void {
+		$security = $this->read( 'SECURITY.md' );
+		$backlog  = $this->read( 'docs/RELEASE-GATES.md' );
+
+		preg_match(
+			'/^## Known security gaps\b(.*?)(?=^## |\z)/ms',
+			$security,
+			$section_match
+		);
+		$this->assertNotEmpty(
+			$section_match,
+			'SECURITY.md has no "Known security gaps" section - the structure this guard reads has changed.'
+		);
+
+		$bullets = array();
+		$current = null;
+
+		foreach ( (array) preg_split( '/\r?\n/', $section_match[1] ) as $line ) {
+			if ( str_starts_with( $line, '- ' ) ) {
+				if ( null !== $current ) {
+					$bullets[] = $current;
+				}
+				$current = $line;
+			} elseif ( null !== $current && preg_match( '/^\s+\S/', $line ) ) {
+				// A wrapped continuation of the bullet above it. Blockquote
+				// lines start with ">" and so end the bullet instead - they
+				// are commentary about the list, not entries in it.
+				$current .= ' ' . trim( $line );
+			} elseif ( null !== $current ) {
+				$bullets[] = $current;
+				$current   = null;
+			}
+		}
+
+		if ( null !== $current ) {
+			$bullets[] = $current;
+		}
+
+		$this->assertNotEmpty( $bullets, 'The gaps section has no bullet entries - nothing to check.' );
+
+		$qualifier = '/\b(half|only|part(?:ial|ly)?|remainder|remaining|still open)\b/i';
+		$checked   = 0;
+
+		foreach ( $bullets as $bullet ) {
+			preg_match_all( '/\b([A-Z]-\d{2})\b/', $bullet, $id_matches );
+
+			foreach ( array_unique( $id_matches[1] ) as $id ) {
+				++$checked;
+
+				$this->assertStringContainsString(
+					$id,
+					$backlog,
+					"SECURITY.md lists $id as a known gap, but docs/RELEASE-GATES.md does not mention that ID at all - it was renamed, mistyped, or invented."
+				);
+
+				if ( str_contains( $backlog, "~~$id~~" ) ) {
+					$this->assertMatchesRegularExpression(
+						$qualifier,
+						$bullet,
+						"SECURITY.md lists $id as an open gap, but the backlog marks it ~~$id~~ (closed) and this bullet does not say the closure was partial. A fixed gap must not be reported as an open one."
+					);
+				}
+			}
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$checked,
+			'No backlog IDs were found in the gaps section - the extraction pattern is wrong, not the document.'
+		);
+	}
 }

@@ -116,6 +116,24 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #32 — `SECURITY.md` was two closures behind, and README claimed a
+  measurement that does not exist (docs + one test).** The "Known security gaps"
+  list still reported **M-01** (callback rate limiting) as open — it closed in
+  PR #18; `RateLimiter` is injected and `CALLBACK_IP_MAX`/`CALLBACK_ORDER_MAX`
+  are declared on `ZibalGateway` — and still reported the **`merchant`
+  sanitization** as missing, which PR #19 added at line 128. Understating a
+  posture is the safe direction, but it is a false statement about the code,
+  and it is the same defect class as L-05 (this file once claimed controls it
+  does not have). Both closed items are now recorded as verified properties
+  with their honest limitations, **H-04** was added so the list really does
+  mirror the backlog it claims to mirror, and README's *"Checkout P95 < 3s
+  (measured via WooCommerce > Status > Logs)"* was replaced — there is no
+  timing code anywhere, so it is a target, not a measurement. Guarded by
+  `test_security_gap_list_agrees_with_the_backlog()`, which reads the
+  backlog's `~~ID~~` markers instead of a second hardcoded list: an item fully
+  closed there may appear as a gap only if its bullet says the closure was
+  partial (`M-02` is). Three mutations killed it, including a replay of the
+  original defect. Evidence: `docs/TEST-EVIDENCE.md` **T-025**.
 - **PR #31 — the backlog's present-tense claims re-measured (docs only).**
   The `C-01` row closed with a "Still uncovered" list whose **all six class
   figures were stale**, and only two of them carried a supersession marker — so

@@ -20,11 +20,23 @@ practical "how do I run it" companion.
 
 ```bash
 composer install
-composer check          # lint + phpcs + PHPStan + PHPUnit, the same gates CI runs
+composer check          # lint + phpcs + PHPStan + PHPUnit — the local pre-push gate
 ```
 
 `composer check` is the pre-push gate. If it exits non-zero, the branch is not
 ready.
+
+> **`composer check` is *not* everything CI runs.** CI additionally enforces a
+> **coverage floor of `95.00%`** on `Lines`, via
+> `bin/check-coverage-floor.php`, and greps PHPUnit's output for a real
+> `OK (N tests, N assertions)` summary so an early `exit` cannot report green.
+> Neither is reachable from `composer check`: this machine has **no local
+> coverage driver**, so `composer test` produces no coverage report at all and
+> the floor can only be observed in CI. Read the run's log rather than
+> assuming a green `composer check` means a green build. The floor value lives
+> in `COVERAGE_FLOOR_PERCENT` — it is a *measured* number held deliberately
+> below the current figure, not a target to be nudged upward to make a red run
+> pass.
 
 Individual gates:
 
@@ -41,11 +53,17 @@ smoke test (`request -> verify -> inquiry` against Zibal's real sandbox).
 
 ### The coding standard
 
-`phpcs.xml.dist` runs WordPress coding standards focused on the rules
-`AGENTS.md` §7 makes non-negotiable: nonce verification, input
-sanitisation, safe redirects, escaping, prepared SQL, and no direct database
-queries. It also covers `Generic.Files.OneObjectStructurePerFile`, which the
-test doubles in `tests/Support/wp-stubs.php` suppress.
+`phpcs.xml.dist` runs the **full `WordPress` standard** — `WordPress-Core`,
+`WordPress-Docs` and `WordPress-Extra` — as `<rule ref="WordPress"/>` at
+`phpcs.xml.dist:49`. It did not always: it started as the hand-picked subset of
+rules `AGENTS.md` §7 makes non-negotiable (nonce verification, input
+sanitisation, safe redirects, escaping, prepared SQL, no direct database
+queries) and was **widened in PR #22**. Those security rules are still listed
+individually in the ruleset, but only as documentation of intent — `<rule
+ref="WordPress"/>` already subsumes them, so do not read the list as the
+boundary of what runs. `Generic.Files.OneObjectStructurePerFile` is referenced
+separately because the test doubles in `tests/Support/wp-stubs.php` suppress
+it.
 
 Two things to know before you "fix" a finding by deleting the rule:
 
@@ -210,9 +228,15 @@ a green build proves them.
   proven by a rule
 - Declare HPOS compatibility in the plugin main file:
   `FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true )`
-  — **no test covers this**; it is present in
-  `wp-content/plugins/bamero-zibal/bamero-zibal.php` and verified only by
-  reading the file
+  — **covered since PR #20** by `tests/Unit/HposCompatibilityTest.php`, which
+  asserts the timing (bound to `before_woocommerce_init`, not run at load
+  time), the exact arguments, and the `true` flag with `assertSame`. Before
+  that PR the call genuinely had no coverage: `woocommerce-stubs` is a
+  static-analysis package with no autoload rule, so `class_exists(
+  FeaturesUtil::class )` is **false** in the PHPUnit process and removing the
+  declaration changed no assertion anywhere. `tests/Support/FeaturesUtilSpy.php`
+  is what makes the class exist so the real closure runs and its arguments are
+  visible.
 
 ### Zibal-specific rules
 
@@ -226,12 +250,13 @@ a green build proves them.
 
 ## Documentation
 
-Three documents are kept in sync with the code:
+Four documents are kept in sync with the code:
 
 | File | What it holds |
 |---|---|
 | `docs/RELEASE-GATES.md` | The authoritative backlog and gate status. Every item carries an ID (`H-01`, `M-04`, `C-08`, …) and, once closed, the PR that closed it. |
 | `docs/TEST-EVIDENCE.md` | Executed evidence in the `Input/Action/Expected/Actual` format, numbered `T-001`, `T-002`, … |
+| `docs/RUNBOOK.md` | Day-to-day operations, incident response and rollback. **Partial**: its `UNKNOWN` register lists everything that still needs a runtime. Added in PR #28. |
 | `docs/WOO-TEMPLATES-RESEARCH.md` | Provenance for WooCommerce block template filenames, with explicit `UNKNOWN`s |
 
 When you close a backlog item, move it to the closed table in

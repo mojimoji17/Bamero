@@ -503,4 +503,156 @@ final class DocsIntegrityTest extends TestCase {
 			'No backlog IDs were found in the gaps section - the extraction pattern is wrong, not the document.'
 		);
 	}
+
+	/**
+	 * CONTRIBUTING.md's "kept in sync" table must list every document in docs/.
+	 *
+	 * Same defect shape as the orphan-document guard above, one level up: that
+	 * one keeps every docs/*.md reachable from an entrypoint, this one keeps
+	 * the table a contributor is pointed at complete. When docs/RUNBOOK.md was
+	 * added in PR #28 the table still said "Three documents" and listed three
+	 * - the fourth existed, was linked from README, and appeared nowhere in
+	 * the file that tells a contributor where the documentation lives.
+	 *
+	 * Reads the directory rather than a list, so the next document added to
+	 * docs/ is covered without editing this test.
+	 *
+	 * Honest limitation: it asserts the document has a table row, not that the
+	 * row's description is accurate. Prose accuracy is what the re-audit in
+	 * T-024/T-025/T-026 is for.
+	 *
+	 * Input:    the docs/ directory listing and CONTRIBUTING.md's table rows
+	 * Action:   require a `| \`docs/NAME\` |` row for every docs/*.md
+	 * Expected: every document has a row
+	 * Actual:   see assertions below
+	 */
+	public function test_contributing_table_lists_every_document_in_docs(): void {
+		$documents = glob( self::$root . '/docs/*.md' );
+		$this->assertIsArray( $documents );
+		$this->assertNotEmpty( $documents, 'No docs/*.md found - the path this guard reads has changed.' );
+
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+
+		preg_match_all( '/^\|\s*`(docs\/[^`]+)`\s*\|/m', $contributing, $row_matches );
+		$listed = $row_matches[1];
+
+		foreach ( $documents as $path ) {
+			$name = basename( $path );
+
+			$this->assertContains(
+				'docs/' . $name,
+				$listed,
+				"docs/$name exists but CONTRIBUTING.md's \"kept in sync\" table has no row for it - the table says how many documents there are, so a missing row miscounts them."
+			);
+		}
+	}
+
+	/**
+	 * The gates CONTRIBUTING.md documents must be the gates composer.json has.
+	 *
+	 * Checked in both directions because each fails differently. A script
+	 * added to composer.json but not documented leaves a contributor with no
+	 * idea it exists; a documented gate that is not a script is a command that
+	 * will fail on their machine, which is worse.
+	 *
+	 * The whole `## Getting set up` section is read, not just the "Individual
+	 * gates" fenced block: `composer check` is the aggregate gate and is
+	 * documented in the paragraph above that block. Restricting the read to
+	 * the fence reported it as undocumented, which was the guard being wrong
+	 * rather than the document.
+	 *
+	 * `install` and `validate` are composer built-ins, not project scripts -
+	 * they are named here rather than excluded by pattern so that adding a
+	 * fourth built-in has to be a deliberate, reviewed edit.
+	 *
+	 * Input:    composer.json's scripts, and CONTRIBUTING's Getting set up
+	 *           section
+	 * Action:   compare the two name sets
+	 * Expected: every script is documented; every documented name is a script
+	 *           or a named built-in
+	 * Actual:   see assertions below
+	 */
+	public function test_contributing_gate_block_matches_composer_scripts(): void {
+		$composer = json_decode( $this->read( 'composer.json' ), true );
+		$this->assertIsArray( $composer, 'composer.json does not decode to an object.' );
+		$this->assertArrayHasKey( 'scripts', $composer, 'composer.json has no scripts section.' );
+		$this->assertIsArray( $composer['scripts'] );
+
+		$scripts  = array_keys( $composer['scripts'] );
+		$builtins = array( 'install', 'validate' );
+
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+
+		$this->assertStringContainsString(
+			'Individual gates',
+			$contributing,
+			'CONTRIBUTING.md no longer has an "Individual gates" section - the structure this guard reads has changed.'
+		);
+
+		preg_match(
+			'/## Getting set up(.*?)### The coding standard/s',
+			$contributing,
+			$block_match
+		);
+		$this->assertNotEmpty(
+			$block_match,
+			'CONTRIBUTING.md has no "Getting set up" section ending at "The coding standard" - the structure this guard reads has changed.'
+		);
+
+		preg_match_all( '/^composer\s+(\S+)/m', $block_match[1], $name_matches );
+		$documented = array_unique( $name_matches[1] );
+		$this->assertNotEmpty( $documented, 'The Getting set up section names no composer command - the extraction pattern is wrong.' );
+
+		foreach ( $scripts as $script ) {
+			$this->assertContains(
+				$script,
+				$documented,
+				"composer.json defines a \"$script\" script that CONTRIBUTING.md does not document - a contributor will not know it exists."
+			);
+		}
+
+		foreach ( $documented as $name ) {
+			$this->assertTrue(
+				in_array( $name, $scripts, true ) || in_array( $name, $builtins, true ),
+				"CONTRIBUTING.md documents `composer $name`, which is neither a script in composer.json nor a named composer built-in - that command will fail for a contributor."
+			);
+		}
+	}
+
+	/**
+	 * CONTRIBUTING.md's description of the coding standard must match the
+	 * ruleset that actually runs.
+	 *
+	 * This is the guard for a specific false claim: CONTRIBUTING.md used to
+	 * say phpcs.xml.dist runs standards "focused on" the AGENTS.md section 7
+	 * rules. PR #22 widened the ruleset to `<rule ref="WordPress"/>` - the
+	 * full Core + Docs + Extra standard - and the contributor instructions
+	 * were never updated, so a reader would expect a small hand-picked subset
+	 * and get the whole standard.
+	 *
+	 * The check is an EQUIVALENCE, not a one-way assertion, so it fails in
+	 * both directions: if the ruleset is narrowed again while CONTRIBUTING.md
+	 * still says "full", that is the same defect mirrored.
+	 *
+	 * Input:    phpcs.xml.dist and CONTRIBUTING.md
+	 * Action:   does the ruleset reference the full WordPress standard, and
+	 *           does CONTRIBUTING.md say so?
+	 * Expected: the two agree
+	 * Actual:   see assertions below
+	 */
+	public function test_contributing_description_of_the_coding_standard_matches_the_ruleset(): void {
+		$ruleset      = $this->read( 'phpcs.xml.dist' );
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+
+		$ruleset_runs_full      = str_contains( $ruleset, '<rule ref="WordPress"/>' );
+		$contributing_says_full = str_contains( $contributing, 'full `WordPress` standard' );
+
+		$this->assertSame(
+			$ruleset_runs_full,
+			$contributing_says_full,
+			$ruleset_runs_full
+				? 'phpcs.xml.dist references the full WordPress standard but CONTRIBUTING.md does not say so - a contributor will expect a subset and get every sniff.'
+				: 'CONTRIBUTING.md claims the full WordPress standard runs but phpcs.xml.dist no longer references it - the contributor instructions describe a ruleset that does not exist.'
+		);
+	}
 }

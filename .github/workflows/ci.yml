@@ -129,6 +129,14 @@ jobs:
             exit 1
           fi
           echo "Confirmed: $(grep -oE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out)"
+          # Coverage floor. Coverage used to be printed and nobody noticed it
+          # dropping, because there was no honest baseline to hold a line at.
+          # Four CI runs then printed the same figure, so bin/check-coverage-floor.php
+          # now fails the job if line coverage falls below the value documented
+          # beside COVERAGE_FLOOR_PERCENT. It also fails when phpunit.out has no
+          # Summary block: a checker that passes on missing input is the same
+          # false green as the guard above.
+          php bin/check-coverage-floor.php phpunit.out
 
   zibal-sandbox-smoke:
     name: Zibal sandbox smoke (request -> verify -> inquiry)

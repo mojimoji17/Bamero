@@ -588,6 +588,54 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **باقی‌ماندهٔ C-01 بعد از PR #24:** چیز جدیدی باز نمانده — سقف‌های بالا و آنچه pcovِ CI روی شاخه‌های غیرقابل‌دسترسِ `bamero-zibal.php` گزارش کند. (ناهنجاریِ `pull_request` که T-019 ثبت کرده این‌جا دوباره تکرار نمی‌شود؛ برای همین PR هم رخ داد و `gh workflow run` همان جایگزین است.)
 
+## T-021 — الزامِ کفِ پوشش (بندِ باقی‌ماندهٔ C-01)
+
+**چرا این بند اصلاً باز مانده بود:** `RELEASE-GATES.md` می‌نوشت «coverage اندازه‌گیری می‌شود ولی هیچ threshold‌ای اجرا نمی‌شود — چون هیچ baseline صادقی برای اجرا کردن وجود ندارد». این جمله درست بود تا وقتی چهار اجرای CI دقیقاً یک عدد چاپ کردند: `Lines 96.53% (417/432)` در اجراهای `47284246405`، `47286099290`، `47286623702` (PR #24) و `47286918592` (main). چهار اندازه‌گیریِ یکسان یعنی baseline، نه امید — پس دیگر بهانه‌ای برای باز ماندن نبود.
+
+**چه چیزی اجرا می‌شود و چه چیزی عمداً نه:** `bin/check-coverage-floor.php` بلوکِ `Summary:`ِ فایلِ `phpunit.out` را می‌خواند و اگر زیرِ **95.00%** باشد jobِ PHPUnit را قرمز می‌کند. فقط `Lines` اجرا می‌شود. `Methods` (`89.74%`) و `Classes` (`70.00%`) اجرا نمی‌شوند و این غفلت نیست: `WcAuditLogger::log()` با `Methods 0.00%` و `Lines 75.00%` نمایش داده می‌شود چون `Report/Text.php:225` یک method را فقط با پوششِ دقیقاً 100% حساب می‌کند، و خطِ پوشش‌نیافتهٔ داخلش یکی از سقف‌های دائمیِ بالاست. گذاشتنِ gate روی `Methods` یعنی gate روی یک سقف — همان اشتباهِ حذفِ کد برای بالا بردنِ عدد.
+
+**چرا 95.00 و نه عددی نزدیک‌تر:** مبنا 96.53% است پس کف 1.53 پایین‌تر می‌نشیند، و این حاشیه تنبلی نیست — همان `UNKNOWN`ِ ثبت‌شده بالا است. خودِ مخرج از ۴۳۵ به ۴۳۲ رفت **بدونِ هیچ تغییرِ منبع**، و روی T=432 هر خط 0.23 امتیاز می‌ارزد؛ کفی داخلِ این نویز بدونِ دلیل قرمز می‌شود و gate‌ای که بی‌دلیل غر می‌زند ازِ بی‌ gate بدتر است. حاشیه حدودِ شش خط را جذب می‌کند و هنوز همان تغییری را می‌کشد که برایش ساخته شده: حذفِ یک مسیرِ کاملِ کد از سوئیت (خودِ `CurlTransport` 31 خط، حدودِ 7 امتیاز). **بعد از حل شدنِ `UNKNOWN`ِ مخرج سفت‌ترش کن؛ هرگز برای سبز کردنِ یک buildِ قرمز شل‌ترش نکن.**
+
+**روی ورودیِ خالی هم شکست می‌خورد، عمداً:** فایلی که خوانده نمی‌شود، `Summary:` ندارد، یا صفر خطِ اجرانشده دارد → exit 1. checkerی که وقتی چیزی برای اندازه‌گیری نیست سبز برمی‌گردد دقیقاً همان false green است که guardِ بنرِ PHPUnit دو خط بالاتر در همان workflow جلویش را می‌گیرد.
+
+**خودِ entry point تست شده، چون guardِ خاموش دیده نمی‌شود:** اسکریپت فقط وقتی اجرا می‌شود که `realpath( $argv[0] ) === __FILE__` (همان الگوی `bin/make-pot.php`)؛ اگر این شرط هرگز true نمی‌شد، فایل بدونِ هیچ بررسی‌ای exit 0 می‌داد و CI برای همیشه سبز می‌ماند. پس تست آن را به‌عنوان **پروسهٔ واقعی** (`proc_open`) سه بار اجرا می‌کند — گزارشِ بالای کف، گزارشِ زیر کف، و بدونِ آرگومان — و exitهای 0، 1، 1 را assert می‌کند. تستِ واحدِ خودِ parser این حالتِ خرابی را هرگز نمی‌دید.
+
+**و خطِ خودِ workflow هم assert می‌شود:** `test_ci_invokes_the_floor_check_after_the_false_green_guard()` فایل `.github/workflows/ci.yml` را می‌خواند، وجودِ فراخوانی را الزامی می‌کند و اینکه **بعدِ** guardِ false-green بیاید — پس حذفِ gate از CI سوئیت را قرمز می‌کند، نه اینکه بی‌صدا همین شکافِ تازه‌بسته‌شده را دوباره باز کند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage`
+**Action:** اجرای سوئیت
+**Expected:** `OK`
+**Actual:** `OK (158 tests, 871 assertions)`
+**Evidence:** خروجی مستقیم PHPUnit؛ پرش از **150 تست / 845 assertion** به **158 / 871** (+8 تست، +26 assertion).
+
+**گیت‌های محلی، هر پنج مورد:**
+
+| گیت | نتیجه |
+|---|---|
+| `phpunit --no-coverage` | `OK (158 tests, 871 assertions)` |
+| `phpcs` | `exit=0`، ۰ خطا و ۰ هشدار |
+| `phpstan analyse` (سطح ۶) | `[OK] No errors` |
+| `php -l` روی `wp-content` + `tests` + `bin` | `exit=0` |
+| `composer validate` | `./composer.json is valid` |
+
+**هفت جهش، همه کشته شدند، همه بازگردانی و بایت‌به‌بایت تأیید شدند** (هارنس بعد از هر کدام فایل را دوباره می‌خواند و مقایسه می‌کند؛ `git status` فقط فایل‌های همین بچ را نشان داد). هر هفت‌تا `phpunit exit=1` با نامِ تست:
+
+| # | جهش | کشته‌شده توسط |
+|---|---|---|
+| ۱ | حذفِ `php bin/check-coverage-floor.php phpunit.out` از `ci.yml` | `test_ci_invokes_the_floor_check_after_the_false_green_guard` |
+| ۲ | حذفِ guardِ `grep` از `ci.yml` | `test_ci_invokes_the_floor_check_after_the_false_green_guard` |
+| ۳ | کفِ `95.0` → `99.0` | `test_the_floor_is_the_documented_value` + تستِ CLI |
+| ۴ | دروازهٔ `Summary:` به نامِ یک کلاس اشاره کرد → parser عددِ `31/32` را می‌خواند | `test_the_summary_figure_is_read_and_not_a_per_class_one` + دو تستِ دیگر |
+| ۵ | verdictِ زیرِ کف `0` برمی‌گرداند | `test_the_verdict_passes_at_or_above_the_floor_and_fails_below_it` + تستِ CLI |
+| ۶ | شاخهٔ «گزارش موجود نیست» `0` برمی‌گرداند | `test_a_missing_or_unparsable_report_fails_instead_of_passing` |
+| ۷ | guardِ entry point هرگز fire نمی‌شود (`&& false`) | `test_the_cli_entry_point_fires_and_returns_the_right_codes` |
+
+جهش ۴ همان چیزی است که ثابت می‌کند parser **بلوکِ Summary** را می‌خواند نه اولین `Lines:`ِ موجود: با جابه‌جاییِ دروازه به `Bamero\Zibal\CurlTransport`، checker با خوشحالی `96.88% (31/32)` گزارش می‌کند و روی یک کلاسِ واحد gate می‌گذاشت. جهش ۷ همان چیزی است که وجودِ خودِ guard را مشاهده‌پذیر می‌کند.
+
+**دو دستورِ خودِ workflow روی یک گزارشِ واقعیِ CI اجرا شد، نه روی نمونهٔ ساختگی:** بنرِ `OK (…)` و بلوکِ پوشش از لاگِ اجرای `47286918592` استخراج شد، `grep`ِ false-green اجرا شد، و checker چاپ کرد `Coverage: 96.53% (417/432), floor 95.00% - passed.` با **exit 0**. همان فایل با `417/432` که به `407/432` تغییر کرد چاپ کرد `…FAILED, coverage fell below the floor.` با **exit 1**، و مسیرِ ناموجود چاپ کرد `no report at … Refusing to pass without a measurement.` با **exit 1**.
+
+**`UNKNOWN`:** مخرجِ pcov (۴۳۵ → ۴۳۲ بدونِ تغییرِ منبع) همچنان باز است و دلیلِ همین است که کف روی 95.00 نشسته نه 96.00.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

@@ -864,6 +864,57 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** `wp-content` دست‌نخورده است؛ پس از بازگردانیِ هر چهار جهش، `git status --porcelain` فقط `CONTRIBUTING.md` و `tests/Unit/DocsIntegrityTest.php` را نشان داد.
 
+## T-027 — دستورهای WP-CLI در سه سند **غلط** بودند (۷ بار `wc cot` + یک زیردستورِ ناموجود)
+
+**چرا (قاعدهٔ ۱ + قاعدهٔ ۶):** این دستورها در **مسیرِ rollback و پاسخِ حادثه** نوشته شده‌اند. اگر غلط باشند، اپراتور دقیقاً در لحظه‌ای که فشار دارد شکست می‌خورد. پس به‌جای حدس، **منبعِ رسمی** خوانده شد (`AGENTS.md` §1: بدون منبعِ غیررسمی برای تصمیمِ API/امنیت).
+
+**Input:** `webfetch` از `raw.githubusercontent.com/woocommerce/woocommerce/trunk/docs/wc-cli/wc-cli-commands/wc-hpos.md`، `…/docs/features/orders/high-performance-order-storage/cli-tools.md`، و `developer.wordpress.org/cli/commands/plugin/` + `gh api search/code` برای یافتنِ همان فایل‌ها.
+**Action:** مقابلهٔ هر `wp …`ِ نقل‌شده در `README.md`، `docs/RELEASE-GATES.md` و `docs/RUNBOOK.md` با فهرستِ رسمی.
+**Expected:** دستورِ نقل‌شده در مرجعِ رسمی وجود داشته باشد و کاری را بکند که جمله می‌گوید.
+**Actual:** **دو دستور غلط، در مجموعِ ۸ بار.**
+**Evidence:** جدولِ زیر + `docs/WOO-CLI-RESEARCH.md` (اسنپ‌شاتِ منبع، با URL و تاریخ).
+
+| # | کجا | همان‌طور که نوشته شده بود | حکم | دستورِ درست |
+|---|---|---|---|---|
+| ۱ | `README.md` ×۱، `RELEASE-GATES` ×۲، `RUNBOOK` ×۴ — **۷ بار** | `wp wc cot sync --status` | **دو ایرادِ مستقل:** (الف) فضایِ نامِ `wc cot` **منسوخ** شده — نقلِ قولِ رسمی: *"The older `wc cot` namespace is deprecated. Use `wc hpos` instead…"* (ب) `--status` **پرچمِ `sync` نیست** — تنها پرچمِ مستندشدهٔ `sync` برابرِ `--batch-size` (پیش‌فرض ۵۰۰) است | `wp wc hpos status` (گزارش) / `wp wc hpos count_unmigrated` (شمارش) |
+| ۲ | `RUNBOOK.md` §8 | `wp plugin disable bamero-zibal` | **چنین زیردستوری وجود ندارد.** فهرستِ رسمیِ `wp plugin`: `activate`, `auto-updates`, `check-update`, `deactivate`, `delete`, `download`, `get`, `install`, `install-dependencies`, `is-active`, `is-installed`, `list`, `path`, `search`, `status`, `toggle`, `uninstall`, `update`, `upgrade`, `verify-checksums` — نه `disable` | `wp plugin deactivate bamero-zibal` |
+
+**چرا موردِ ۱ مهم‌تر از یک غلطِ تایپی است:** `wc hpos sync` یک دستورِ **تغییردهنده** است — دادهٔ سفارش بین datastoreها را migrate می‌کند. در هر هفت جا، نیتِ جمله **«بررسی کردن»** بوده («expect *No pending orders*»). یک روشِ rollback که برای انجامِ یک *خواندن* دستورِ *نوشتن* برمی‌دارد، خطایِ طبقه‌ای است — و دقیقاً در مسیرِ rollbackِ Gate 7 نشسته بود.
+
+**نکتهٔ روشی (سومین بار، باز هم ثبت شد):** هارنسِ جهشِ **M4** برای بارِ اول سوزنِ `wp wc hpos count_unmigrated\n` را **دو بار** پیدا کرد (خطِ ۶۶ عبارتِ `$ wp wc hpos …` را هم دارد)، پس `exit(3)` زد و **هیچ جهشی اعمال نشد** — آن `OK` بی‌معنا بود و **گزارش نشد**. هارنس با سوزنِ شاملِ newlineِ ابتدای خط بازنویسی و فقط اجرای دوم نقل شد. (پیش‌ترها: `perl`ِ نصب‌نبوده در T-025، و سوزنِ نامuniqueٔ `"analyse":` در T-026.)
+
+**گاردِ جدید — حقیقتِ بیرونی باید ابتدا به مخزن بیاید:** این فرمان‌ها در هیچ فایلِ این مخزن قابلِ استخراج نیستند، پس الگویِ «از فایلِ مقابلِ دیگر مشتق کن» اینجا کار نمی‌کند. پاسخِ همین است که `WOO-TEMPLATES-RESEARCH.md` برای نامِ قالب‌ها انجام داده بود: **`docs/WOO-CLI-RESEARCH.md`** ساخته شد — اسنپ‌شاتِ رسمی با URL، تاریخِ بازیابی، جدولِ وردی، و بخشِ UNKNOWNها — و گارد `test_wp_cli_commands_cited_in_documents_exist_officially()` **همان بلوک را به‌عنوان allow-list می‌خواند.**
+
+- **تطبیق پیشوندی** است، نه برابریِ مطلق: `wp plugin deactivate bamero-zibal` با ورودیِ `wp plugin deactivate` توجیه می‌شود، و `wp wc hpos diff 100127` با `wp wc hpos diff`.
+- **خودِ سندِ پژوهشی مستثنی است** — کارِ او این است که نامِ فرمان‌های منسوخ را برای هشدار بیاورد؛ اسکنِ خودش باعث می‌شد دقیقاً به‌خاطرِ درستیِ کارش شکست بخورد.
+- **حتماً case-sensitive:** تلاشِ اول با `/i` بود و عبارتِ نثریِ **«WP runtime»** را به‌عنوانِ فرمانِ غلط گرفت — جمله‌ای که اصلاً فرمان نیست. `wp`ِ کوچکِ واقعی تنها چیزی است که باید match شود.
+- **محدودیتِ صادقانه (در docblock و در سندِ UNKNOWN ثبت شد):** فقط `wp …` و فقط namespaceهای اسنپ‌شات‌شده بررسی می‌شوند؛ غلطِ تایپی در هر namespaceِ دیگری خارج از دامنه است.
+
+**چهار جهش، هر کدام گاردِ خودش را کشت، همه بازگردانی شدند:**
+
+| جهش | Input | Expected | Actual | Evidence |
+|---|---|---|---|---|
+| **M1** بازگرداندنِ `wp wc cot sync --status` در README | جایگزینیِ عبارت | شکست | `Failures: 1` — `README.md cites \`wp wc cot sync --status\` …` | خروجی PHPUnit |
+| **M2** بازگرداندنِ `wp plugin disable` در RUNBOOK | جایگزینیِ عبارت | شکست | `Failures: 1` — `RUNBOOK.md cites \`wp plugin disable bamero-zibal\` …` | خروجی PHPUnit |
+| **M3** سندِ **جدید** در ریشه با زیردستورِ ساختگی (`ROOT-NOTES34.md` → `wp wc hpos frobnicate`) | ایجادِ فایل | شکست | `Failures: 1` — `ROOT-NOTES34.md cites \`wp wc hpos frobnicate\` …` | خروجی PHPUnit |
+| **M4** حذفِ یک ورودی از allow-list در حالی که سند هنوز نقلش می‌کند | حذفِ خط | شکست | `Failures: 1` — `README.md cites \`wp wc hpos count_unmigrated\` …` | خروجی PHPUnit (اجرای دوم) |
+
+**M3 مهم‌ترین‌شان است:** فایلِ تازه‌ساخته را هم گرفت، یعنی اسکن از **فهرستِ فایل‌ها مشتق است** نه از یک لیستِ hardcode.
+
+**یافتهٔ چهارم — خودِ گارد علیهِ سندِ خودش شلیک کرد (و درست بود):** پس از نوشتنِ T-027، سوئیت قرمز شد، چون `docs/TEST-EVIDENCE.md` حالا خودِ آن دستورهای غلط را نقل می‌کرد — دقیقاً کاری که یک سندِ شواهد باید بکند. همین برای `CHANGELOG.md` (که توضیحِ اصلاح است) و `docs/WOO-CLI-RESEARCH.md` (که باید نامِ فرمانِ منسوخ را برای هشدار بیاورد) صادق است. پس **سه فایل با یک دلیلِ واحد مستثنی شدند: گذشته را نقل می‌کنند، نه دستور می‌دهند.** استثنا به‌صورتِ **denylist** نوشته شد نه allowlist — پس هر سندِ جدیدی **به‌صورتِ پیش‌فرض اسکن می‌شود** و M3 همین را اثبات می‌کند. محدودیتش صریحاً در docblock ثبت شده: فرمانی که *فقط* در یکی از این سه فایل باشد بررسی نمی‌شود — و هیچ‌کدامشان سندی نیست که کسی فرمان را از آن اجرا کند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** `OK` · **Actual:** `OK (165 tests, 1013 assertions)` · **Evidence:** خروجی مستقیم PHPUnit (از `164/950` به `165/1013`).
+
+**گیت‌های محلی، هر پنج مورد:** `phpunit` `OK (165 tests, 1013 assertions)` · `phpcs` `exit=0` · `phpstan` `[OK] No errors` · `php -l` `exit=0` · `composer validate` معتبر.
+
+**چهار جهش دوباره روی همان کدِ نهایی اجرا شدند** (پس از افزودنِ استثناها)، و هر چهار تا باز هم شکست خوردند.
+
+**دو ادعای دیگرِ README هم همین‌جا اصلاح شدند (هم‌خانواده با T-024):**
+- **`Add-to-cart error rate < 0.5%`** — قابلِ اندازه‌گیری نیست، و دلیلش از P95 هم قوی‌تر است: در `wp-content/` **اصلاً کدِ add-to-cart وجود ندارد** (`grep` برای `add_to_cart`/`woocommerce_add_to_cart` خروجیِ صفر می‌دهد)، چون فروشگاه روی هستهٔ WooCommerce اجرا می‌شود و این مخزن آن را instrument نکرده است. شمارنده‌ای وجود ندارد که بخوانیم — **هدف است، نه اندازه‌گیری.**
+- **`HPOS authoritative tables confirmed active`** — **بیش‌ازحد ادعا می‌کرد.** آنچه اینجا واقعاً بررسی می‌شود، *اعلامِ (declaration)* پلاگین است نه *وضعیتِ فروشگاه*: `HposCompatibilityTest` (PR #20) ثابت می‌کند entrypoint فراخوانی را به `before_woocommerce_init` با آرگومان‌های درست bind می‌کند — ویژگیِ کد است و در CI اجرا می‌شود. اینکه جدول‌ها روی یک نصبِ مشخص واقعاً authoritative‌اند، **واقعیتِ runtime و `UNKNOWN` از این ماشین** است — یکی از چک‌لیست‌های Deployment Gate (`wp wc hpos status` → `HPOS enabled?: yes`)، نه چیزی که یک buildِ سبز بتواند تأیید کند.
+
+**بازگردانی:** `wp-content` دست‌نخورده است؛ پس از بازگردانیِ هر چهار جهش `git status --porcelain` فقط `CONTRIBUTING.md`، `README.md`، `docs/RELEASE-GATES.md`، `docs/RUNBOOK.md` و `tests/Unit/DocsIntegrityTest.php` (+ سندِ جدیدِ ردنشده) را نشان داد.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

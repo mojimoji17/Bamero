@@ -250,13 +250,14 @@ a green build proves them.
 
 ## Documentation
 
-Four documents are kept in sync with the code:
+Five documents are kept in sync with the code:
 
 | File | What it holds |
 |---|---|
 | `docs/RELEASE-GATES.md` | The authoritative backlog and gate status. Every item carries an ID (`H-01`, `M-04`, `C-08`, …) and, once closed, the PR that closed it. |
 | `docs/TEST-EVIDENCE.md` | Executed evidence in the `Input/Action/Expected/Actual` format, numbered `T-001`, `T-002`, … |
 | `docs/RUNBOOK.md` | Day-to-day operations, incident response and rollback. **Partial**: its `UNKNOWN` register lists everything that still needs a runtime. Added in PR #28. |
+| `docs/WOO-CLI-RESEARCH.md` | Provenance for the WP-CLI commands this repository cites (official WooCommerce and WP-CLI references, with `UNKNOWN`s). It is the allow-list `DocsIntegrityTest` checks every `wp …` invocation against. |
 | `docs/WOO-TEMPLATES-RESEARCH.md` | Provenance for WooCommerce block template filenames, with explicit `UNKNOWN`s |
 
 When you close a backlog item, move it to the closed table in

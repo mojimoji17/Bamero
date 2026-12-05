@@ -655,4 +655,175 @@ final class DocsIntegrityTest extends TestCase {
 				: 'CONTRIBUTING.md claims the full WordPress standard runs but phpcs.xml.dist no longer references it - the contributor instructions describe a ruleset that does not exist.'
 		);
 	}
+
+	/**
+	 * Every `wp ...` command cited in a document must exist in the official
+	 * reference that docs/WOO-CLI-RESEARCH.md snapshots.
+	 *
+	 * Why this guard exists: three documents cited WP-CLI commands for ROLLBACK
+	 * AND INCIDENT RESPONSE, and two of them were wrong. `wp wc cot sync
+	 * --status` appeared seven times - the `wc cot` namespace is deprecated and
+	 * `sync` documents only `--batch-size`, so there is no `--status` flag; the
+	 * command that reports status is `wc hpos status`. Worse, `sync` MUTATES
+	 * (it migrates order data between datastores) while every citation wanted a
+	 * READ ("expect No pending orders"). `docs/RUNBOOK.md` also cited `wp
+	 * plugin disable`, which does not exist - the official `wp plugin`
+	 * reference has `deactivate`, not `disable`. Both were found by fetching
+	 * the official sources; neither could be found by reading this repository,
+	 * because the truth lives in the WooCommerce and WP-CLI documentation.
+	 *
+	 * So the truth is vendored: docs/WOO-CLI-RESEARCH.md records the official
+	 * subcommand lists with their URLs and retrieval date, and this test reads
+	 * its "Commands this repository may cite" block as the allow-list. A match
+	 * is a PREFIX match, so `wp plugin deactivate bamero-zibal` is justified by
+	 * the entry `wp plugin deactivate`, and `wp wc hpos diff 100127` by `wp
+	 * wc hpos diff`.
+	 *
+	 * The research document itself is skipped: its job is to NAME deprecated
+	 * commands in order to warn about them, so scanning it would make it fail
+	 * for doing exactly what it is for.
+	 *
+	 * THREE files are exempt, and the reason is the same for each: they quote
+	 * the past rather than instructing the present.
+	 *
+	 *   - docs/WOO-CLI-RESEARCH.md  must name deprecated commands to warn
+	 *                               about them;
+	 *   - docs/TEST-EVIDENCE.md     must reproduce a wrong command verbatim,
+	 *                               because AGENTS.md section 6 requires the
+	 *                               exact Input that was executed;
+	 *   - CHANGELOG.md              describes the fix, and quoting what was
+	 *                               fixed is the point of a changelog.
+	 *
+	 * Everything else is scanned, INCLUDING any .md added later - the
+	 * directory is walked rather than listed, which is what a mutation with a
+	 * brand-new file proves. The exemption is a denylist, not an allowlist, so
+	 * a new operational document is covered by default.
+	 *
+	 * Honest limitation: only `wp ...` invocations are checked, and only the
+	 * namespaces snapshotted in the research document. A typo in some other
+	 * WP-CLI namespace is out of scope - recorded as UNKNOWN there rather than
+	 * silently assumed fine. A command placed ONLY in one of the three exempt
+	 * files is not checked either; none of them is a document anyone executes
+	 * a command from.
+	 *
+	 * Input:    docs/WOO-CLI-RESEARCH.md's allow-list, and every other .md
+	 * Action:   extract each cited `wp ...` command and prefix-match it
+	 * Expected: every cited command is justified by an allow-list entry
+	 * Actual:   see assertions below
+	 */
+	public function test_wp_cli_commands_cited_in_documents_exist_officially(): void {
+		$reference = $this->read( 'docs/WOO-CLI-RESEARCH.md' );
+
+		$this->assertStringContainsString(
+			'## 4. Commands this repository may cite',
+			$reference,
+			'docs/WOO-CLI-RESEARCH.md no longer has the "Commands this repository may cite" section - the structure this guard reads has changed.'
+		);
+
+		preg_match(
+			'/## 4\. Commands this repository may cite.*?```text\r?\n(.*?)```/s',
+			$reference,
+			$list_match
+		);
+		$this->assertNotEmpty( $list_match, 'The allow-list block after "## 4." was not found.' );
+
+		$allow = array();
+		foreach ( preg_split( '/\r?\n/', $list_match[1] ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line ) {
+				continue;
+			}
+
+			$tokens = preg_split( '/\s+/', $line );
+
+			// The citation regex captures what FOLLOWS `wp `, so drop the
+			// leading token here or no entry could ever match.
+			$this->assertSame(
+				'wp',
+				$tokens[0],
+				"Allow-list entry \"$line\" does not start with `wp` - the block format changed."
+			);
+
+			$allow[] = array_slice( $tokens, 1 );
+		}
+		$this->assertNotEmpty( $allow, 'The allow-list extracted to nothing - the block format changed.' );
+
+		$checked = 0;
+
+		$exempt = array( 'CHANGELOG.md', 'TEST-EVIDENCE.md', 'WOO-CLI-RESEARCH.md' );
+
+		foreach ( $this->markdown_files() as $path ) {
+			if ( in_array( basename( $path ), $exempt, true ) ) {
+				continue;
+			}
+
+			$contents = file_get_contents( $path );
+			$this->assertIsString( $contents );
+
+			// Case-sensitive on purpose: `WP runtime` in prose is not a
+			// command, and every real invocation in this repository is
+			// lowercase `wp`.
+			preg_match_all(
+				'/\bwp\s+([a-z0-9_-]+(?:\s+[a-z0-9_-]+){0,3})/',
+				$contents,
+				$cited_matches
+			);
+
+			foreach ( $cited_matches[1] as $cited ) {
+				++$checked;
+				$tokens = preg_split( '/\s+/', trim( $cited ) );
+
+				$justified = false;
+				foreach ( $allow as $entry ) {
+					if ( array_slice( $tokens, 0, count( $entry ) ) === $entry ) {
+						$justified = true;
+						break;
+					}
+				}
+
+				$this->assertTrue(
+					$justified,
+					basename( $path ) . " cites `wp $cited`, which appears in no official subcommand list snapshotted in docs/WOO-CLI-RESEARCH.md. Either the command is wrong (check the official reference before changing it) or it belongs in that document's allow-list with its source. Do not add it here just to make this pass."
+				);
+			}
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$checked,
+			'No `wp ...` command was found in any document - the extraction pattern is wrong, or every citation was removed.'
+		);
+	}
+
+	/**
+	 * Every .md in the repository except vendor, node_modules and .git.
+	 *
+	 * @return list<string>
+	 */
+	private function markdown_files(): array {
+		$paths = array();
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root, \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'md' !== $file->getExtension() ) {
+				continue;
+			}
+
+			$pathname = $file->getPathname();
+
+			if ( str_contains( $pathname, '/vendor/' ) || str_contains( $pathname, '/node_modules/' ) || str_contains( $pathname, '/.git/' ) ) {
+				continue;
+			}
+
+			$paths[] = $pathname;
+		}
+
+		sort( $paths );
+
+		return $paths;
+	}
 }

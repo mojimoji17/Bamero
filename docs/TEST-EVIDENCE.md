@@ -781,6 +781,47 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** فقط `docs/RELEASE-GATES.md` و `docs/TEST-EVIDENCE.md` تغییر می‌کنند؛ `git diff --stat` روی `wp-content` خالی است.
 
+## T-025 — `SECURITY.md` دو بسته‌شدن عقب بود + README ادعای اندازه‌گیریِ ناموجود می‌کرد
+
+**پیدا شد با بازخوانیِ ادعاهای حالِ سه سندِ بالاسری (README، SECURITY، CONTRIBUTING)، نه با حدس.** چهار ادعای قابلِ بررسی در `SECURITY.md` با کد چک شد و **همهٔ چهار تا درست بودند** (`$wpdb` صفر، `echo`/`print` صفر، `register_rest_route` صفر، `wp_nonce`/`current_user_can` صفر) — مشکل جای دیگری بود: **فهرستِ «Known security gaps» دو موردِ بسته‌شده را هنوز به‌عنوان باز می‌نوشت.**
+
+| ادعای `SECURITY.md` | وضعیتِ واقعی (اندازه‌گیری‌شده) |
+|---|---|
+| **M-01 — no rate limiting on the payment callback endpoint** | **نادرست.** `RateLimiter` تزریق می‌شود و `CALLBACK_IP_MAX = 60` / `CALLBACK_ORDER_MAX = 20` روی `ZibalGateway` تعریف‌اند (خطوط ۶۱ و ۶۹). در PR #18 بسته شد. |
+| **M-02 — `merchant` option is not sanitized** | **نادرست برای نیمهٔ اول.** خط ۱۲۸: `sanitize_text_field( (string) $this->get_option( 'merchant', 'zibal' ) )`. نیمهٔ sanitization در PR #19 بسته شد؛ فقط نیمهٔ sandbox-default باز است. |
+| README: **P95 «measured via WooCommerce > Status > Logs»** | **نادرست.** هیچ کدِ زمان‌سنجی‌ای در مخزن نیست (بدون `microtime`/`hrtime`/duration)، پس لاگ‌های WooCommerce هم نمی‌توانند پاسخ بدهند. هدف است، نه اندازه‌گیری. |
+
+**Input:** `grep` روی `wp-content` برای چهار ادعای «Verified properties» + `grep -n` روی `ZibalGateway.php` برای `RateLimiter`/`CALLBACK_*` و `sanitize_text_field` + بازخوانی `README.md`.
+**Action:** مقایسهٔ هر ادعای حالِ سند با کد.
+**Expected:** اگر سند حال را توصیف می‌کند، کد باید همان را نشان دهد.
+**Actual:** چهار ادعای «verified» درست بودند؛ سه ادعا (دو در SECURITY، یک در README) نادرست بودند.
+**Evidence:** خروجی‌های `grep` بالا و جدول.
+
+**چه چیزی عوض شد:** دو موردِ بسته‌شده از فهرستِ gaps حذف و به «Verified properties / Zibal payment security» منتقل شدند — همراه با محدودیت‌های صادقانه‌شان (مرزِ تقریبیِ هم‌روندی، پنجرهٔ ثابت به‌جای لغزنده، بودجه‌ها per-site و ثابت به‌جای `apply_filters`، و `UNKNOWN`ِ وجودِ reverse proxy). **H-04** هم اضافه شد چون بندِ مقدمه می‌گفت «این‌ها open itemهای `RELEASE-GATES.md`‌اند» و H-04 یکی از آن‌ها بود. README به‌جای ادعای اندازه‌گیری، صریحاً نوشت که اندازه‌گیری ممکن نیست و به `RUNBOOK` §6 اشاره کرد.
+
+**گاردِ جدید — این بار مشتق، نه فهرستِ دوم:** `test_security_gap_list_agrees_with_the_backlog()` بخشِ gaps را از `SECURITY.md` می‌خواند (فقط خطوطِ `- `؛ خطوطِ `>` تفسیر دربارهٔ فهرست‌اند نه عضوی از آن، و خطوطِ تداومِ چندخطی هم به همان bullet الحاق می‌شوند)، هر شناسه را درآورده و با `docs/RELEASE-GATES.md` مقایسه می‌کند:
+
+- شناسه باید **وجود داشته باشد** (شناسهٔ ساختگی یا غلط‌املا شکست می‌خورد)؛
+- اگر backlog آن را `~~ID~~` (بسته) علامت زده باشد، bulletِ `SECURITY.md` باید بگوید بسته‌شدن **جزئی** بوده (`half|only|part|remainder|remaining|still open`) — چون `M-02` واقعاً همین‌طور است.
+
+**محدودیتِ صادقانهٔ گارد:** تناقضِ بینِ دو سند را می‌گیرد، نه bulletی که دروغکی «still open» بگوید درباره‌ای که خودِ backlog هم باز می‌داند — هیچ سندی نمی‌تواند خودش را برای آن بررسی کند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** `OK` · **Actual:** `OK (161 tests, 912 assertions)` · **Evidence:** خروجی مستقیم PHPUnit (از `160/899` به `161/912`).
+
+**گیت‌های محلی، هر پنج مورد:** `phpunit` `OK (161 tests, 912 assertions)` · `phpcs` `exit=0` · `phpstan` `[OK] No errors` · `php -l` `exit=0` · `composer validate` معتبر.
+
+**سه جهش، هر کدام با نامِ تست کشته شد، همه بازگردانی شدند** (با `php`، چون `perl` روی این ماشین نصب نیست — اجرای اولِ هارنس بی‌اثر بود و گزارش نشد):
+
+| جهش | Input | Expected | Actual | Evidence |
+|---|---|---|---|---|
+| **M1** بازگرداندنِ همان bulletِ نادرستِ اصلی (`- **M-01** — no rate limiting...`) | درج قبل از bulletِ M-02 | شکست | `Failures: 1` — `Failed asserting that '- **M-01** — no rate limiting on the payment callback endpoint.' matches PCRE pattern "/\b(half\|only\|part…)/i"` | خروجی PHPUnit |
+| **M2** اختراعِ شناسهٔ `Z-99` | درج قبل از bulletِ M-02 | شکست | `Failures: 1` — `assertStringContainsString('Z-99', backlog)` | خروجی PHPUnit |
+| **M3** ارائهٔ M-02 به‌عنوانِ کاملاً باز (حذفِ هر اشارهٔ به جزئی بودن) | جایگزینیِ کلِ bullet | شکست | `Failures: 1` — `Failed asserting that '- **M-02** — merchant option defaults to the sandbox value.' matches PCRE pattern …` | خروجی PHPUnit |
+
+**M1 همان نقصِ اصلی است** — دقیقاً همان جمله‌ای که `SECURITY.md` می‌نوشت و این گارد امروز نمی‌گذارد. **بازگردانی:** `OK (161 tests, 912 assertions)` و `git status --porcelain` فقط `README.md`، `SECURITY.md` و `tests/Unit/DocsIntegrityTest.php` را نشان داد.
+
+**بازگردانی:** `wp-content` دست‌نخورده است (`git diff --stat -- wp-content` خالی).
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

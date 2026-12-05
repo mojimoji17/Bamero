@@ -24,7 +24,11 @@ of scope here and is assumed to come from upstream.
 
 Claims below are marked with what was actually **verified against the code**
 in the 2026-12-02 repository audit, because an earlier version of this file
-listed controls as "Enforced" that this plugin does not implement.
+listed controls as "Enforced" that this plugin does not implement. The
+**"Known security gaps" list was re-verified against the code on 2026-12-05**
+and two entries were found to be stale in the *other* direction — gaps that
+had since been fixed were still being listed as open (see the note in that
+section). Every claim in this file is now checked rather than remembered.
 
 ## Verified properties of this codebase
 
@@ -81,24 +85,59 @@ listed controls as "Enforced" that this plugin does not implement.
   PR #13), and records a warning.
 - **Payment decisions are audited** through `AuditLogger` / `WcAuditLogger`
   (source `bamero-zibal`) — audit item **H-02**, closed in PR #12.
+- **Callback rate limiting.** `handle_wc_callback()` consults a `RateLimiter`
+  port before doing any work — `CALLBACK_IP_MAX = 60` per client address and
+  `CALLBACK_ORDER_MAX = 20` per order inside a shared 60-second window,
+  implemented by `TransientRateLimiter`. The IP check runs before any order
+  lookup and the order check before `wc_get_order()`, so a request that has
+  spent its budget never reaches the database or Zibal. Rejections are
+  `warning` audit records and still redirect to checkout. Audit item
+  **M-01, closed in PR #18**. Honest limitations: the bound is approximate
+  under concurrency (transients are read-modify-write with no locking), the
+  window is fixed rather than sliding, budgets are per site, and they are
+  constants rather than `apply_filters()`-tunable. **`UNKNOWN`:** whether a
+  reverse proxy or CDN sits in front of this store — if it does, every
+  proxied request shares one `REMOTE_ADDR` and the per-IP budget becomes a
+  per-store budget (the per-order budget still works).
+- **`merchant` is sanitised** with `sanitize_text_field()` before it reaches
+  the wire — audit item **M-02, sanitization half, closed in PR #19**. It is
+  deliberately **not** pattern-validated, because rejecting an unrecognised
+  value by falling back to `'zibal'` would route production payments to the
+  sandbox. The *sandbox-default* half of M-02 remains open (see below).
 
 ## Known security gaps (tracked, not fixed)
 
 These are open items in `docs/RELEASE-GATES.md`. They are listed here so this
 file does not read as more complete than it is:
 
-- **M-01** — no rate limiting on the payment callback endpoint.
-- **M-02** — `merchant` option is not sanitized, and defaults to sandbox
-  `zibal`; the production/staging decision is **UNKNOWN** (owner).
+- **M-02, sandbox-default half only** — `merchant` defaults to the sandbox
+  value `zibal`, and whether this deployment is production or staging is
+  **UNKNOWN** (owner). *The sanitization half of M-02 is closed (PR #19) and is
+  recorded under "Zibal payment security" above; it is not a gap any more.*
 - **M-06** — `inquiry()` / `inquiry_is_paid()` are implemented and tested but
   never wired: there is no reconciliation job for orders paid out of band.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s
   performance target.
 - **H-03** — `main` has no required status checks and no required approving
   reviews; CODEOWNERS is decorative (GitHub repo settings, owner-only).
+- **H-04** — Gate 3 payment code reached `main` inside PR #3, titled
+  "Gate 2: RTL Block Theme" (squash `afeac68`, **0 reviews**). A review-bypass
+  process gap, listed here because this section claims to mirror the backlog's
+  open items and H-04 is one of them.
 - Whether the Zibal callback URL actually carries `trackId` is **UNKNOWN**
   pending a live sandbox return; the original code required it for unpaid
   orders, so behaviour is unchanged.
+
+> **Two entries were removed from this list on 2026-12-05 because they had
+> stopped being true, not because they were forgotten:** **M-01** (no rate
+> limiting on the callback) closed in PR #18, and the **sanitization half of
+> M-02** closed in PR #19. Both were re-checked against the code —
+> `RateLimiter` is injected with `CALLBACK_IP_MAX`/`CALLBACK_ORDER_MAX`
+> declared on `ZibalGateway`, and line 128 passes `merchant` through
+> `sanitize_text_field()`. **A security file that lists a fixed gap as open
+> misstates the posture in the safe direction, but it is still wrong** — and
+> it is the same defect class as L-05 (this file once listed controls as
+> "Enforced" that did not exist). Both directions get corrected here.
 
 ## Deployment controls
 

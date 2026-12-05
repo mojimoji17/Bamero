@@ -13,7 +13,13 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 - Day-to-day operations, incident response and rollback: `docs/RUNBOOK.md` — partial; its `UNKNOWN` register lists everything that still needs a runtime.
 
 ## Performance Target (10K MAU)
-- Checkout P95 < 3s (measured via WooCommerce > Status > Logs)
+- Checkout P95 < 3s — **not measurable from this code today.** There is no
+  timing instrumentation anywhere in the repository (no `microtime`, `hrtime`
+  or duration logging, and the payment audit records carry no durations), so
+  WooCommerce's logs cannot answer this either. It is a **target, not a
+  measurement** — recorded that way rather than with a method that does not
+  exist. See `docs/RUNBOOK.md` §6; backlog **M-07** (30 s cURL timeout against
+  this < 3 s target) is a product decision and still open.
 - Add-to-cart error rate < 0.5%
 - HPOS authoritative tables confirmed active
 

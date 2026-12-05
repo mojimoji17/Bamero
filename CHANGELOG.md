@@ -116,6 +116,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #29 — a fourth false CI-anomaly claim corrected (docs only).**
+  T-020 asserted in a parenthetical that the missing-`pull_request` anomaly also
+  hit PR #24 and that `gh workflow run` was the workaround. Measuring the branch
+  refutes both halves: `c01-theme-entrypoints` has **three** `pull_request` runs
+  (on `233ed00`, `d113729` and the final head `72f1e36` → run `47286623702`, 5
+  checks) and **zero** `workflow_dispatch` runs — the repo has exactly eleven
+  dispatch runs and none is on that branch. T-022 had already swept T-015,
+  T-018 and T-019 but missed this line, even though its own dataset row (`#24`
+  → 5 checks) and its own evidence sentence contradicted it. Recorded lesson:
+  correct *claims* as well as data — a right dataset will not find a surviving
+  claim that disagrees with it.
 - **PR #28 — operations runbook added (`C-11`, the runbook half only).**
   `docs/RUNBOOK.md` documents the pre-deploy checklist with each item's honest
   status, the rollback procedure, payment incident response (disable the gateway

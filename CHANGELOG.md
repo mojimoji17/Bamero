@@ -116,6 +116,30 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #34 — the WP-CLI commands in the rollback and incident paths were wrong
+  (docs + one new provenance document + one guard).** `wp wc cot sync --status`
+  was cited **seven times across three documents**; it is wrong twice over — the
+  `wc cot` namespace is officially deprecated in favour of `wc hpos`, and `--status`
+  is not a flag of `sync` (its only documented flag is `--batch-size`). The
+  commands that actually report are `wp wc hpos status` and
+  `wp wc hpos count_unmigrated`. This mattered more than a typo: `sync`
+  **migrates order data between datastores**, while every citation wanted a
+  *read* ("expect No pending orders"), and one of them sat in Gate 7's go-live
+  rollback path. `docs/RUNBOOK.md` also cited **`wp plugin disable`**, which
+  does not exist — the official reference has `deactivate`. Both were found by
+  fetching the official WooCommerce and WP-CLI documentation, which is why
+  `docs/WOO-CLI-RESEARCH.md` now vendors that snapshot with its URLs and
+  retrieval date: the truth lives outside this repository, so it had to be
+  brought in before it could be checked. Guarded by
+  `test_wp_cli_commands_cited_in_documents_exist_officially()`, which reads that
+  document's allow-list and prefix-matches every `wp …` citation against it —
+  skipping the research document itself, which must be free to name deprecated
+  commands. Also corrected in README: *"Add-to-cart error rate < 0.5%"* (there is
+  **no add-to-cart code in `wp-content` at all**, so there is no counter to read)
+  and *"HPOS authoritative tables confirmed active"* (what CI verifies is the
+  plugin's **declaration**, not the store's state — that is a runtime `UNKNOWN`).
+  Four mutations killed the guard, including a brand-new file, proving the scan
+  is derived from the directory. Evidence: `docs/TEST-EVIDENCE.md` **T-027**.
 - **PR #33 — `CONTRIBUTING.md` carried four present-tense claims the code had
   moved past (docs + three guards).** `composer check` was described as *"the
   same gates CI runs"* — it is not: CI additionally enforces the `95.00%`

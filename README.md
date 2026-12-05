@@ -20,8 +20,22 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
   measurement** — recorded that way rather than with a method that does not
   exist. See `docs/RUNBOOK.md` §6; backlog **M-07** (30 s cURL timeout against
   this < 3 s target) is a product decision and still open.
-- Add-to-cart error rate < 0.5%
-- HPOS authoritative tables confirmed active
+- Add-to-cart error rate < 0.5% — **also not measurable today**, and for a
+  stronger reason than P95: `wp-content/` contains **no add-to-cart code at
+  all** (a grep for `add_to_cart` / `woocommerce_add_to_cart` returns nothing),
+  because the storefront runs on WooCommerce core, which this repository does
+  not instrument. There is no counter to read, so the number cannot come from
+  this codebase — it needs a runtime and an analytics path. A **target**, like
+  the P95 above, not a measurement.
+- HPOS order storage — **what is verified here is the plugin's
+  *declaration*, not the store's state.** `tests/Unit/HposCompatibilityTest.php`
+  (PR #20) proves the entrypoint binds
+  `FeaturesUtil::declare_compatibility( 'custom_order_tables', …, true )` to
+  `before_woocommerce_init` with the right arguments; that is a property of the
+  code and it runs in CI. Whether the **tables are actually authoritative on a
+  given install** is a runtime fact and is **`UNKNOWN` from this machine** —
+  it is a Deployment Gate checkbox below (`wp wc hpos status` →
+  `HPOS enabled?: yes`), not something a green build can confirm.
 
 ## Deployment Gate
 Before production:
@@ -36,5 +50,6 @@ Before production:
 ## Rollback
 1. Restore database from pre-deploy snapshot
 2. Revert theme/plugin files via git
-3. Verify HPOS table integrity: wp wc cot sync --status
+3. Verify HPOS table integrity: `wp wc hpos status` → expect `Unsynced orders: 0`
+   (count of pending orders alone: `wp wc hpos count_unmigrated`)
 4. Smoke test: add product → checkout → Zibal redirect

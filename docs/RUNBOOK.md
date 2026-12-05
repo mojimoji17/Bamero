@@ -36,7 +36,7 @@ repository does not hold.
 
 - **WordPress + WooCommerce + HPOS.** Order storage is HPOS-only and every order
   mutation goes through WooCommerce CRUD — never SQL against `wp_posts`
-  (`AGENTS.md` §1, ADR-001). Verify with `wp wc cot sync --status`.
+  (`AGENTS.md` §1, ADR-001). Verify with `wp wc hpos status`.
 - **Payments: custom Zibal REST v1 integration**, no third-party gateway plugin
   (ADR-002, `AGENTS.md` §2). Gateway id `bamero_zibal`; the customer return and the
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
@@ -57,8 +57,9 @@ An item that cannot be ticked from this repository is not ticked.
       not a store checkout. Do not read it as the latter.
 - [ ] **SMS OTP consumption race test** — **blocked**: Gate 4 / ADR-005 is
       `DEFERRED`, and `wp-content/plugins/bamero-auth` does not exist.
-- [ ] **HPOS sync status = "No pending orders"** — `wp wc cot sync --status`
-      (needs a WP runtime: `UNKNOWN` from this machine).
+- [ ] **HPOS sync status = "No pending orders"** — `wp wc hpos count_unmigrated`
+      (expect `There are 0 orders to be synced.`; full overview:
+      `wp wc hpos status`) — needs a WP runtime: `UNKNOWN` from this machine.
 - [ ] **TOTP fallback visible on login page** — same blocker as the OTP race.
 - [ ] **`DISALLOW_FILE_EDIT = true` in `wp-config.php`** — server-side, not in this
       repository, therefore **not verifiable from a green CI run**.
@@ -111,8 +112,9 @@ CI runs the same five jobs on every push and every pull request:
    git revert -m 1 <squash-sha>     # undo one PR from a merge commit
    git revert <tag>                 # undo everything since a release tag
    ```
-3. **Verify HPOS table integrity:** `wp wc cot sync --status` → expect
-   *No pending orders*.
+3. **Verify HPOS table integrity:** `wp wc hpos status` → expect
+   *Unsynced orders: 0* (or `wp wc hpos count_unmigrated` → *There are 0
+   orders to be synced.*).
 4. **Smoke test:** add product → checkout → Zibal redirect.
 
 Per-gate rollback procedures (including *disable gateway in WC settings* and
@@ -250,8 +252,9 @@ php bin/check-coverage-floor.php <report>        # CI does this on phpunit.out
 Runtime commands (need a WordPress install — `UNKNOWN` from this machine):
 
 ```sh
-wp wc cot sync --status          # HPOS: expect "No pending orders"
-wp plugin disable bamero-zibal   # §5.1 equivalent from WP-CLI
+wp wc hpos status                 # HPOS: expect "Unsynced orders: 0"
+wp wc hpos count_unmigrated       # HPOS: expect "There are 0 orders to be synced."
+wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ```
 
 ---

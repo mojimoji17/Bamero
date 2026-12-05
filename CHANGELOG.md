@@ -116,6 +116,23 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #33 — `CONTRIBUTING.md` carried four present-tense claims the code had
+  moved past (docs + three guards).** `composer check` was described as *"the
+  same gates CI runs"* — it is not: CI additionally enforces the `95.00%`
+  coverage floor via `bin/check-coverage-floor.php` and greps for a real
+  `OK (N tests, N assertions)` summary, and neither is reachable locally since
+  this machine has no coverage driver. The coding standard was described as
+  *"focused on"* the AGENTS.md §7 rules; PR #22 widened `phpcs.xml.dist` to
+  `<rule ref="WordPress"/>`, the full standard. `declare_compatibility` was
+  called *"no test covers this"* — `HposCompatibilityTest` has covered it since
+  PR #20. And the docs table said *"Three documents"* while `docs/` holds four,
+  missing `docs/RUNBOOK.md` from PR #28. Three guards now derive from the
+  other files rather than a second list: the table must have a row for every
+  `docs/*.md`, the gate block must agree with `composer.json`'s scripts **in
+  both directions**, and CONTRIBUTING's description of the standard must be
+  *equivalent* to what `phpcs.xml.dist` actually references — so it fails if
+  the ruleset is narrowed again too. Four mutations killed them, including a
+  replay of each original defect. Evidence: `docs/TEST-EVIDENCE.md` **T-026**.
 - **PR #32 — `SECURITY.md` was two closures behind, and README claimed a
   measurement that does not exist (docs + one test).** The "Known security gaps"
   list still reported **M-01** (callback rate limiting) as open — it closed in

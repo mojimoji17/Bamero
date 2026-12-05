@@ -822,6 +822,48 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** `wp-content` دست‌نخورده است (`git diff --stat -- wp-content` خالی).
 
+## T-026 — `CONTRIBUTING.md` چهار ادعای حالِ کهنه داشت، و سه گاردِ مشتقِ جدید
+
+**چرا (قاعدهٔ ۱):** T-024 و T-025 نشان دادند که ادعاهای *حالِ* سند با کد جلوتر می‌روند. حالا آخرین سندِ بالاسریِ بازبینی‌نشده — `CONTRIBUTING.md` — هم‌ین‌طور بازخوانی شد.
+
+**Input:** `grep`/`sed` روی `CONTRIBUTING.md` + `phpcs.xml.dist:49` + `composer.json` + `git log --diff-filter=A` + فهرستِ `docs/*.md`.
+**Action:** مقابلهٔ هر ادعای حالِ سند با آنچه فایلِ مقابلش می‌گوید.
+**Expected:** اگر سند حال را توصیف می‌کند، فایلِ مقابل باید همان را بگوید.
+**Actual:** **چهار ادعا کهنه بود**؛ هر چهارتا با یک grep یا یک `git log` رد می‌شدند.
+**Evidence:** جدولِ زیر.
+
+| # | `CONTRIBUTING.md` می‌گفت | واقعیت (اندازه‌گیری‌شده) | کِی کهنه شد |
+|---|---|---|---|
+| ۱ | `composer check` = **«the same gates CI runs»** | **نادرست.** CI جداگانه `bin/check-coverage-floor.php` را اجرا می‌کند (کفِ `95.00%` روی `Lines`) و خروجیِ PHPUnit را برای یک خلاصهٔ واقعیِ `OK (N tests, N assertions)` grep می‌کند. هیچ‌کدام از `composer check` دیدنی نیست — و روی این ماشین **هیچ coverage driver محلی نیست**، پس `composer test` اصلاً گزارشِ پوشش نمی‌دهد و کف فقط در CI دیده می‌شود. | PR #25 (کف) |
+| ۲ | `phpcs.xml.dist` **«focused on»** قوانینِ §7 | **نادرست از PR #22.** `phpcs.xml.dist:49` حالا `<rule ref="WordPress"/>` دارد — یعنی کلِ Core + Docs + Extra. خودِ ruleset در کامنتِ HISTORY همین را می‌نویسد؛ فقط دستورالعملِ مشارکت‌کننده به‌روز نشد. | PR #22 |
+| ۳ | `declare_compatibility` را **«no test covers this»** می‌خواند | **نادرست از PR #20.** `tests/Unit/HposCompatibilityTest.php` (`cfb5a47`) زمان‌بندی (به `before_woocommerce_init` bind شده، نه در لود)، دقیقاً سه آرگومان، و پرچمِ `true` را با `assertSame` می‌سنجد. *پیش از* PR #20 این جمله درست بود — `woocommerce-stubs` قانونِ autoload ندارد، پس `class_exists( FeaturesUtil::class )` در فرآیند PHPUnit **false** است و حذفِ فراخوانی هیچ assertion را عوض نمی‌کرد. | PR #20 |
+| ۴ | **«Three documents»** و جدولِ چهار-ردیفیِ ناقص | `docs/` حالا **چهار** فایل دارد؛ `docs/RUNBOOK.md` (PR #28) در جدول نبود — در حالی که `README.md:13` به آن لینک می‌داد و گاردِ orphanِ PR #30 هم به‌خاطر همان لینک رد می‌شد. | PR #28 |
+
+**نکتهٔ روشی (دو بار تکرار شد، هر دو بار ثبت شد):** هارنسِ جهشِ اولِ `M3` سوزنِ جایگزینیِ `"analyse":` را **دو بار** پیدا کرد (`scripts` و یک بلوکِ descriptions)، پس `exit(3)` زد و **هیچ جهشی اعمال نشد** — همان ایرادِ `perl`ِ نصب‌نبوده در T-025. آن `OK` بی‌معنا بود و **گزارش نشد**؛ هارنس با سوزنِ کاملِ خط بازنویسی و فقط اجرای دوم نقل شد.
+
+**سه گاردِ جدید — هر کدام فایلِ مقابل را می‌خواند، نه فهرستِ دوم:**
+
+1. `test_contributing_table_lists_every_document_in_docs()` — هر `docs/*.md` باید ردیفِ جدولِ `| \`docs/NAME\` |` داشته باشد. از `glob('docs/*.md')` مشتق می‌شود، پس سندِ بعدیِ اضافه‌شده خودکار پوشش دارد. **محدودیتِ صادقانه:** وجودِ ردیف را می‌سنجد، نه درستیِ متنِ آن ردیف.
+2. `test_contributing_gate_block_matches_composer_scripts()` — **دوطرفه:** هر scriptِ `composer.json` باید مستند باشد، و هر `composer <name>`ِ مستند باید script باشد یا یکی از built-inهای نام‌برده (`install`، `validate` — به‌صورتِ صریح و با دلیل فهرست شده‌اند تا افزودنِ چهارمی ویرایشِ عمدی و با review باشد).
+3. `test_contributing_description_of_the_coding_standard_matches_the_ruleset()` — **هم‌ارزی، نه یک‌طرفه:** «`<rule ref="WordPress"/>` در ruleset هست» ⟺ «CONTRIBUTING می‌گوید full WordPress standard». در هر دو جهت شکست می‌خورد؛ اگر ruleset دوباره باریک شود و CONTRIBUTING هنوز «full» بگوید، همان نقصِ آینه‌ای است.
+
+**نکتهٔ روشیِ گارد ۲:** تلاشِ اول بلوکِ fencedِ «Individual gates» را می‌خواند و `composer check` را «مستندنشده» گزارش کرد — چون `check` در پاراگرافِ *بالای* همان بلوک است. **گارد غلط بود، نه سند.** خواندن به کلِ بخشِ `## Getting set up` تا `### The coding standard` اصلاح شد و همان اشکال در پیامِ خطا ثبت شد.
+
+**چهار جهش، هر کدام دقیقاً گاردِ خودش را کشت، همه بازگردانی شدند:**
+
+| جهش | Input | Expected | Actual | Evidence |
+|---|---|---|---|---|
+| **M1** حذفِ ردیفِ `docs/RUNBOOK.md` از جدول | فایلِ CONTRIBUTING | شکست | `Failures: 1` — `Failed asserting that an array contains 'docs/RUNBOOK.md'.` | خروجی PHPUnit |
+| **M2** مستند کردنِ گاردِ غیرموجود (`composer nosuchscript`) | جایگزینیِ خطِ `composer analyse` | شکست | `Failures: 1` — `Failed asserting that an array contains 'analyse'.` | خروجی PHPUnit |
+| **M3** افزودنِ scriptِ بدونِ مستندات به `composer.json` | درجِ `"undocumented"` قبل از `"analyse"` | شکست | `Failures: 1` — `Failed asserting that an array contains 'undocumented'.` | خروجی PHPUnit (اجرای دوم) |
+| **M4** بازگرداندنِ عبارتِ «focused on» به CONTRIBUTING در حالی که ruleset کامل است | جایگزینیِ عبارت | شکست | `Failures: 1` — `Failed asserting that false is identical to true.` | خروجی PHPUnit |
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** `OK` · **Actual:** `OK (164 tests, 950 assertions)` · **Evidence:** خروجی مستقیم PHPUnit (از `161/912` به `164/950`).
+
+**گیت‌های محلی، هر پنج مورد:** `phpunit` `OK (164 tests, 950 assertions)` · `phpcs` `exit=0` · `phpstan` `[OK] No errors` · `php -l` `exit=0` · `composer validate` معتبر.
+
+**بازگردانی:** `wp-content` دست‌نخورده است؛ پس از بازگردانیِ هر چهار جهش، `git status --porcelain` فقط `CONTRIBUTING.md` و `tests/Unit/DocsIntegrityTest.php` را نشان داد.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

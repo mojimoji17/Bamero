@@ -116,6 +116,16 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #28 — operations runbook added (`C-11`, the runbook half only).**
+  `docs/RUNBOOK.md` documents the pre-deploy checklist with each item's honest
+  status, the rollback procedure, payment incident response (disable the gateway
+  → read source `bamero-zibal` in WooCommerce logs → reconcile manually, since
+  `inquiry()` has no callers), the CI false-green traps that have already fired
+  in this repository, and a consolidated `UNKNOWN` register. **Not delivered
+  here:** monitoring/alerting and the executed backup → restore drill — both
+  need a runtime this repository does not have, so Gate 6 stays blocked. The
+  runbook also records that *Checkout P95 < 3s* is currently **unmeasurable**:
+  a search of the codebase finds no timing code at all.
 - **PR #26 — the CI anomaly record corrected (docs only).**
   The evidence file claimed `pull_request` runs were missing for PRs #19–#21
   and for "new PRs in this repo"; re-measuring every PR from #18 to #26 shows

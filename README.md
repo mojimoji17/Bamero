@@ -10,6 +10,7 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 
 ## Release Engineering & Gates
 - Delivery follows the 8-Gate model (`Gate 0` through `Gate 7`) documented in `docs/RELEASE-GATES.md`.
+- Day-to-day operations, incident response and rollback: `docs/RUNBOOK.md` — partial; its `UNKNOWN` register lists everything that still needs a runtime.
 
 ## Performance Target (10K MAU)
 - Checkout P95 < 3s (measured via WooCommerce > Status > Logs)

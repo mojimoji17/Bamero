@@ -18,6 +18,23 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Security
 
+- **M-01 — unauthenticated `wc-api` callback bounded (PR #18).**
+  Every hit cost a database read and, once `trackId` matched, an outbound
+  `/v1/verify`; `handle_wc_callback()` now consults a `RateLimiter` port before
+  doing any work, with `CALLBACK_IP_MAX = 60` per address and
+  `CALLBACK_ORDER_MAX = 20` per order inside a shared 60-second window
+  (`TransientRateLimiter` — each `wc-api` request is a fresh PHP process, so an
+  in-process counter would reset on every hit). The IP check runs before any
+  order lookup; the order check runs before `wc_get_order()`. Rejections are
+  audit records and still redirect to checkout. Stated honestly: the bound is
+  approximate under concurrency (transients are read-modify-write with no
+  locking), the window is fixed rather than sliding, and budgets are per site.
+- **M-02, sanitization half — `merchant` option sanitised (PR #19).**
+  The constructor read it with `trim()` alone; it now passes
+  `sanitize_text_field()`, as `AGENTS.md` §7 requires of every input. It is
+  deliberately **not** pattern-validated: rejecting an unrecognised value by
+  falling back to `'zibal'` would route **production** payments to the
+  **sandbox**. The sandbox-default half still needs an owner decision.
 - **H-01 — unauthenticated order-key disclosure fixed (PR #12).**
   `PaymentProcessor::handle_callback()` answered `true` for an already-paid
   order **before** checking `trackId`, so `handle_wc_callback()` redirected to
@@ -47,6 +64,28 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Added
 
+- **PR #25 — coverage floor enforced in CI, not just printed.**
+  `bin/check-coverage-floor.php` reads the `Summary:` block of the coverage
+  report and fails the PHPUnit job below **95.00%** lines. Missing or
+  unparsable input also fails, because a checker that passes when there is
+  nothing to check is the same false green as the banner guard above it. Only
+  `Lines` is enforced: `Methods` and `Classes` would gate on documented
+  permanent ceilings rather than on defects. `tests/Unit/CoverageFloorTest.php`
+  spawns the real entry point as a process and asserts that CI still invokes
+  the checker *after* the false-green guard.
+- **PR #21 — Vazirmatn variable font bundled (L-09).**
+  `assets/fonts/Vazirmatn-Variable.woff2` is byte-identical to
+  `rastikerdar/vazirmatn` v33.003 (only the filename changed, so no `[` `]`
+  reaches a URL) with `OFL.txt` beside it, registered through
+  `settings.typography.fontFace`. Until then `theme.json` requested a font
+  that did not exist anywhere in the repository, so every visitor was rendered
+  in Tahoma.
+- **PR #16 — PHP_CodeSniffer with the WordPress standard (C-02).**
+  PHPCS and WPCS installed, `phpcs.xml.dist` committed, `composer phpcs` added
+  to `composer check`, and a `phpcs` CI job — so the two pre-existing
+  `phpcs:ignore` annotations are genuinely enforced instead of pointing at
+  nothing. This PR also repaired the issue templates that PR #15 had merged
+  with broken YAML, and added the parsing guard that caught them.
 - **PR #14 — `ZibalGateway` test coverage.** `tests/Support/wp-stubs.php`
   provides `ABSPATH`, the WordPress/WooCommerce functions the plugin calls, and
   runtime doubles for `WC_Payment_Gateway` and `WC_Order`. `ZibalGateway` and
@@ -54,7 +93,11 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   cover hook registration, both `handle_wc_callback()` rejection paths, the
   mismatched-`trackId` path (zero `/v1/verify` calls), the legitimate paid
   return, and all three `process_payment()` outcomes.
-- **PR #14 — `CONTRIBUTING.md`, `CHANGELOG.md`, and GitHub PR/issue templates.**
+- **PR #15 — `CONTRIBUTING.md`, `CHANGELOG.md`, and GitHub PR/issue
+  templates (C-08).** The issue templates as first merged were broken YAML
+  (`Write "UNKNOWN: <what>"` puts a `: ` in an unquoted scalar, which YAML
+  reads as a mapping) — GitHub would have rejected both forms; PR #16 repaired
+  them and added the guard that caught it.
 - **PR #11 — six WooCommerce block templates** (`single-product`,
   `archive-product`, `product-search-results`, `page-cart`, `page-checkout`,
   `order-confirmation`), byte-identical to the official `blockified/` set, plus
@@ -73,6 +116,46 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #26 — the CI anomaly record corrected (docs only).**
+  The evidence file claimed `pull_request` runs were missing for PRs #19–#21
+  and for "new PRs in this repo"; re-measuring every PR from #18 to #26 shows
+  seven of eight had a run on their final head with 5 checks attached, and only
+  PR #19's final head has none. Part of the old claim was a check-timing
+  problem — runs are created 4–5 seconds after the PR — which is now measured
+  rather than inferred. The useful consequence: PR #19 merged with **zero
+  checks attached**, giving H-03 an actual instance instead of only a wrong
+  setting.
+- **PR #24 — theme and plugin entrypoints covered (C-01).**
+  Both `functions.php`, the three `patterns/*.php`, and both plugin entry
+  files went from uncovered to tested: textdomain loading, the six
+  `add_theme_support()` features, parent/child enqueue priorities 10 and 20,
+  the child's `bamero-style` dependency, per-pattern escaping functions, and
+  the `plugins_loaded` → `woocommerce_payment_gateways` registration.
+- **PR #23 — remaining named coverage gaps closed (C-01).**
+  `CurlTransport` 0% → `96.88% (31/32)` and `WcAuditLogger` 0% →
+  `75.00% (3/4)`, plus `ThemeMetadata` 100% and a `RialConverter` line.
+  `CurlTransport` mattered most: it is the only class that puts bytes on the
+  wire, and nothing had proved `post_json()` sends a JSON body, decodes the
+  reply, or turns a malformed reply into an exception.
+- **PR #22 — `phpcs.xml.dist` widened to the full WordPress standard.**
+  The ruleset ran a selected subset; it now references `<rule
+  ref="WordPress"/>` (Core + Docs + Extra). 160 violations were fixed (86 by
+  `phpcbf`, 74 by hand); two were behavioural rather than cosmetic — a
+  deprecated `curl_close()` in `try/finally`, and an **empty `catch`** in
+  `handle_wc_callback()` that swallowed the paid/not-paid decision.
+- **PR #20 — ADR-001's `declare_compatibility()` covered.**
+  The locked HPOS declaration had no test at all: `woocommerce-stubs` declares
+  `"no-autoload"`, so `class_exists( FeaturesUtil::class )` is false in the
+  PHPUnit process and the entrypoint's guard short-circuited — a green suite
+  and a green static analyser both failed to notice a missing locked
+  requirement.
+- **PR #17 — `WooOrderGatewayAdapter` write path covered (C-01).**
+  Only `get_order_summary()` (a read) was covered, so the suite proved the
+  adapter could read an order but not write one — while ADR-001 locks every
+  order mutation to WooCommerce CRUD. All five methods are now covered.
+- **PRs #6, #7 and #8 — dependency and action bumps:** `actions/checkout`
+  4.4.0 → 7.0.1, `actions/cache` 4.3.0 → 6.1.0,
+  `php-stubs/woocommerce-stubs` 9.9.5 → 11.3.1.
 - **PR #14 — `ZibalGateway` transport is injectable.** `create_processor()`
   no longer constructs `new CurlTransport()` inline, so the gateway's payment
   paths are testable without issuing real HTTPS. The default is unchanged, so
@@ -92,6 +175,11 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Fixed
 
+- **L-05 — `SECURITY.md` described controls this plugin does not implement
+  (PR #15).** It claimed a Zibal "Access Token stored server-side only" that
+  the code does not use, and listed four WordPress controls as "Enforced" when
+  none of them existed here (there were zero REST endpoints at the time).
+  Rewritten to state what is actually present.
 - **B-01 — `RialConverter` was never loaded in WordPress**, so checkout failed
   silently (PR #4).
 - **B-02 — `composer.lock` was never committed**, giving non-reproducible CI

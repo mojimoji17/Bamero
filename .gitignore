@@ -6,6 +6,11 @@ composer.phar
 /.phpunit.result.cache
 /.phpunit.result.cache~
 
+# Local environment / secrets - never commit a real merchant id or gateway key
+.env
+.env.*
+!.env.example
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

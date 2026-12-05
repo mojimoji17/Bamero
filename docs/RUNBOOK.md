@@ -1,0 +1,279 @@
+# Bamero — Operations Runbook
+
+**Status: partial, and deliberately marked so.** This file is the *Runbook* deliverable
+of **Gate 6** (backlog `C-11`). It documents only what this repository can honestly
+document today. Anything that needs a runtime this repository does not have is written
+as `UNKNOWN: <what>` rather than guessed — `AGENTS.md` §8 requires stopping and asking
+instead of approximating.
+
+**Still not delivered under `C-11`:** monitoring/alerting configuration and an
+executed backup → restore drill. Both need staging/production access, which is
+`UNKNOWN`. **Gate 6 therefore remains blocked**, and so does Gate 7.
+
+---
+
+## UNKNOWN register
+
+Consolidated so nobody has to rediscover them. Each row is a decision or fact this
+repository does not hold.
+
+| `UNKNOWN:` | Directly blocks |
+|---|---|
+| Staging URL / DB credentials | deploy, Gate 2/3 runtime verification, Gate 5, Gate 6 |
+| How a build reaches the server — **no deploy workflow exists** (`.github/workflows/` holds only `ci.yml`) | §3 Deploy |
+| Production vs staging (the gateway still defaults `merchant` to sandbox `zibal`) | M-02 production guard |
+| Format of a real Zibal merchant ID | any validation of `merchant` |
+| Store currency, tax/shipping/inventory rules | Gate 2 store configuration |
+| Whether the deployment loads Composer's autoloader | runtime loading path |
+| Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
+| Monitoring & alerting stack — **none configured in this repository** | Gate 6 |
+| Backup & restore drill — **never executed** | Gate 6 |
+| Source of the `[citation:N]` markers in `AGENTS.md` | nothing operational; `AGENTS.md` is deliberately untouched |
+
+---
+
+## 1. What is being operated
+
+- **WordPress + WooCommerce + HPOS.** Order storage is HPOS-only and every order
+  mutation goes through WooCommerce CRUD — never SQL against `wp_posts`
+  (`AGENTS.md` §1, ADR-001). Verify with `wp wc cot sync --status`.
+- **Payments: custom Zibal REST v1 integration**, no third-party gateway plugin
+  (ADR-002, `AGENTS.md` §2). Gateway id `bamero_zibal`; the customer return and the
+  unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
+  `ZibalGateway::handle_wc_callback()`.
+- **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
+- **Stack baseline:** PHP 8.2+, PHPStan level 6, PHPUnit 11 (ADR-004).
+
+---
+
+## 2. Pre-deploy checklist
+
+Reproduces `README.md`'s **Deployment Gate** with the honest status of each item.
+An item that cannot be ticked from this repository is not ticked.
+
+- [ ] **Staging URL tested with a real Zibal sandbox transaction** — `UNKNOWN`
+      (no staging access). CI runs a `Zibal sandbox smoke (request → verify → inquiry)`
+      job on every run against `merchant="zibal"`; that proves **Zibal's API contract**,
+      not a store checkout. Do not read it as the latter.
+- [ ] **SMS OTP consumption race test** — **blocked**: Gate 4 / ADR-005 is
+      `DEFERRED`, and `wp-content/plugins/bamero-auth` does not exist.
+- [ ] **HPOS sync status = "No pending orders"** — `wp wc cot sync --status`
+      (needs a WP runtime: `UNKNOWN` from this machine).
+- [ ] **TOTP fallback visible on login page** — same blocker as the OTP race.
+- [ ] **`DISALLOW_FILE_EDIT = true` in `wp-config.php`** — server-side, not in this
+      repository, therefore **not verifiable from a green CI run**.
+- [ ] **PHP execution blocked in `/wp-content/uploads/`** — server-side (`.htaccess`
+      or PHP-FPM `php_admin_flag`), not in this repository.
+- [ ] **Database backup verified restorable** — **not executed**; see §6.
+- [ ] **All five CI jobs green on the exact commit being deployed**, and the
+      coverage floor passed (≥ 95.00% lines).
+
+---
+
+## 3. Deploy
+
+**There is no deploy pipeline in this repository.** `.github/workflows/` contains
+`ci.yml` and nothing else; no `scp`/`rsync`/SSH/`wp-cli` step exists anywhere in it.
+`UNKNOWN: how builds reach the server`.
+
+What *is* verified before a deploy:
+
+```sh
+composer check        # = lint + phpcs + phpstan + phpunit
+```
+
+CI runs the same five jobs on every push and every pull request:
+
+| job | what it proves |
+|---|---|
+| `PHP syntax (php -l)` | parseability of every file under `wp-content`, `tests`, `bin` |
+| `PHP_CodeSniffer (WordPress security sniffs)` | the full WordPress standard, including escaping/sanitisation rules |
+| `PHPStan (level 6)` | static types against WP/WC stubs |
+| `PHPUnit (unit + coverage)` | the full unit suite + the `OK (N tests, N assertions)` false-green guard + coverage floor ≥ 95.00% |
+| `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
+
+> **Do not deploy a commit whose CI run is red — or absent.** GitHub will not stop
+> you: `main` has **no required status checks** (backlog `H-03`, an owner decision).
+> That setting has already let one payment-security PR merge with **zero checks
+> attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
+
+---
+
+## 4. Rollback
+
+`README.md`'s four steps, expanded with the exact commands.
+
+1. **Restore the database from the pre-deploy snapshot.**
+   *The drill for this has never been executed* — `UNKNOWN` whether a snapshot
+   exists and restores. Treat step 1 as unproven until Gate 6's restore drill runs.
+2. **Revert theme/plugin files via git.**
+   ```sh
+   git revert -m 1 <squash-sha>     # undo one PR from a merge commit
+   git revert <tag>                 # undo everything since a release tag
+   ```
+3. **Verify HPOS table integrity:** `wp wc cot sync --status` → expect
+   *No pending orders*.
+4. **Smoke test:** add product → checkout → Zibal redirect.
+
+Per-gate rollback procedures (including *disable gateway in WC settings* and
+*reconcile pending orders via `inquiry()` `status`*) live in
+`docs/RELEASE-GATES.md`'s gate table — that table is authoritative for gates;
+this file is authoritative for day-to-day operations.
+
+---
+
+## 5. Payment incident response
+
+### 5.1 Stop new payments first
+
+**WooCommerce → Settings → Payments → Zibal (Bamero) → Disable.** This flips the
+gateway's `enabled` option — a settings change, not a code change, so it needs no
+deploy and no `AGENTS.md` §5 approval.
+
+### 5.2 Read the audit trail
+
+**WooCommerce → Status → Logs → source `bamero-zibal`.**
+
+Every payment decision writes a record: `start_payment()` and **every**
+`handle_callback()` outcome (backlog `H-02`). Records carry structured context —
+`order_id`, `trackId`, `scope`, `key` — so an operator can filter on the exact
+order or on the rate-limiter's `scope`/`key` (§5.4).
+
+### 5.3 Reconcile pending orders — **manual today**
+
+> **`M-06`: `ZibalClient::inquiry()` and `inquiry_is_paid()` are implemented and
+> unit-tested but have no callers.** Verified by grep: `inquiry()` is never invoked
+> outside its own class. There is **no in-product reconciliation**. Wiring it is an
+> `AGENTS.md` §5 payment-integration change and requires owner approval, so it is
+> not done and must not be assumed.
+
+Until M-06 is approved and wired, reconcile by hand:
+
+1. Take the order's `trackId` (audit log or the Zibal merchant panel).
+2. `POST https://gateway.zibal.ir/v1/inquiry` with the `trackId`.
+3. **Decide paid/not-paid only from `status` — `1` means paid (ADR-002, locked).**
+   `result: 100` means *the inquiry call succeeded* and **must never** be read as
+   payment success. This is the single most dangerous misreading available in this
+   integration, and `AGENTS.md` §4 names it explicitly.
+4. Update the order **through WooCommerce CRUD only**
+   (`$order->payment_complete()`, `$order->update_status()`). Never SQL
+   (`AGENTS.md` §1).
+
+### 5.4 Callback abuse / traffic anomalies
+
+Rate limiting (`M-01`) is already active on the unauthenticated callback:
+
+| budget | value | window |
+|---|---|---|
+| `CALLBACK_IP_MAX` | 60 requests per client address | 60 s (`CALLBACK_WINDOW`) |
+| `CALLBACK_ORDER_MAX` | 20 requests per order | same shared window |
+
+Rejections are `warning` audit records and **still redirect to checkout** (the
+method never echoes a body). A flood therefore looks like repeated `warning`
+records with `scope`/`key`, not like HTTP 429s.
+
+> **`UNKNOWN`: whether a reverse proxy or CDN sits in front of this store.** If it
+> does, every proxied request shares one `REMOTE_ADDR` and the per-IP budget
+> becomes a per-store budget; the per-order budget is what keeps working. `REMOTE_ADDR`
+> is used deliberately instead of `X-Forwarded-For`, which is client-settable.
+
+### 5.5 Never re-open a settled order
+
+`start_payment()` refuses an order whose `paid` flag is set and records a warning
+(`M-04`). If a customer reports a double charge, that refusal is evidence — check
+the audit log before touching the order.
+
+---
+
+## 6. Observability, monitoring and backups — current state
+
+**What exists:**
+
+- **Payment audit log** — WooCommerce logs, source `bamero-zibal` (§5.2). This is
+  the only first-party signal this repository produces.
+- **CI** — five jobs per run; a red run is the deploy gate that actually works
+  today (§3).
+- **Coverage floor** — `bin/check-coverage-floor.php` fails the job below 95.00%
+  lines, and fails on a missing report rather than passing silently.
+
+**What does not exist, stated plainly:**
+
+- **No alerting.** Nothing in this repository notifies anyone of a failure.
+  `UNKNOWN:` whether the host or WordPress.org hosting provides any.
+- **No performance instrumentation.** `README.md` sets *Checkout P95 < 3s (measured
+  via WooCommerce > Status > Logs)*, but a search of the codebase finds **no timing
+  code at all** (no `microtime`/`hrtime`/duration logging), and the audit records
+  carry no durations. **That target is currently unmeasurable from this code** —
+  treat it as a goal, not a measurement, until instrumentation exists. (`M-07`, the
+  30 s cURL timeout against a < 3 s target, is a product decision and still open.)
+- **No backup or restore drill.** `README.md`'s *Database backup verified
+  restorable* is unticked and Gate 6 requires an **executed** restore drill.
+  `UNKNOWN:` backup mechanism, retention, and last successful restore.
+
+---
+
+## 7. CI health — the traps that have already fired once
+
+These are recorded because each one has actually happened in this repository.
+
+1. **G-01 — PHPUnit exiting green with zero tests.** An `exit` in any autoloaded
+   file (the classic case: a `defined( 'ABSPATH' ) || exit;` guard in `includes/`)
+   kills PHPUnit right after the banner and returns **exit code 0**. Two guards
+   exist: `PluginBootstrapTest::test_autoloadable_includes_files_never_call_exit()`
+   removes the cause, and the CI step greps for a real
+   `OK (N tests, N assertions)` line so *any* early exit fails the build.
+   **If you ever see a "green" run with no `OK (...)` line, that is this bug.**
+2. **Coverage floor** — below 95.00% lines, or a report that cannot be read, fails
+   the job on purpose. If it goes red, investigate; **do not widen the floor** to
+   make a red build green.
+3. **`phpcs` exit code = errors + warnings.** A warning is not a pass.
+4. **`pull_request` runs appear seconds after a PR is created** (measured 4–5 s,
+   `docs/TEST-EVIDENCE.md` T-022). If `gh pr checks` shows nothing, **wait and
+   re-check** before reaching for `gh workflow run CI --ref <branch>` — a
+   `workflow_dispatch` run is fine for proving a SHA is green, but it reports
+   nothing back to the PR, so the PR will show no checks.
+5. **`main` has no required status checks (`H-03`).** Nothing prevents merging a
+   red PR. The discipline in `CONTRIBUTING.md` is the only thing enforcing it.
+
+---
+
+## 8. Verification commands
+
+```sh
+composer check                                   # lint + phpcs + phpstan + phpunit
+php vendor/bin/phpunit --no-coverage             # suite only
+php vendor/bin/phpcs                             # exit = errors + warnings
+php -d memory_limit=1G vendor/bin/phpstan analyse --no-progress
+php bin/check-coverage-floor.php <report>        # CI does this on phpunit.out
+```
+
+Runtime commands (need a WordPress install — `UNKNOWN` from this machine):
+
+```sh
+wp wc cot sync --status          # HPOS: expect "No pending orders"
+wp plugin disable bamero-zibal   # §5.1 equivalent from WP-CLI
+```
+
+---
+
+## 9. Escalation and authority
+
+- **`AGENTS.md` §9 — production deployment decisions belong to the project owner.**
+  The agent provides evidence; the human decides. Nothing in this runbook overrides
+  that.
+- **`AGENTS.md` §5 — human approval is required** for database schema changes, auth
+  flow changes, and payment integration changes. `M-06` (wiring `inquiry()`) and the
+  M-02 sandbox-default half are both in that category and are **not** to be shipped
+  without it.
+- **`AGENTS.md` §8 — if information is missing, stop and write
+  `UNKNOWN: <what>`.** Every row of the register at the top of this file follows
+  that rule; do not fill one in by inference.
+
+---
+
+## Related documents
+
+- `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-022).
+- `README.md` — deployment gate checklist and the four rollback steps.
+- `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).

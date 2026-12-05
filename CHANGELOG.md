@@ -116,6 +116,22 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #31 — the backlog's present-tense claims re-measured (docs only).**
+  The `C-01` row closed with a "Still uncovered" list whose **all six class
+  figures were stale**, and only two of them carried a supersession marker — so
+  four numbers had been reading as current fact while the code moved. Checked
+  against CI run `47512670551`: `RialConverter` `50.00% (1/2)` is really
+  `100.00% (2/2)`; `ThemeMetadata` `66.67% (2/3)` is `100.00% (3/3)`;
+  `ZibalGateway` Methods `80.00% (4/5)` is `71.43% (5/7)` — the ratio *fell*
+  because the class gained two methods, not because coverage regressed;
+  `ZibalGateway` Lines `95.00% (76/80)` is `95.05% (96/101)`. The lesson is
+  recorded: a supersession marker must name every claim it retires. The
+  section heading *"Still open (executable without a human)"* was also made
+  honest — nothing under it is currently executable, so it now states that and
+  is kept as the admission criterion rather than a description. The missing
+  `.mo` was measured instead of assumed: the five `.pot` msgids are already
+  Persian, no `.po` exists and `msgfmt` is absent, so there is nothing to
+  compile — whether a second language is wanted at all stays `UNKNOWN`.
 - **PR #30 — the docs-integrity guard now covers what it could not see.**
   `DocsIntegrityTest` pinned the core document set with a hardcoded list, so
   `docs/RUNBOOK.md` (added in PR #28, linked from `README.md`) was absent from

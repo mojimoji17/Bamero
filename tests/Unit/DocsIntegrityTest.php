@@ -909,9 +909,9 @@ final class DocsIntegrityTest extends TestCase {
 		// continuation lines are folded into the bullet first and the PR number
 		// is pulled out afterwards - two plain loops, no closure, because
 		// PHPStan cannot follow a by-reference capture that mutates mid-loop.
-		$bullets  = array();
-		$current  = null;
-		$bullet   = null;
+		$bullets = array();
+		$current = null;
+		$bullet  = null;
 
 		foreach ( preg_split( '/\r?\n/', $unreleased[1] ) as $line ) {
 			if ( preg_match( '/^### (.+)$/', $line, $heading ) ) {

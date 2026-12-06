@@ -980,7 +980,9 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** پنج گاردِ نو در برابرِ ادعاهای اصلاح‌شده سبز باشند · **Actual:** `OK (170 tests, 1096 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
 
-**گیت‌های محلی، هر پنج مورد:** `phpunit` `OK (170 tests, 1096 assertions)` · `phpcs` `exit=0` · `phpstan` `[OK] No errors` · `php -l` `exit=0` · `composer validate` معتبر.
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، نه با دیدنِ آخرین سه خط):** `phpunit` `OK (170 tests, 1096 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` بدونِ خروجی · `php -l` `exit=0` · `composer validate` `exit=0`.
+
+**یک اشتباهِ اندازه‌گیریِ خودم، ثبت‌شده (قاعدهٔ ۶):** اولین اجرای محلیِ `phpcs` را با `tail -3` خواندم و چون فقط سه خطِ آخر (خالی/Time/Memory) دیده می‌شد، **۳ WARNINGِ واقعی** رویِ همین فایلِ تست را ندیدم و «سبز» گزارش کردم. CI همان اجرا را **قرمز** کرد (`Run PHP_CodeSniffer` → `FOUND 0 ERRORS AND 3 WARNINGS`، `Generic.Formatting.MultipleStatementAlignment` روی خطوط ۹۱۲–۹۱۴، `exit code 2`) — یعنی **گاردِ CI دقیقاً همان کاری را کرد که باید: جلویِ ادعایِ سبزِ ناقص را گرفت.** با `phpcbf` اصلاح شد (۳ مورد fixed، ۰ باقی‌مانده) و هر پنج گیت دوباره با `exit` واقعی اجرا شدند. درس: **خروجیِ ابزار را با `tail` خلاصه نکن؛ `exit` را بخوان.**
 
 **بازگردانی:** `wp-content` دست‌نخورده است (`git diff --stat -- wp-content` خالی)؛ بازگردانیِ این PR با `git revert` روی squash آن.
 

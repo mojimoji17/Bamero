@@ -83,7 +83,16 @@ What *is* verified before a deploy:
 composer check        # = lint + phpcs + phpstan + phpunit
 ```
 
-CI runs the same five jobs on every push and every pull request:
+> **`composer check` is *not* the same thing as CI.** It runs four gates. CI
+> runs five jobs — those four plus the Zibal sandbox smoke test — and enforces
+> two further conditions that `composer check` cannot reach: the **coverage
+> floor** (`bin/check-coverage-floor.php`, ≥ 95.00% lines) and the **false-green
+> grep** that requires a real `OK (N tests, N assertions)` summary line. This
+> machine has no local coverage driver, so the floor is observable only in CI.
+> `CONTRIBUTING.md` states the same caveat; both documents are checked against
+> `composer.json` and `.github/workflows/ci.yml` rather than against each other.
+
+CI runs those five jobs on every push and every pull request:
 
 | job | what it proves |
 |---|---|
@@ -277,6 +286,6 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-022).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-028).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).

@@ -18,6 +18,12 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Security
 
+- **M-02, sanitization half — `merchant` option sanitised (PR #19).**
+  The constructor read it with `trim()` alone; it now passes
+  `sanitize_text_field()`, as `AGENTS.md` §7 requires of every input. It is
+  deliberately **not** pattern-validated: rejecting an unrecognised value by
+  falling back to `'zibal'` would route **production** payments to the
+  **sandbox**. The sandbox-default half still needs an owner decision.
 - **M-01 — unauthenticated `wc-api` callback bounded (PR #18).**
   Every hit cost a database read and, once `trackId` matched, an outbound
   `/v1/verify`; `handle_wc_callback()` now consults a `RateLimiter` port before
@@ -29,12 +35,12 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   audit records and still redirect to checkout. Stated honestly: the bound is
   approximate under concurrency (transients are read-modify-write with no
   locking), the window is fixed rather than sliding, and budgets are per site.
-- **M-02, sanitization half — `merchant` option sanitised (PR #19).**
-  The constructor read it with `trim()` alone; it now passes
-  `sanitize_text_field()`, as `AGENTS.md` §7 requires of every input. It is
-  deliberately **not** pattern-validated: rejecting an unrecognised value by
-  falling back to `'zibal'` would route **production** payments to the
-  **sandbox**. The sandbox-default half still needs an owner decision.
+- **M-04 — second transaction against a settled order fixed (PR #13).**
+  `start_payment()` had no already-paid guard, so a replayed checkout
+  submission (double click, stale cart, crafted `POST`) asked Zibal for a fresh
+  amount against an order that had already settled. The guard runs after
+  `get_order_summary()` and **before any Zibal request**, and records a warning
+  through the audit log.
 - **H-01 — unauthenticated order-key disclosure fixed (PR #12).**
   `PaymentProcessor::handle_callback()` answered `true` for an already-paid
   order **before** checking `trackId`, so `handle_wc_callback()` redirected to
@@ -45,12 +51,6 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   check now runs first; the paid shortcut survives only as an idempotent replay
   for the *same* `trackId`. Proven end to end at the HTTP layer in PR #14, with
   a mutation that reproduces the exact leaked URL.
-- **M-04 — second transaction against a settled order fixed (PR #13).**
-  `start_payment()` had no already-paid guard, so a replayed checkout
-  submission (double click, stale cart, crafted `POST`) asked Zibal for a fresh
-  amount against an order that had already settled. The guard runs after
-  `get_order_summary()` and **before any Zibal request**, and records a warning
-  through the audit log.
 - **H-02 — payment audit log added (PR #12).** New `AuditLogger` port with
   `WcAuditLogger` (WooCommerce logs, source `bamero-zibal`) and
   `NullAuditLogger` default, wired into `start_payment()` and every
@@ -86,6 +86,11 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `phpcs:ignore` annotations are genuinely enforced instead of pointing at
   nothing. This PR also repaired the issue templates that PR #15 had merged
   with broken YAML, and added the parsing guard that caught them.
+- **PR #15 — `CONTRIBUTING.md`, `CHANGELOG.md`, and GitHub PR/issue
+  templates (C-08).** The issue templates as first merged were broken YAML
+  (`Write "UNKNOWN: <what>"` puts a `: ` in an unquoted scalar, which YAML
+  reads as a mapping) — GitHub would have rejected both forms; PR #16 repaired
+  them and added the guard that caught it.
 - **PR #14 — `ZibalGateway` test coverage.** `tests/Support/wp-stubs.php`
   provides `ABSPATH`, the WordPress/WooCommerce functions the plugin calls, and
   runtime doubles for `WC_Payment_Gateway` and `WC_Order`. `ZibalGateway` and
@@ -93,11 +98,6 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   cover hook registration, both `handle_wc_callback()` rejection paths, the
   mismatched-`trackId` path (zero `/v1/verify` calls), the legitimate paid
   return, and all three `process_payment()` outcomes.
-- **PR #15 — `CONTRIBUTING.md`, `CHANGELOG.md`, and GitHub PR/issue
-  templates (C-08).** The issue templates as first merged were broken YAML
-  (`Write "UNKNOWN: <what>"` puts a `: ` in an unquoted scalar, which YAML
-  reads as a mapping) — GitHub would have rejected both forms; PR #16 repaired
-  them and added the guard that caught it.
 - **PR #11 — six WooCommerce block templates** (`single-product`,
   `archive-product`, `product-search-results`, `page-cart`, `page-checkout`,
   `order-confirmation`), byte-identical to the official `blockified/` set, plus
@@ -113,9 +113,39 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 - **PR #4 — `Bamero\Commerce\RialConverter` runtime loading**, a regression
   guard test for the WordPress load path, and a reproducible build
   (`composer.lock` committed).
+- **PR #3 — Gate 2: RTL block theme + child theme baseline (ADR-003).** The
+  `bamero` block theme, its `bamero-child` companion, and the `theme.json`
+  / `templates/` / `patterns/` structure every later theme PR (#10, #11, #21)
+  extended.
 
 ### Changed
 
+- **PR #36 — six present-tense claims re-audited across four documents, plus a
+  repeatable repository security audit (five derived guards, six mutations).**
+  `docs/RUNBOOK.md` still cited the evidence range as `T-001 … T-022` while the
+  log ran to T-027, and placed `composer check` directly above "CI runs the
+  same five jobs" — four local gates read as five CI jobs, an equivalence
+  `CONTRIBUTING.md` explicitly refutes. The `docs/RELEASE-GATES.md` status line
+  claimed "Gates 5–6 not started" while the same file records Gate 6's Runbook
+  as delivered in PR #28, and omitted Gate 7 altogether. `CHANGELOG.md`
+  promised both reverse-chronological sections (three of five were not) and
+  that *every* change is listed (five merged PRs were not: #1, #3, #6, #7, #8).
+  `SECURITY.md` claimed "**No HTML output.**" for a scope that includes the
+  theme, which prints in five pattern files today. Each fix is now held by a
+  guard derived from the other side of the claim, and each of the five new
+  guards was mutation-tested — six mutations in all, every one verified to
+  have applied exactly once before its failure was cited (two of them target
+  the disclosure guard: a wrong floor percentage, and a new document that
+  recommends `composer check` without it). The same pass ran the repository security audit recorded
+  as evidence T-028: zero secrets in 514 historical blobs, `composer audit`
+  clean, and the GitHub settings behind H-03/H-04 read read-only.
+- **PR #35 — `.env` was not gitignored.** `.gitignore` covered `/vendor/`,
+  `composer.lock` artefacts and editor noise, but nothing stopped a real
+  `.env` — carrying a merchant id or gateway credential — from being added and
+  pushed. Now ignored are `.env`, `.env.*` and `!.env.example`, verified in
+  both directions (`git check-ignore -v .env` matches; `.env.example` still
+  shows as untracked). WordPress does not read `.env` at all (configuration is
+  `wp-config.php`), so the exception costs nothing.
 - **PR #34 — the WP-CLI commands in the rollback and incident paths were wrong
   (docs + one new provenance document + one guard).** `wp wc cot sync --status`
   was cited **seven times across three documents**; it is wrong twice over — the
@@ -223,6 +253,8 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   need a runtime this repository does not have, so Gate 6 stays blocked. The
   runbook also records that *Checkout P95 < 3s* is currently **unmeasurable**:
   a search of the codebase finds no timing code at all.
+- **PR #27 — CHANGELOG.md brought current through PR #26, and one
+  misattribution corrected.** Changelog-only.
 - **PR #26 — the CI anomaly record corrected (docs only).**
   The evidence file claimed `pull_request` runs were missing for PRs #19–#21
   and for "new PRs in this repo"; re-measuring every PR from #18 to #26 shows
@@ -277,8 +309,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 - **PR #9 — `phpstan/phpstan` 1.12 → 2.3.7**, which required declaring an
   order-row fixture shape in `PaymentProcessorTest` rather than suppressing the
   new `method.impossibleType` rule.
+- **PR #8 — `php-stubs/woocommerce-stubs` 9.9.5 → 11.3.1** (Dependabot
+  version update; the stubs are what PHPStan analyses the WooCommerce API
+  against, so a stale stub set means stale analysis).
+- **PR #7 — `actions/cache` 4.3.0 → 6.1.0** (Dependabot version update).
+- **PR #6 — `actions/checkout` 4.4.0 → 7.0.1** (Dependabot version update).
 - **PR #5 — file indentation normalised to tabs** across four space-indented
   files.
+- **PR #1 — CI baseline.** The first workflow on this repository: the
+  checkout/build/test skeleton every later CI change (PR #5, #16, #25) built
+  on. Listed here rather than left out, because the versioning note promises
+  *every* change and the early PRs were the ones most easily forgotten.
 
 ### Fixed
 
@@ -287,6 +328,10 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   the code does not use, and listed four WordPress controls as "Enforced" when
   none of them existed here (there were zero REST endpoints at the time).
   Rewritten to state what is actually present.
+- **L-08 — `load_theme_textdomain()` pointed at a non-existent `/languages`
+  directory with no `.pot`** (PR #10).
+- **L-02 — `TEST-EVIDENCE.md` reported `23 tests, 52 assertions` when the real
+  figures were 52/127** (PR #5).
 - **B-01 — `RialConverter` was never loaded in WordPress**, so checkout failed
   silently (PR #4).
 - **B-02 — `composer.lock` was never committed**, giving non-reproducible CI
@@ -294,10 +339,6 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 - **L-01 — `phpunit.xml.dist` declared a non-existent `tests/Integration`
   suite** (PR #4).
 - **L-03 — dangling `Bamero\Auth\` PSR-4 mapping** (PR #4).
-- **L-08 — `load_theme_textdomain()` pointed at a non-existent `/languages`
-  directory with no `.pot`** (PR #10).
-- **L-02 — `TEST-EVIDENCE.md` reported `23 tests, 52 assertions` when the real
-  figures were 52/127** (PR #5).
 
 ### Removed
 

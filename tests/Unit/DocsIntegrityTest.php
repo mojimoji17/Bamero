@@ -796,6 +796,417 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * docs/RUNBOOK.md's evidence range must end at the newest evidence that
+	 * actually exists.
+	 *
+	 * Why this guard exists: RUNBOOK's "Related documents" said
+	 * "T-001 … T-022" while docs/TEST-EVIDENCE.md already carried T-027. The
+	 * sentence is a pointer, so a stale upper bound sends a reader to stop
+	 * reading five sections early — and it is exactly the defect class the
+	 * T-024/T-025/T-026/T-027 re-audits kept finding: a present-tense claim
+	 * that the code (here, the evidence log) had moved past.
+	 *
+	 * Both sides are derived. The newest id is the highest `## T-NNN` heading
+	 * in the evidence log, never a number typed into this test; the cited id is
+	 * whatever RUNBOOK says. The headings are additionally required to be a
+	 * contiguous run starting at T-001, because a gap means an evidence section
+	 * was deleted or never written and a range claim would hide it.
+	 *
+	 * Input:    docs/TEST-EVIDENCE.md headings, docs/RUNBOOK.md's range
+	 * Action:   max heading id vs the range's upper bound
+	 * Expected: they are equal, and the headings form T-001..T-max with no gap
+	 * Actual:   see assertions below
+	 */
+	public function test_runbook_evidence_range_ends_at_the_newest_evidence_id(): void {
+		$evidence = $this->read( 'docs/TEST-EVIDENCE.md' );
+
+		preg_match_all( '/^## (T-\d{3})\b/m', $evidence, $heading_matches );
+		$headings = $heading_matches[1];
+
+		$this->assertNotEmpty( $headings, 'docs/TEST-EVIDENCE.md has no `## T-NNN` headings - the structure this guard reads has changed.' );
+		$this->assertSame(
+			$headings,
+			array_unique( $headings ),
+			'docs/TEST-EVIDENCE.md contains a duplicate evidence id - ids are the primary key of that record.'
+		);
+
+		sort( $headings );
+		$highest = (int) substr( end( $headings ), 2 );
+
+		$expected_range = array();
+		for ( $i = 1; $i <= $highest; $i++ ) {
+			$expected_range[] = sprintf( 'T-%03d', $i );
+		}
+		$this->assertSame(
+			$expected_range,
+			$headings,
+			'docs/TEST-EVIDENCE.md does not number its sections contiguously from T-001 - a gap means an evidence section is missing, and any range claim drawn over it would be wrong.'
+		);
+
+		$runbook = $this->read( 'docs/RUNBOOK.md' );
+
+		$this->assertMatchesRegularExpression(
+			'/T-\d{3}\s*(?:…|\.\.\.)\s*T-\d{3}/u',
+			$runbook,
+			'docs/RUNBOOK.md no longer states an evidence range in the form "T-001 … T-NNN" - the structure this guard reads has changed.'
+		);
+
+		preg_match( '/T-(\d{3})\s*(?:…|\.\.\.)\s*T-(\d{3})/u', $runbook, $range_match );
+
+		$this->assertSame(
+			$highest,
+			(int) $range_match[2],
+			sprintf(
+				'docs/RUNBOOK.md cites the evidence range ending at T-%s, but docs/TEST-EVIDENCE.md now runs to T-%03d. A stale upper bound sends a reader to stop reading before the newest evidence.',
+				$range_match[2],
+				$highest
+			)
+		);
+	}
+
+	/**
+	 * CHANGELOG.md must actually be ordered the way it says it is.
+	 *
+	 * The versioning note promises "every change is listed under Unreleased,
+	 * grouped by PR in reverse chronological order". Measured on 2026-12-06,
+	 * it was not: `### Security` read 18, 19, 12, 13, 12 and `### Added` put
+	 * PR #14 above PR #15. Two of five sections broke the document's own
+	 * stated convention, so the promise was a false claim about the file it
+	 * sits in.
+	 *
+	 * Each section is checked independently, because that is how the promise
+	 * is worded and how a reader navigates it. Only bullets that carry a PR
+	 * number are sequenced; a bullet with none (a pre-PR audit row, say) has no
+	 * position to violate, and skipping it is honest rather than a hole - the
+	 * assertion still fails the moment two numbered bullets are out of order.
+	 *
+	 * Deliberate limit: this guard reads CHANGELOG.md alone, so it proves the
+	 * *order* of what is listed, not that the list is *complete*. Completeness
+	 * needs git history, which is not a stable input here (a pull_request run
+	 * checks out a merge ref, so `main` may not exist and HEAD's own subject
+	 * carries a PR number that is not in the file yet). That half of the
+	 * promise was measured by hand in docs/TEST-EVIDENCE.md T-028 with
+	 * `git log --first-parent --format=%s main` piped against the PR numbers
+	 * cited in this file; it is recorded there as evidence rather than
+	 * pretended at by a test that would be red for reasons unrelated to the
+	 * document.
+	 *
+	 * Input:    CHANGELOG.md, every `###` section under `## [Unreleased]`
+	 * Action:   collect each bullet's leading PR number, compare to the previous
+	 * Expected: non-increasing within every section
+	 * Actual:   see assertions below
+	 */
+	public function test_changelog_sections_are_in_reverse_chronological_order(): void {
+		$changelog = $this->read( 'CHANGELOG.md' );
+
+		preg_match( '/^## \[Unreleased\](.*?)(?=^## |\z)/ms', $changelog, $unreleased );
+		$this->assertNotEmpty( $unreleased, 'CHANGELOG.md has no `## [Unreleased]` section - the structure this guard reads has changed.' );
+
+		// A bullet is a block, not a line: several entries in this file put the
+		// `(PR #N)` on the second or third wrapped line (`- **L-05 - ...` then
+		// `  (PR #15).`). Reading only the first line would silently skip those
+		// and check a shorter sequence than the document actually contains, so
+		// continuation lines are folded into the bullet first and the PR number
+		// is pulled out afterwards - two plain loops, no closure, because
+		// PHPStan cannot follow a by-reference capture that mutates mid-loop.
+		$bullets  = array();
+		$current  = null;
+		$bullet   = null;
+
+		foreach ( preg_split( '/\r?\n/', $unreleased[1] ) as $line ) {
+			if ( preg_match( '/^### (.+)$/', $line, $heading ) ) {
+				if ( null !== $current && null !== $bullet ) {
+					$bullets[ $current ][] = $bullet;
+				}
+				$current = trim( $heading[1] );
+				$bullet  = null;
+				continue;
+			}
+			if ( str_starts_with( $line, '- ' ) ) {
+				if ( null !== $current && null !== $bullet ) {
+					$bullets[ $current ][] = $bullet;
+				}
+				$bullet = $line;
+				continue;
+			}
+			if ( null !== $bullet && '' !== trim( $line ) ) {
+				$bullet .= ' ' . trim( $line );
+			}
+		}
+		if ( null !== $current && null !== $bullet ) {
+			$bullets[ $current ][] = $bullet;
+		}
+
+		$sections = array();
+		foreach ( $bullets as $name => $texts ) {
+			$numbers = array();
+			foreach ( $texts as $text ) {
+				if ( preg_match( '/\bPR #(\d+)\b/', $text, $pr ) ) {
+					$numbers[] = (int) $pr[1];
+				}
+			}
+			if ( array() !== $numbers ) {
+				$sections[ $name ] = $numbers;
+			}
+		}
+
+		$this->assertNotEmpty( $sections, 'No `###` section with PR-numbered bullets was extracted from CHANGELOG.md - the extraction pattern is wrong, not the document.' );
+
+		foreach ( $sections as $name => $numbers ) {
+			$expected = $numbers;
+			rsort( $expected );
+
+			$this->assertSame(
+				$expected,
+				$numbers,
+				sprintf(
+					"CHANGELOG.md's `%s` section is not in reverse chronological order (found %s). The versioning note at the top of the file promises that it is, so either reorder the bullets or change the promise - do not leave the two disagreeing.",
+					$name,
+					implode( ', ', $numbers )
+				)
+			);
+		}
+	}
+
+	/**
+	 * RELEASE-GATES.md's status line must name every gate in its own gate table.
+	 *
+	 * The status line is the first thing anyone reads, and it is the summary of
+	 * the table in section 3. On 2026-12-06 it claimed "Gates 5-6 not started"
+	 * while the same file recorded Gate 6's Runbook deliverable as delivered in
+	 * PR #28 - and it omitted Gate 7 entirely, so the summary was both wrong
+	 * and incomplete relative to the table it summarises.
+	 *
+	 * Both directions are checked: a gate in the table with no status, and a
+	 * status naming a gate the table does not define, fail differently and both
+	 * mean the summary has drifted from the model.
+	 *
+	 * Input:    section 3's gate table rows, and the `Status:` line
+	 * Action:   set-compare the gate numbers each one names
+	 * Expected: the two sets are equal and non-empty
+	 * Actual:   see assertions below
+	 */
+	public function test_release_gates_status_line_names_every_gate_in_the_gate_table(): void {
+		$doc = $this->read( 'docs/RELEASE-GATES.md' );
+
+		preg_match( '/^## 3\. 8-Gate Delivery Plan(.*?)(?=^## |\z)/ms', $doc, $section );
+		$this->assertNotEmpty(
+			$section,
+			'docs/RELEASE-GATES.md no longer has the "3. 8-Gate Delivery Plan" section - the structure this guard reads has changed.'
+		);
+
+		preg_match_all( '/^\| \*\*Gate (\d+) — /m', $section[1], $table_matches );
+		$in_table = array_unique( array_map( 'intval', $table_matches[1] ) );
+		sort( $in_table );
+
+		$this->assertNotEmpty( $in_table, 'No gate rows were extracted from the gate table - the row format changed.' );
+
+		preg_match( '/^Status: \*\*(.+?)\*\*/ms', $doc, $status_match );
+		$this->assertNotEmpty(
+			$status_match,
+			'docs/RELEASE-GATES.md has no bolded `Status:` line at the top - the structure this guard reads has changed.'
+		);
+
+		preg_match_all( '/\bGates? (\d+)(?:\s*[-–—]\s*(\d+))?/', $status_match[1], $status_matches );
+
+		$in_status = array();
+		foreach ( $status_matches[1] as $index => $first ) {
+			$first = (int) $first;
+			$last  = '' !== $status_matches[2][ $index ]
+				? (int) $status_matches[2][ $index ]
+				: $first;
+			for ( $g = $first; $g <= $last; $g++ ) {
+				$in_status[] = $g;
+			}
+		}
+		$in_status = array_unique( $in_status );
+		sort( $in_status );
+
+		$missing = array_values( array_diff( $in_table, $in_status ) );
+		$extra   = array_values( array_diff( $in_status, $in_table ) );
+
+		$this->assertSame(
+			array(),
+			$missing,
+			'The status line does not mention gate(s) ' . implode( ', ', $missing ) . ' that the gate table defines - the summary is incomplete.'
+		);
+		$this->assertSame(
+			array(),
+			$extra,
+			'The status line mentions gate(s) ' . implode( ', ', $extra ) . ' that the gate table does not define - the summary has drifted from the model.'
+		);
+	}
+
+	/**
+	 * SECURITY.md must say where PHP actually prints, not that nothing prints.
+	 *
+	 * SECURITY.md's scope sentence says the file covers "the Bamero Zibal
+	 * payment plugin and theme". Its "Verified properties of this codebase"
+	 * section then claimed **No HTML output.** and told the reader that any
+	 * *future* code would be the first to print. The theme's five
+	 * `patterns/*.php` files already print, today, in the half of the scope the
+	 * bullet quietly narrowed away from.
+	 *
+	 * The claim is not dangerous - every one of those five calls escapes per
+	 * context, and ThemeBootstrapTest asserts it - but an unqualified "no HTML
+	 * output" in a security document is a false statement about code that
+	 * exists, which is the same defect as L-05 in the other direction.
+	 *
+	 * So this derives the answer from the code: every directory under
+	 * wp-content that contains an `echo` must be named in SECURITY.md. When
+	 * nothing prints, there is nothing to name and the assertion is empty -
+	 * the guard then fails again the moment someone adds an unescaped-context
+	 * claim while output exists.
+	 *
+	 * Input:    every PHP file under wp-content, and SECURITY.md
+	 * Action:   collect the directories containing `echo`, require each to be
+	 *           named, and forbid the retired unqualified claim while any exist
+	 * Expected: SECURITY.md names all of them and does not say "No HTML output"
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_names_every_place_php_actually_prints(): void {
+		$printers = array();
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root . '/wp-content', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+
+			if ( preg_match( '/\becho\s+[^(=]/', $contents ) ) {
+				$printers[] = str_replace( self::$root . '/', '', $file->getPathname() );
+			}
+		}
+
+		$security = $this->read( 'SECURITY.md' );
+
+		// Always asserted, including in the empty case below, so the test can
+		// never be "risky" for having run no assertions: the section whose
+		// claims this guard audits has to still exist.
+		$this->assertStringContainsString(
+			'## Verified properties of this codebase',
+			$security,
+			'SECURITY.md no longer has the "Verified properties of this codebase" section - the claims this guard audits have moved.'
+		);
+
+		$directories = array();
+		foreach ( $printers as $path ) {
+			$directories[ dirname( $path ) ] = true;
+		}
+		ksort( $directories );
+
+		// Nothing prints anywhere: the loop below is empty and the retired
+		// claim is not asserted against, which is the correct answer rather
+		// than a hole - there is genuinely nothing to name.
+		if ( array() !== $directories ) {
+			$this->assertStringNotContainsString(
+				'**No HTML output.**',
+				$security,
+				'SECURITY.md still carries the unqualified "**No HTML output.**" claim, but PHP under wp-content does print. Narrow the claim to the plugin and say where the theme prints, instead of asserting an absence that is not true.'
+			);
+		}
+
+		foreach ( array_keys( $directories ) as $directory ) {
+			$this->assertStringContainsString(
+				$directory,
+				$security,
+				"PHP prints under `$directory` but SECURITY.md does not name that directory - the document claims to describe the whole codebase, so every place that outputs must be accounted for."
+			);
+		}
+	}
+
+	/**
+	 * Any document that tells a reader to run `composer check` must also
+	 * disclose the gate that `composer check` cannot reach.
+	 *
+	 * `docs/RUNBOOK.md` used to place `composer check` immediately above the
+	 * sentence "CI runs the same five jobs", which reads as an equivalence:
+	 * four local gates presented as five CI jobs. It is not one - CI runs a
+	 * Zibal sandbox smoke job that no composer script does, plus two
+	 * conditions no local command can satisfy (the coverage floor, because
+	 * this machine has no coverage driver, and the false-green grep over
+	 * PHPUnit's summary line). `CONTRIBUTING.md` had the caveat; RUNBOOK did
+	 * not, and nothing stopped the shorter claim from being written.
+	 *
+	 * The rule is stated as disclosure rather than "never mention both",
+	 * because mentioning both is legitimate and useful - what is not
+	 * legitimate is mentioning one without the other's exception. The floor
+	 * script is read from disk, and every percentage claimed for it is
+	 * compared against `COVERAGE_FLOOR_PERCENT` in that same file, so
+	 * bumping the floor fails here until the documents that quote it move.
+	 *
+	 * Input:    every .md file, bin/check-coverage-floor.php
+	 * Action:   for each doc citing `composer check`, require the floor script
+	 *           and require each floor percentage near the word "floor" to
+	 *           equal the constant in that script
+	 * Expected: at least one such document, all disclosing, all quoting 95.00
+	 * Actual:   see assertions below
+	 */
+	public function test_documents_that_mention_the_local_gate_disclose_the_ci_only_floor(): void {
+		$floor_script = 'bin/check-coverage-floor.php';
+
+		$this->assertFileExists(
+			self::$root . '/' . $floor_script,
+			'The coverage floor script this guard derives its value from is gone - the disclosure rule has no source of truth left.'
+		);
+
+		$source = file_get_contents( self::$root . '/' . $floor_script );
+		$this->assertIsString( $source );
+		$this->assertMatchesRegularExpression(
+			'/const\s+COVERAGE_FLOOR_PERCENT\s*=\s*([0-9.]+)/',
+			$source,
+			'COVERAGE_FLOOR_PERCENT is no longer a plain numeric constant - this guard cannot derive the documented value any more.'
+		);
+
+		preg_match( '/const\s+COVERAGE_FLOOR_PERCENT\s*=\s*([0-9.]+)/', $source, $constant );
+		$floor = number_format( (float) $constant[1], 2, '.', '' );
+
+		$documents = 0;
+
+		foreach ( $this->markdown_files() as $absolute ) {
+			$text = file_get_contents( $absolute );
+			$this->assertIsString( $text );
+
+			if ( ! str_contains( $text, 'composer check' ) ) {
+				continue;
+			}
+
+			++$documents;
+			$name = str_replace( self::$root . '/', '', $absolute );
+
+			$this->assertStringContainsString(
+				$floor_script,
+				$text,
+				"`$name` tells a reader to run `composer check` but never names `$floor_script`, the gate that command cannot reach. A local-green run is not a green build, so the disclosure has to travel with the instruction."
+			);
+
+			if ( ! preg_match_all( '/floor\b.{0,120}?([0-9]{1,3}\.[0-9]{2})\s*%/mi', $text, $claimed ) ) {
+				continue;
+			}
+
+			foreach ( $claimed[1] as $percentage ) {
+				$this->assertSame(
+					$floor,
+					$percentage,
+					"`$name` quotes a coverage floor of $percentage% but `$floor_script` declares $floor%. The document is the copy; the constant is the source."
+				);
+			}
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$documents,
+			'No document mentions `composer check` any more - the structure this guard reads has changed, so it is no longer protecting anything.'
+		);
+	}
+
+	/**
 	 * Every .md in the repository except vendor, node_modules and .git.
 	 *
 	 * @return list<string>

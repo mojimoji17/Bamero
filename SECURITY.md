@@ -40,12 +40,19 @@ section). Every claim in this file is now checked rather than remembered.
 - **HPOS compatibility declared.** `FeaturesUtil::declare_compatibility(
   'custom_order_tables', __FILE__, true )` is present in
   `wp-content/plugins/bamero-zibal/bamero-zibal.php`.
-- **No HTML output.** The plugin emits no `echo`, `print` or template markup
-  of its own, so there is no output context for it to escape. User-visible
-  messages go through `wc_add_notice()` with literal translated strings, and
-  admin settings fields are rendered by WooCommerce's `WC_Settings_API`.
-  **Any future code that does print HTML must escape per context**
-  (`esc_html()` / `esc_attr()` / `esc_url()`).
+- **HTML output — escaped per context, and it does exist, in the theme.** The
+  *plugin* emits no `echo`, `print` or template markup of its own, so it has no
+  output context to escape: its user-visible messages go through
+  `wc_add_notice()` with literal translated strings, and admin settings fields
+  are rendered by WooCommerce's `WC_Settings_API`. The *theme* — inside this
+  document's stated scope, see "Scope of this document" above — **does** print
+  HTML, in the five `wp-content/themes/bamero/patterns/*.php` files, and every
+  one of them escapes per context (`esc_html__` for text; `esc_attr__` for the
+  two block-attribute strings in `404.php`, where an apostrophe would break the
+  JSON the block parser reads). That property is asserted, not remembered, by
+  `tests/Unit/ThemeBootstrapTest::test_block_patterns_translate_through_the_right_escaping_function`
+  (evidence `docs/TEST-EVIDENCE.md` **T-020**). **Any future code that prints
+  HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
 - **No REST endpoints.** The plugin registers none, so the standing rule
   "REST `permission_callback` must never be `__return_true`" currently has
   **nothing to apply to**. It binds the moment an endpoint is added.
@@ -70,6 +77,13 @@ section). Every claim in this file is now checked rather than remembered.
 - **Callback parameters are never trusted alone.** `handle_callback()`
   re-verifies with Zibal's `/v1/verify` server-to-server before marking an
   order paid.
+- **Server-side pricing.** The charged amount is read from the order
+  (`$order->get_total()`) inside `PaymentProcessor::start_payment()` — never
+  from a request. This repository reads **no** `$_POST`/`$_REQUEST` at all
+  (the only superglobals touched are `$_GET` on the gateway return and
+  `$_SERVER['REMOTE_ADDR']`), so no client-supplied price, discount or tax can
+  reach a Zibal amount. The cart, tax and shipping maths is WooCommerce core's
+  and runs on the server.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
 - **`inquiry` outcome is determined ONLY by `status`** [citation:3][citation:9].
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,

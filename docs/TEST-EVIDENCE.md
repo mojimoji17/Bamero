@@ -915,6 +915,75 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** `wp-content` دست‌نخورده است؛ پس از بازگردانیِ هر چهار جهش `git status --porcelain` فقط `CONTRIBUTING.md`، `README.md`، `docs/RELEASE-GATES.md`، `docs/RUNBOOK.md` و `tests/Unit/DocsIntegrityTest.php` (+ سندِ جدیدِ ردنشده) را نشان داد.
 
+## T-028 — بازخوانیِ ادعاهای به‌ظاهرِ حالِ چهار سند + ممیزیِ امنیتیِ مخزن (شش یافته، پنج گاردِ مشتق)
+
+**چرا (قاعدهٔ ۱ + قاعدهٔ ۶):** T-024 تا T-027 نشان دادند که ادعاهای *سندی* با وجودِ دادهٔ درست در همان مخزن کهنه می‌مانند. این بار چهار سندی که هنوز **کامل** بازخوانی نشده بودند (`docs/RUNBOOK.md`، سربرگِ `docs/RELEASE-GATES.md`، `CHANGELOG.md`، `SECURITY.md`) خوانده شدند — و هم‌زمان یک ممیزیِ امنیتیِ قابلِ تکرار روی خودِ مخزن اجرا شد.
+
+**Input:** متنِ چهار سند + `git rev-list --objects --all` + `composer audit` + `gh api repos/mojimoji17/Bamero` (فقطِ خواندن).
+**Action:** مقابلهٔ هر ادعای حالِ هر سند با کد/داده/منبعِ رسمی؛ اجرای اسکنِ رمزِ عبور روی همهٔ blobهای تاریخچه.
+**Expected:** هر ادعایی یا درست باشد، یا اصلاح شود؛ هیچ رمزی در تاریخچه نباشد.
+**Actual:** **شش ادعا نادرست یا گمراه‌کننده پیدا و اصلاح شد؛ اسکنِ رمز صفر مورد.**
+**Evidence:** جدولِ زیر + جدولِ جهش‌ها + گیت‌های محلیِ پایین‌تر + `php vendor/bin/phpunit`.
+
+### یافته‌های سندی
+
+| # | کجا | ادعای قدیمی | چرا نادرست بود (اندازه‌گیری) | اصلاح |
+|---|---|---|---|---|
+| ۱ | `docs/RUNBOOK.md` §Related documents | `T-001 … T-022` | `docs/TEST-EVIDENCE.md` تا **T-027** رسیده بود — خواننده پنج بخشِ آخرِ شواهد را نمی‌دید | دامنه به `T-001 … T-028`؛ **گارد ۱** هر دو طرف را از خودِ فایل‌ها مشتق می‌کند |
+| ۲ | `docs/RUNBOOK.md` §3 | `composer check # = lint + phpcs + phpstan + phpunit` سپس `CI runs the same five jobs` | چیدمانِ کنارِ هم می‌گفت `composer check` **همان** چیزی است که CI می‌راند — در حالی که `composer check` **چهار** گیت دارد و CI **پنج job** به‌علاوهٔ دو شرطِ دست‌نیافتنی (کفِ پوشش و grepِ false-green). `CONTRIBUTING.md` دقیقاً همین هشدار را داشت؛ RUNBOOK نداشت | بلوکِ هشدارِ صریح اضافه شد؛ **گارد ۲** حالا هر سندی را که `composer check` را توصیه می‌کند مجبور به نام‌بردنِ `bin/check-coverage-floor.php` می‌کند و هر درصدِ نقل‌شده برای کف را با `COVERAGE_FLOOR_PERCENT` مقایسه می‌کند |
+| ۳ | `docs/RELEASE-GATES.md` سربرگ | `Gates 5–6 not started` + `Last audited: df64413 (2026-12-01)` | خودِ همان فایل (§4، بندِ Integration) می‌نویسد `C-11 runbook delivered ✅ … (PR #28)` — پس Gate 6 «شروع‌نشده» نیست؛ و **Gate 7 اصلاً در سربرگ نبود** (۸ گیت در جدول هست، ۷ تا در سربرگ) | سربرگ: Gate 5 «شروع‌نشده»، Gate 6 «نیمه‌شروع — Runbook در PR #28 تحویل شد، exit criteria برآورده نشده»، Gate 7 «شروع‌نشده»؛ خطِ `Last audited` به «مبنای ممیزی» تبدیل شد و به آخرین T ارجاع داد. **گارد ۳** دو مجموعهٔ گیتِ جدول و سربرگ را دوسویه مقایسه می‌کند |
+| ۴ | `CHANGELOG.md` یادداشتِ versioning | `grouped by PR in reverse chronological order` | **اندازه‌گیری، نه حدس** (با `php -r` که گلولهٔ چندخطی را هم جمع می‌زند): `Security` = `18,19,12,13,12` · `Added` = `25,21,16,14,15,…` · `Fixed` = `15,4,4,4,4,10,5` — **۳ بخش از ۵** خلافِ وعدۀ خودِ فایل بودند (`Changed` و `Removed` درست بودند) | ترتیبِ هر سه بخش اصلاح شد (`19,18,13,12` · `25,21,16,15,14,…` · `15,10,5,4,4,4,4`)؛ **گارد ۴** هر بخش را جداگانه و با خواندنِ **بلوکِ کاملِ گلوله** (نه فقطِ خطِ اول) بررسی می‌کند، چون در همین فایل `(PR #15)` روی خطِ دومِ گلوله نوشته شده |
+| ۵ | `CHANGELOG.md` همان یادداشت، نیمۀ دوم | `**every** change is listed under Unreleased` | `git log --first-parent --format=%s main` در برابرِ `grep -o 'PR #[0-9]\+' CHANGELOG.md`: **۵ PRِ ادغام‌شده اصلاً در فایل نبودند** — `#1`، `#3` (baselineِ تمِ RTL/child)، `#6`، `#7`، `#8` (سه بروزرسانیِ dependabot). وعدۀ «هر تغییر» برایِ ۵ مورد نقض بود | پنج بندِ غایب اضافه شد (`#3` در `Added`، `#6/#7/#8/#1` در `Changed`، `#27` و `#35` هم قبلاً جا مانده بودند و با همین اندازه‌گیری پیدا و اضافه شدند)؛ حالا `comm -23` بینِ دو فهرست **خالی** است. **این نیمۀ «کامل بودن» را گارد نمی‌بندد** — دلیلش در docblockِ گارد ۴ نوشته شده (در CI شاخهٔ `main` ممکن است موجود نباشد و خودِ HEAD هم شمارهٔ PRِ همان PR را دارد) |
+| ۶ | `SECURITY.md` «Verified properties of **this codebase**» | `**No HTML output.**` + «کدِ *آینده* اولین کسی خواهد بود که چاپ کند» | دامنهٔ خودِ سند («payment plugin **and theme**») شاملِ تم است، و تم **همین حالا** در پنج فایلِ `wp-content/themes/bamero/patterns/*.php` چاپ می‌کند (`echo esc_html__` / `echo esc_attr__`). خروجی‌ها همگی escape شده‌اند و `ThemeBootstrapTest` آن را ثابت می‌کند (T-02۰) — ولی «هیچ خروجی HTML نیست» دربارهٔ کدِ موجود **جعلی** بود، همان نقصِ L-05 در جهتِ معکوس | جمله به «خروجی HTML — با توجه به context escape می‌شود، و در تم وجود دارد» تبدیل شد؛ مسیرِ دقیق، نامِ تابعِ escape و نامِ تستِ تأییدکننده نوشته شد. **گارد ۵** هر شاخه‌ای که `echo` دارد را از کد استخراج و می‌خواهد `SECURITY.md` نامش را ببرد |
+
+**نکتهٔ روشی (قاعدهٔ ۶ — هر شش مورد با خروجی اثبات شدند، نه با استدلال):** یافته‌های ۴ و ۵ با یک اسکریپتِ `php -r` روی خودِ `CHANGELOG.md` و با `comm -23` روی خروجیِ `git log` شمرده شدند؛ یافتهٔ ۶ با `grep -rn "echo \|print " wp-content --include=*.php` (۵ خط، در سه فایلِ `patterns/`)؛ یافتهٔ ۳ با شمارشِ ردیف‌های جدولِ §3 در برابرِ سربرگ؛ یافتهٔ ۱ با `grep -o "^## T-[0-9]\{3\}"` که `T-001` تا `T-027` را، بدونِ حفره، برگرداند.
+
+### ممیزیِ امنیتیِ مخزن (تاریخِ اجرا: 2026-12-06)
+
+| بررسی | Input | Actual | Evidence |
+|---|---|---|---|
+| رمز/credential در **کلِ تاریخچه** | `git rev-list --objects --all` → ۵۱۴ blob، ۲۴۹ blobِ متنی، ۸ الگو (انتسابِ credential، کلیدِ PEM، `AKIA…`، `gh[pousr]_…`، JWT، basic-auth در URL، `DB_PASSWORD`، `merchant` غیرsandbox) | **۰ مورد** | `php secret-scan.php` (اسکریپتِ اجراشده؛ خروجی: `text blobs scanned: 249` / `pattern hits: 0`) |
+| فایلِ رمزگذاریشدهٔ ردشده | `git ls-files` + `git log --all --diff-filter=A --name-only` با الگوی `.env|wp-config|.pem|.key|.p12|id_rsa|credential` | **هیچ** (۹۵ فایلِ ردشده، هیچ‌کدام موارب نیستند) | خروجیِ مستقیمِ دو فرمان |
+| آسیب‌پذیریِ وابستگی | `composer audit --no-interaction` | `No security vulnerability advisories found.` | خروجیِ مستقیم |
+| تنظیماتِ امنیتیِ مخزن (فقطِ خواندن) | `gh api repos/mojimoji17/Bamero`، `…/branches/main/protection`، `…/rulesets` | `secret_scanning: enabled` · `secret_scanning_push_protection: enabled` · **`dependabot_security_updates: disabled`** · protection: `required_approving_review_count=0`، **بدونِ `required_status_checks`**، `enforce_admins=false`، `required_linear_history=true`، `allow_force_pushes=false`، `allow_deletions=false` · ruleset `28347359` مربوط به **tag** است (`non_fast_forward` + `required_signatures`)، نه به شاخه · code scanning default-setup: `not-configured` | خروجیِ مستقیمِ `gh api` |
+
+**دو موردِ آخر یافتهٔ نو نیستند، بلکه تأییدِ زندهٔ `H-03`/`H-04` و یادداشتِ `.github/dependabot.yml`** — آن یادداشت از قبل می‌گفت «GitHub's *security* updates for this repo are still disabled at the repository-settings level»، و این اجرا همان را تأیید کرد. **هر سه پشتِ تصمیمِ مالک است و در همین PR تغییر داده نشدند** (`AGENTS.md` §9؛ `docs/RELEASE-GATES.md` بخش *Requires owner decision*).
+
+**نکتهٔ روشی — چرا اسکنِ رمز «صفر» را گزارش می‌کنم نه «امن»:** ابندانِ استانداردِ بازار (`gitleaks`، `trufflehog`، `git-secrets`) روی این ماشین **نصب نیستند** (بررسی شد: هر چهار `missing`). پس آنچه اجرا شد الگویِ دست‌سازِ همین مخزن است و **محدودیتش صریحاً همین‌جاست:** الگویی که ننوشته‌ام را نمی‌بیند. آنچه این نقص را جبران می‌کند، دو کنترلِ بیرونی است که خودشان فعال‌اند — `secret_scanning` و `secret_scanning_push_protection` روی این مخزن، به‌گزارشِ همین `gh api` بالا.
+
+### پنج گاردِ جدید (هر پنج **مشتق**‌اند، نه فهرستِ hardcode)
+
+| گارد | از کجا مشتق می‌شود | چه چیزی را می‌بندد |
+|---|---|---|
+| ۱ `test_runbook_evidence_range_ends_at_the_newest_evidence_id` | حداکثرِ `## T-NNN` در `docs/TEST-EVIDENCE.md` + خودِ دامنهٔ RUNBOOK | دامنهٔ کهنه (یافتهٔ ۱)؛ ضمناً پیوسته‌بودنِ T-001..T-max را هم می‌خواهد، پس حذفِ یک بخشِ شواهد هم قرمز می‌شود |
+| ۲ `test_documents_that_mention_the_local_gate_disclose_the_ci_only_floor` | `COVERAGE_FLOOR_PERCENT` داخلِ `bin/check-coverage-floor.php` + فهرستِ همهٔ `.md`ها | ادعای ضمنیِ `composer check` == CI (یافتهٔ ۲) و هر درصدِ کفِ کهنه در هر سندی |
+| ۳ `test_release_gates_status_line_names_every_gate_in_the_gate_table` | ردیف‌های جدولِ §3 ↔ خطِ `Status:` (هر دو طرف) | سربرگِ ناقص یا گیتِ خیالی (یافتهٔ ۳) |
+| ۴ `test_changelog_sections_are_in_reverse_chronological_order` | خودِ `CHANGELOG.md`، هر `###` جداگانه، با جمع‌زدنِ **بلوکِ کاملِ گلوله** | وعدۀ خودِ فایل (یافتهٔ ۴)؛ گلوله‌های بدونِ شمارهٔ PR جا می‌افتند چون موقعیتِ نقض‌شدنی ندارند |
+| ۵ `test_security_md_names_every_place_php_actually_prints` | `echo`های واقعیِ زیرِ `wp-content/`، به‌صورتِ **شاخه‌به‌شاخه** | ادعای مطلقِ «خروجی ندارد» وقتی خروجی هست (یافتهٔ ۶)؛ اگر هیچ‌جا چاپ نکند، چیزی برای نام‌بردن نیست و گارد خالی می‌ماند — این در docblock ثبت است |
+
+### جهش‌ها (شش مورد، هر کدام **دقیقاً یک بار** اعمال شد)
+
+قاعدهٔ روشی: جهشی که اعمال نشود شواهد نیست. هر بار `grep -F -c` شمارشِ الگو را قبل از اجرا گرفت (همه = `1`)، یک جایگزینیِ دقیق انجام شد، کلِ سوئیت اجرا شد، خطاها ثبت شد، سپس فایل از پشتیبان برگردانده شد.
+
+| جهش | الگوی جایگزین‌شده | خروجی (تستِ قرمز) |
+|---|---|---|
+| M1 | `docs/RUNBOOK.md`: `T-001 … T-028` → `T-001 … T-027` | `test_runbook_evidence_range_ends_at_the_newest_evidence_id` — `27 is identical to 28` · `Tests: 170, Failures: 1` |
+| M2 | `CHANGELOG.md`: بندِ `M-02 … (PR #19)` → `(PR #11)` (ترتیبِ `Security` را می‌شکند) | `test_changelog_sections_are_in_reverse_chronological_order` — `found 11, 18, 13, 12, 12, 12` · `Failures: 1` |
+| M3 | `docs/RELEASE-GATES.md`: ` · Gate 7 not started` → حذف | `test_release_gates_status_line_names_every_gate_in_the_gate_table` — `does not mention gate(s) 7` · `Failures: 1` |
+| M4 | `SECURITY.md`: `wp-content/themes/bamero/patterns` → `wp-content/themes` | `test_security_md_names_every_place_php_actually_prints` — `PHP prints under wp-content/themes/bamero/patterns but SECURITY.md does not name that directory` · `Failures: 1` |
+| M5a | `docs/RUNBOOK.md`: `fails the job below 95.00%` → `94.00%` | `test_documents_that_mention_the_local_gate_disclose_the_ci_only_floor` — `quotes a coverage floor of 94.00 percent but … declares 95.00` · `Failures: 1` |
+| M5b | سندِ تازهٔ `docs/TEMP-MUT.md` که فقط `composer check` را توصیه می‌کند | همان گارد ۲ قرمز شد (`never names bin/check-coverage-floor.php`) — **به‌علاوه** دو گاردِ قبلیِ موجود: `test_every_document_in_docs_is_reachable_from_an_entrypoint` و `test_contributing_table_lists_every_document_in_docs` · `Failures: 3` |
+
+خروجیِ کاملِ هر شش مورد: `mut36.log` (همان فایلی که این اجرا را نوشته). پس از بازگردانیِ هر شش جهش، `git status --porcelain` فقط همان شش فایلِ ویرایش‌شده را نشان داد و سوئیت `OK (170 tests, 1096 assertions)` شد.
+
+**یک شکستِ واقعیِ خودِ گارد، ثبت‌شده چون اتفاق افتاد (قاعدهٔ ۶):** پس از نوشتنِ همین بند، گاردِ ۲ روی **خودِ همین سند** قرمز شد — سلولِ شاهدِ M5a درست همان الگویی را می‌ساخت که گارد جست‌وجو می‌کند: واژۀ `floor` و بلافاصله بعدش عددِ کفِ پوشش با علامتِ درصد. راه‌حلِ انتخاب‌شده **واضح‌کردنِ عبارتِ شاهد** بود نه شل‌کردنِ گارد: عددِ آن سلول به شکلِ `94.00 percent` نوشته شد و دلیلِ آن همین‌جاست. نقصِ الگو در یک سندِ شواهد، به‌ازایِ اینکه گارد بتواند کِج‌شدنِ واقعیِ یک سندِ راهنما را بگیرد، قیمتِ قابلِ قبولی است — و اگر روزی سندِ راهنما واقعاً چنین بنویسد، همین گارد با همین پیام قرمز می‌شود (M5a دقیقاً همین را ثابت کرد).
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** پنج گاردِ نو در برابرِ ادعاهای اصلاح‌شده سبز باشند · **Actual:** `OK (170 tests, 1096 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+**گیت‌های محلی، هر پنج مورد:** `phpunit` `OK (170 tests, 1096 assertions)` · `phpcs` `exit=0` · `phpstan` `[OK] No errors` · `php -l` `exit=0` · `composer validate` معتبر.
+
+**بازگردانی:** `wp-content` دست‌نخورده است (`git diff --stat -- wp-content` خالی)؛ بازگردانیِ این PR با `git revert` روی squash آن.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

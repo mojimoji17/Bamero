@@ -862,6 +862,43 @@ final class DocsIntegrityTest extends TestCase {
 				$highest
 			)
 		);
+
+		// The same defect, one shape over: a document that points at "the most
+		// recent pass" names an evidence id, and that id has to be the newest
+		// one. docs/RELEASE-GATES.md's header carried T-028 while T-029 was
+		// already written, and nothing read that sentence - it is a pointer
+		// exactly like RUNBOOK's range, so it gets exactly the same check,
+		// applied to every document rather than to this one file.
+		$pointer_pattern = '/most recent pass is.{0,80}?T-(\d{3})/i';
+		$pointer_count   = 0;
+
+		foreach ( $this->markdown_files() as $absolute ) {
+			$text = file_get_contents( $absolute );
+			$this->assertIsString( $text );
+
+			if ( ! preg_match( $pointer_pattern, $text, $pointer_match ) ) {
+				continue;
+			}
+
+			++$pointer_count;
+
+			$this->assertSame(
+				$highest,
+				(int) $pointer_match[1],
+				sprintf(
+					'%s points at "the most recent pass" T-%s, but docs/TEST-EVIDENCE.md now runs to T-%03d. A stale pointer is the same defect as a stale range: it tells a reader the record ends before it does.',
+					str_replace( self::$root . '/', '', $absolute ),
+					$pointer_match[1],
+					$highest
+				)
+			);
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$pointer_count,
+			'No document points at "the most recent pass" any more - either the pointer sentence was removed (fine, but then this half of the guard is dead and should be re-derived) or it was reworded and no longer matches the pattern this guard reads.'
+		);
 	}
 
 	/**
@@ -1203,6 +1240,151 @@ final class DocsIntegrityTest extends TestCase {
 			0,
 			$documents,
 			'No document mentions `composer check` any more - the structure this guard reads has changed, so it is no longer protecting anything.'
+		);
+	}
+
+	/**
+	 * The amount-reconciliation gap must be disclosed exactly as long as the
+	 * code does not reconcile it.
+	 *
+	 * `handle_callback()` marks an order paid on `verify_succeeded()` alone -
+	 * the verify response's `result` - and never compares the amount Zibal
+	 * settled with the order total. That is a real defence-in-depth gap, and
+	 * fixing it is an `AGENTS.md` §5 payment-integration change, so it is
+	 * recorded instead of implemented. A record that nobody enforces is a
+	 * record that quietly disappears, which is the same defect shape as the
+	 * two gaps SECURITY.md listed as open after PR #32 had already closed
+	 * them.
+	 *
+	 * Derived from the code, both ways: the trigger is reading `amount` *out
+	 * of the verify response* (`$response['amount']` or
+	 * `response_int( $response, 'amount' )`), not merely the word "amount"
+	 * appearing in the file - `$order['amount']` is the order's own total and
+	 * is not reconciliation. When the code gains the comparison the docs must
+	 * stop calling it a gap; while it lacks it, both documents must carry it.
+	 *
+	 * Input:    PaymentProcessor.php's handle_callback body, SECURITY.md's gap
+	 *           list, docs/RELEASE-GATES.md's owner-decision section
+	 * Action:   decide whether the response amount is read, then check both
+	 *           documents agree with that answer
+	 * Expected: disclosure present while unreconciled, absent once reconciled
+	 * Actual:   see assertions below
+	 */
+	public function test_amount_reconciliation_gap_is_disclosed_while_the_code_does_not_reconcile(): void {
+		$source = file_get_contents( self::$root . '/wp-content/plugins/bamero-zibal/includes/PaymentProcessor.php' );
+		$this->assertIsString( $source );
+
+		$position = strpos( $source, 'function handle_callback' );
+		$this->assertNotFalse(
+			$position,
+			'PaymentProcessor.php no longer declares handle_callback() - the structure this guard reads has changed.'
+		);
+
+		$body = substr( $source, (int) $position );
+
+		$this->assertStringContainsString(
+			'verify_succeeded',
+			$body,
+			'handle_callback() no longer calls verify_succeeded() - if the payment decision moved, this guard has to be re-derived rather than left pointing at the old place.'
+		);
+
+		$reads_response_amount = (bool) preg_match(
+			'/\$response\s*\[\s*[\'"]amount[\'"]\s*\]|response_int\(\s*\$response\s*,\s*[\'"]amount[\'"]\s*\)/',
+			$body
+		);
+
+		$security       = $this->read( 'SECURITY.md' );
+		$backlog        = $this->read( 'docs/RELEASE-GATES.md' );
+		$marker         = '**Amount not reconciled on verify**';
+		$backlog_marker = 'Payment amount reconciliation on verify';
+
+		if ( $reads_response_amount ) {
+			$this->assertStringNotContainsString(
+				$marker,
+				$security,
+				'handle_callback() now reads the amount out of the verify response, so the gap is closed - SECURITY.md must stop listing it as an open gap. A fixed gap reported as open is the same defect as L-05 in the other direction.'
+			);
+			$this->assertStringNotContainsString(
+				'never compares the amount Zibal settled',
+				$backlog,
+				'docs/RELEASE-GATES.md still says the settled amount is never compared, but handle_callback() now reads it from the verify response. Update or retire the sentence rather than leave it stale.'
+			);
+
+			return;
+		}
+
+		$this->assertStringContainsString(
+			$marker,
+			$security,
+			'handle_callback() decides on verify_succeeded() alone and never reads the settled amount, so SECURITY.md must carry this gap - an unrecorded payment-integration gap is how a "known" issue becomes an unknown one.'
+		);
+		$this->assertStringContainsString(
+			$backlog_marker,
+			$backlog,
+			'handle_callback() does not reconcile the settled amount, so docs/RELEASE-GATES.md must record it under *Requires owner decision* - it cannot be implemented without AGENTS.md §5 approval, and an unlisted blocker is invisible to the owner.'
+		);
+	}
+
+	/**
+	 * SECURITY.md must not claim an absence the code no longer has.
+	 *
+	 * The server-side pricing bullet says this repository reads **no**
+	 * `$_POST`/`$_REQUEST` at all. That was measured, not assumed: the only
+	 * superglobals under `wp-content/` are two `$_GET` keys on the gateway
+	 * return (both `absint( wp_unslash( … ) )`) and `$_SERVER['REMOTE_ADDR']`.
+	 *
+	 * The claim is checked in both directions, because both failures matter:
+	 * while nothing reads them, the absence is a security property worth
+	 * stating (it is what stops a client-supplied price reaching a Zibal
+	 * amount); the moment something does read them, the same sentence becomes
+	 * a false statement in the file a reviewer trusts most.
+	 *
+	 * Input:    every PHP file under wp-content, and SECURITY.md
+	 * Action:   look for $_POST/$_REQUEST in the code, compare with the claim
+	 * Expected: claim present iff the code still reads neither
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_superglobal_absence_claim_matches_the_code(): void {
+		$reads_request_input = false;
+		$files               = 0;
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root . '/wp-content', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			++$files;
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+
+			if ( str_contains( $contents, '$_POST' ) || str_contains( $contents, '$_REQUEST' ) ) {
+				$reads_request_input = true;
+			}
+		}
+
+		$this->assertGreaterThan( 0, $files, 'No PHP files were found under wp-content - the structure this guard reads has changed.' );
+
+		$security = $this->read( 'SECURITY.md' );
+		$claim    = 'reads **no** `$_POST`/`$_REQUEST` at all';
+
+		if ( $reads_request_input ) {
+			$this->assertStringNotContainsString(
+				$claim,
+				$security,
+				'Something under wp-content now reads $_POST or $_REQUEST, so SECURITY.md\'s "reads no $_POST/$_REQUEST at all" is false. Either route the input through sanitisation and rewrite the bullet to say what is read, or remove the read - do not leave an absolute absence claim over code that reads request input.'
+			);
+
+			return;
+		}
+
+		$this->assertStringContainsString(
+			$claim,
+			$security,
+			'Nothing under wp-content reads $_POST or $_REQUEST, which is a security property of this codebase (no client-supplied price, discount or tax can reach a Zibal amount) - SECURITY.md must state it while it is true.'
 		);
 	}
 

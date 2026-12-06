@@ -119,6 +119,28 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #37 — the payment-amount gap was nowhere, and the pricing claim was
+  unproven.** `PaymentProcessor::handle_callback()` marks an order paid on
+  `verify_succeeded()` alone and never compares the amount Zibal settled with
+  the order total; that is an `AGENTS.md` §5 payment-integration change, so it
+  is **recorded, not implemented** — now in `docs/RELEASE-GATES.md` under
+  *Requires owner decision* and in `SECURITY.md` under *Known security gaps*,
+  with the honest severity (defence in depth, not an open door: the amount is
+  fixed server-side from `$order->get_total()`, `trackId` binds the callback,
+  `verify` is server-to-server) and the `UNKNOWN` about whether a *successful*
+  verify response even carries an `amount` — the official docs could not be
+  read this session (`webfetch` timeout, `websearch` HTTP 402), so nothing is
+  claimed about a response shape nobody has observed. Backend pricing is now
+  **measured instead of asserted**: zero `$_POST`/`$_REQUEST`/`$_COOKIE`/
+  `$_FILES` reads under `wp-content/`, `WooOrderGatewayAdapter` reads
+  `$order->get_total()`/`get_currency()` server-side, `RialConverter::to_rial()`
+  throws on anything but IRR/IRT and on non-positive amounts. Three two-way
+  guards keep each side honest (`test_amount_reconciliation_gap_is_disclosed_…`,
+  `test_security_md_superglobal_absence_claim_matches_the_code`, and a
+  "most recent pass" pointer check added to the evidence-range guard after this
+  PR's own header was found pointing at T-028 while T-029 already existed).
+  Ten mutations, each verified to apply exactly once (M6–M10) — evidence
+  **T-029**.
 
 - **PR #36 — six present-tense claims re-audited across four documents, plus a
   repeatable repository security audit (five derived guards, six mutations).**

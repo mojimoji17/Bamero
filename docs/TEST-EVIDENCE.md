@@ -986,6 +986,63 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** `wp-content` دست‌نخورده است (`git diff --stat -- wp-content` خالی)؛ بازگردانیِ این PR با `git revert` روی squash آن.
 
+## T-029 — اثباتِ قیمت‌گذاریِ سمتِ سرور + ثبتِ شکافِ تطبیقِ مبلغِ پرداخت (دو گاردِ دوسویه، چهار جهش)
+
+**چرا (قاعدهٔ ۶ + خواستهٔ هدف):** هدف می‌گوید «قیمت، تخفیف، مالیات و اعتبارِ پرداخت باید از سمتِ سرور اعمال شود». این ادعا یا **اندازه‌گیری** می‌شود یا نباید نوشته شود. هم‌زمان، خواندنِ دوبارهٔ `handle_callback()` یک **شکافِ واقعیِ پرداخت** را نشان داد که تا امروز در هیچ سندی نبود: مبلغِ تسویه‌شده هرگز با مبلغِ سفارش مقایسه نمی‌شود.
+
+**Input:** `grep -rn '\$_POST\|\$_REQUEST\|\$_GET\|\$_COOKIE\|\$_FILES' wp-content` · خواندنِ `WooOrderGatewayAdapter.php`، `RialConverter.php`، `PaymentProcessor.php` · `php vendor/bin/phpunit --filter 'RialConverter|WooOrderGatewayAdapter|PaymentProcessor'` · `webfetch` به مستنداتِ زیبال (ناموفق).
+**Action:** مقابلهٔ هر ادعای *سمتِ سرور بودنِ قیمت* با کد؛ ثبتِ شکافِ تطبیقِ مبلغ در دو سند + دو گاردِ دوسویه.
+**Expected:** (الف) هیچ ورودیِ کلاینتی به مبلغِ Zibal نرسد و این با خروجی اثبات شود؛ (ب) شکافِ تطبیقِ مبلغ — که پشتِ تأییدِ `AGENTS.md` §5 است — **ثبت** شود نه پیاده‌سازی.
+**Actual:** (الف) تأیید شد؛ (ب) در `docs/RELEASE-GATES.md` (بخش *Requires owner decision*) و `SECURITY.md` (بخش *Known security gaps*) ثبت شد؛ هیچ تغییری در کدِ پرداخت ایجاد نشد.
+**Evidence:** جدولِ زیر + جدولِ جهش‌ها + `php vendor/bin/phpunit`.
+
+### الف) قیمت/تخفیف/مالیات — اندازه‌گیری روی کد (2026-12-06)
+
+| بررسی | Input | Actual | نتیجه |
+|---|---|---|---|
+| خواندنِ ورودیِ request در کلِ `wp-content/` | `grep -rn '\$_POST\|\$_REQUEST\|\$_GET\|\$_COOKIE\|\$_FILES' wp-content` | **فقط ۳ مورد، همه در `ZibalGateway.php`:** `$_GET['order_id']` و `$_GET['trackId']` (هر دو `absint( wp_unslash( … ) )`) و `$_SERVER['REMOTE_ADDR']` (`sanitize_text_field( wp_unslash( … ) )`، عمداً نه `X-Forwarded-For`) | `$_POST`/`$_REQUEST`/`$_COOKIE`/`$_FILES` = **صفر** → هیچ قیمت/تخفیف/مالیاتِ کلاینتی وجود ندارد که بخواهد اعمال شود |
+| منبعِ مبلغِ تراکنش | `WooOrderGatewayAdapter::get_order_summary()` | `'amount' => $order->get_total()` و `'currency' => $order->get_currency()` — خواندنِ **سروری** از خودِ سفارش | سمتِ سرور ✅ |
+| اعتبارِ مبلغ قبل از ساختِ درخواست | `RialConverter::to_rial()` | `Unsupported currency` برای هر چیز جز IRR/IRT · `Amount must be numeric` · `Amount must be greater than zero` · برگشتِ نامعتبرِ تبدیل‌شده هم exception | یک مبلغِ خراب اصلاً نمی‌تواند به درخواستِ Zibal تبدیل شود |
+| مسیرِ پرداخت | `PaymentProcessor::start_payment()` | `RialConverter::to_rial( $order['amount'], $order['currency'] )` — همان سفارش، نه request | سمتِ سرور ✅ |
+| سوئیتِ مرتبط | `php vendor/bin/phpunit --filter 'RialConverter\|WooOrderGatewayAdapter\|PaymentProcessor'` | `OK (35 tests, 73 assertions)` | خروجیِ مستقیم |
+
+**نتیجه:** قیمت، تخفیف و مالیات **همین حالا از سمتِ سرور اعمال می‌شوند** — توسطِ همین مخزن و WooCommerce core. پس «اعمالِ سمتِ سرورِ قیمت» یک کارِ باز نیست؛ یک **ویژگیِ اثبات‌شده** است و حالا با گاردِ زیر نگه‌داشته می‌شود.
+
+### ب) شکافِ ثبت‌شده: تطبیقِ مبلغِ verify
+
+**اندازه‌گیری روی کد (نه استدلال):** بدنهٔ `handle_callback()` از `function handle_callback` تا انتهای فایل = ۱۶۴۶ نویسه · `verify_succeeded` صدا زده می‌شود: **بله** · `refNumber` خوانده می‌شود: **بله** · کلید `amount` از پاسخ: **خیر** (`mentions_amount_key=NO`).
+
+یعنی سفارش وقتی «پرداخت‌شده» علامت می‌خورد که *تراکنش* توسط Zibal تأیید شده باشد (`result` 100/201)، و مبلغی که Zibal تسویه کرده هیچ‌جا با `$order->get_total()` مقایسه نمی‌شود. **طبق `AGENTS.md` §5 این یک تغییرِ پرداختی است → تأییدِ مالک لازم دارد، پس ثبت شد و اجرا نشد.** (همان رویه‌ای که برای M-06 رعایت شد.)
+
+**صادقانه دربارهٔ شدتِ خطر (برای اینکه بزرگ‌نمایی نشود):** مبلغِ فرستاده‌شده به Zibal در `start_payment()` از سفارشِ سروری ثابت می‌شود، `trackId` کالبک را به همان سفارش گره می‌زند، و `verify` سروربه‌سرور است. پس این ** defence in depth ** در برابرِ تراکنشِ تسویه‌شده به مبلغِ *دیگری* است، نه یک درِ باز.
+
+**`UNKNOWN` — و چرا `webfetch` انجام نشد:** آیا پاسخِ *موفقِ* `/v1/verify` اصلاً فیلد `amount` دارد؟ تنها پاسخ‌های واقعیِ ثبت‌شده در این مخزن یک **inquiry** است (`amount: 150000` دارد — T-003) و یک **verifyِ ناموفق** (`{"message":"transaction failed","result":202}` — T-002). تلاش برای خواندنِ مستنداتِ رسمی زیبال همین اجرا انجام شد و **شکست خورد**: `webfetch https://help.zibal.ir/api/verify` → `Request timed out`؛ `websearch` → `HTTP 402`. طبقِ قاعدهٔ «بدونِ منبعِ معتبر، بدونِ عملیات»، **هیچ ادعایی دربارهٔ شکلِ پاسخِ موفق نوشته نشد** و همان `UNKNOWN` ماند. برای مشاهدهٔ آن پاسخ، یک تراکنشِ پرداخت‌شده لازم است که خودش نیازمندِ مجوزِ مالک است.
+
+### دو گاردِ جدید (هر دو **دوسویه**)
+
+| گارد | از کجا مشتق می‌شود | جهتِ اول | جهتِ دوم |
+|---|---|---|---|
+| `test_amount_reconciliation_gap_is_disclosed_while_the_code_does_not_reconcile` | خواندنِ `amount` **از پاسخِ verify** داخلِ بدنهٔ `handle_callback()` (`$response['amount']` یا `response_int( $response, 'amount' )`) — نه صرفِ وجودِ واژۀ `amount`، چون `$order['amount']` مبلغِ خودِ سفارش است | کد مقایسه ندارد → هر دو سند باید شکاف را داشته باشند | کد مقایسه گرفت → هر دو سند باید ادّعای «هرگز مقایسه نمی‌کند» را حذف کنند |
+| `test_security_md_superglobal_absence_claim_matches_the_code` | وجودِ `$_POST`/`$_REQUEST` در هر فایلِ PHP زیرِ `wp-content/` | نخواندنِ هیچ‌کدام → جملهٔ «reads **no** …» باید باشد | خواندنِ هر کدام → همان جمله باید **حذف** شود، چون مطلقِ «هیچ» دیگر درست نیست |
+
+### چهار جهش (هر کدام **دقیقاً یک بار** اعمال شد — شمارشِ الگو قبل از اجرا)
+
+| جهش | خروجی |
+|---|---|
+| M6 — اضافه‌کردنِ `$settled = $response["amount"] ?? null;` به `handle_callback()` (کد مقایسه را «شبیه‌سازی» می‌کند) | `test_amount_reconciliation_gap_is_disclosed_while_the_code_does_not_reconcile` قرمز: `does not contain "**Amount not reconciled on verify**"` — یعنی **گارد به جهتِ دوم برگشت** و ادّعای کهنه را گرفت · `Failures: 1` |
+| M7 — تغییرِ نشانگرِ `**Amount not reconciled on verify**` در `SECURITY.md` | همان گارد قرمز با پیامِ خودش: `handle_callback() decides on verify_succeeded() alone … SECURITY.md must carry this gap` · `Failures: 1` |
+| M8 — حذفِ عبارتِ `reads **no** \`$_POST\`/\`$_REQUEST\` at all` از `SECURITY.md` | `test_security_md_superglobal_absence_claim_matches_the_code` قرمز: `Nothing under wp-content reads $_POST or $_REQUEST … SECURITY.md must state it while it is true` · `Failures: 1` |
+| M9 — افزودنِ یک خواندنِ واقعیِ `$_POST` به `wp-content/themes/bamero/functions.php` | همان گارد **به جهتِ دوم برگشت** و قرمز شد: `Something under wp-content now reads $_POST or $_REQUEST, so SECURITY.md's "reads no $_POST/$_REQUEST at all" is false` · `Failures: 1` |
+| M10 — برگرداندنِ اشاره‌گرِ «most recent pass» در `docs/RELEASE-GATES.md` از `T-029` به `T-028` (همان نقصِ که همین PR پیدا و رفعش کرد) | `test_runbook_evidence_range_ends_at_the_newest_evidence_id` قرمز با پیامِ خودش: `docs/RELEASE-GATES.md points at "the most recent pass" T-028, but docs/TEST-EVIDENCE.md now runs to T-029` · `Failures: 1` — یعنی **اشاره‌گرِ کهنه دیگر بی‌صدا نمی‌ماند** |
+
+خروجیِ کامل: `mut37.log` و `mut37b.log`. پس از بازگردانیِ هر چهار جهش، `git status --porcelain` فقط `SECURITY.md`، `docs/RELEASE-GATES.md` و `tests/Unit/DocsIntegrityTest.php` را نشان داد و سوئیت `OK (172 tests, 1131 assertions)` شد.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** دو گاردِ نو در برابرِ وضعیتِ اصلاح‌شده سبز باشند · **Actual:** `OK (172 tests, 1131 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی):** `phpunit` `OK (172 tests, 1131 assertions)` · `phpcs` `exit=0` (سه هشدارِ هم‌ترازیِ اول با `phpcbf` اصلاح شد) · `phpstan` `exit=0` · `php -l` `exit=0` · `composer validate` `exit=0`.
+
+**بازگردانی:** `git revert` روی squash این PR. کدِ پرداخت (`wp-content/plugins/bamero-zibal/`) در این PR **اصلاً تغییر نکرده** — فقط سند + تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

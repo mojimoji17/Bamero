@@ -76,7 +76,9 @@ section). Every claim in this file is now checked rather than remembered.
   deliberately not hard-failed — see backlog **M-02**.
 - **Callback parameters are never trusted alone.** `handle_callback()`
   re-verifies with Zibal's `/v1/verify` server-to-server before marking an
-  order paid.
+  order paid. **What it does *not* check:** that the amount Zibal verified
+  equals the order total — see *Amount not reconciled on verify* in the gap
+  list below.
 - **Server-side pricing.** The charged amount is read from the order
   (`$order->get_total()`) inside `PaymentProcessor::start_payment()` — never
   from a request. This repository reads **no** `$_POST`/`$_REQUEST` at all
@@ -130,6 +132,23 @@ file does not read as more complete than it is:
   recorded under "Zibal payment security" above; it is not a gap any more.*
 - **M-06** — `inquiry()` / `inquiry_is_paid()` are implemented and tested but
   never wired: there is no reconciliation job for orders paid out of band.
+- **Amount not reconciled on verify** — `PaymentProcessor::handle_callback()`
+  marks an order paid when `ZibalClient::verify_succeeded()` says the
+  *transaction* verified (`result` 100/201); the amount Zibal actually settled
+  is never compared with the order total. **Recorded, deliberately not
+  fixed:** implementing it is an `AGENTS.md` §5 payment-integration change and
+  needs owner approval first (`docs/RELEASE-GATES.md`, *Requires owner
+  decision*). **Not a client-trust hole, stated honestly:** the amount handed
+  to Zibal was fixed server-side from `$order->get_total()` in
+  `start_payment()`, `trackId` binds the callback to that order, and
+  `verify` is server-to-server — so this is defence in depth against a
+  transaction settled for some *other* amount, not an open door.
+  **UNKNOWN:** whether Zibal's *successful* `/v1/verify` response even carries
+  an `amount` field. The only real responses captured in this repository are
+  an inquiry (which does carry `amount`: `docs/TEST-EVIDENCE.md` T-003) and a
+  *failed* verify (`{"message":"transaction failed","result":202}`, T-002) —
+  a successful verify needs a paid transaction, and no real payment has been
+  authorised.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s
   performance target.
 - **H-03** — `main` has no required status checks and no required approving

@@ -46,7 +46,7 @@ section). Every claim in this file is now checked rather than remembered.
   `wc_add_notice()` with literal translated strings, and admin settings fields
   are rendered by WooCommerce's `WC_Settings_API`. The *theme* — inside this
   document's stated scope, see "Scope of this document" above — **does** print
-  HTML, in the five `wp-content/themes/bamero/patterns/*.php` files, and every
+  HTML, in the three `wp-content/themes/bamero/patterns/*.php` files, and every
   one of them escapes per context (`esc_html__` for text; `esc_attr__` for the
   two block-attribute strings in `404.php`, where an apostrophe would break the
   JSON the block parser reads). That property is asserted, not remembered, by
@@ -79,9 +79,10 @@ section). Every claim in this file is now checked rather than remembered.
   order paid. **What it does *not* check:** that the amount Zibal verified
   equals the order total — see *Amount not reconciled on verify* in the gap
   list below.
-- **Server-side pricing.** The charged amount is read from the order
-  (`$order->get_total()`) inside `PaymentProcessor::start_payment()` — never
-  from a request. This repository reads **no** `$_POST`/`$_REQUEST` at all
+- **Server-side pricing.** The charged amount is read from the order —
+  `$order->get_total()` in `WooOrderGatewayAdapter::get_order_summary()` —
+  and reaches `PaymentProcessor::start_payment()` as `$order['amount']`;
+  never from a request. This repository reads **no** `$_POST`/`$_REQUEST` at all
   (the only superglobals touched are `$_GET` on the gateway return and
   `$_SERVER['REMOTE_ADDR']`), so no client-supplied price, discount or tax can
   reach a Zibal amount. The cart, tax and shipping maths is WooCommerce core's
@@ -139,9 +140,11 @@ file does not read as more complete than it is:
   fixed:** implementing it is an `AGENTS.md` §5 payment-integration change and
   needs owner approval first (`docs/RELEASE-GATES.md`, *Requires owner
   decision*). **Not a client-trust hole, stated honestly:** the amount handed
-  to Zibal was fixed server-side from `$order->get_total()` in
-  `start_payment()`, `trackId` binds the callback to that order, and
-  `verify` is server-to-server — so this is defence in depth against a
+  to Zibal was fixed server-side — `$order->get_total()` is read in
+  `WooOrderGatewayAdapter::get_order_summary()` and reaches
+  `PaymentProcessor::start_payment()` as `$order['amount']`, never from a
+  request. `trackId` binds the callback to that order, and `verify` is
+  server-to-server — so this is defence in depth against a
   transaction settled for some *other* amount, not an open door.
   **Answered from Zibal's own integration, not guessed (2026-12-07).**
   Zibal's official WooCommerce plugin completes a payment only on

@@ -63,6 +63,35 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #41 — `SECURITY.md` re-audited line by line against the code, and two of
+  its claims were false.** The file says *"Every claim in this file is now
+  checked rather than remembered"*, so both were fixed rather than left:
+  (1) it said the theme prints *"in the **five**
+  `wp-content/themes/bamero/patterns/*.php` files"* while that directory holds
+  **three** (six `echo` calls across them — `esc_html__` four, `esc_attr__`
+  two); the guard that already audits that bullet only checked that the
+  *directory* was named and never counted the files, so the wrong inventory
+  passed. (2) It said the charged amount was read from the order *"inside
+  `PaymentProcessor::start_payment()`"* — twice — while `$order->get_total()`
+  appears exactly **once** under `wp-content/`, in
+  `WooOrderGatewayAdapter::get_order_summary()`; `start_payment()` only ever
+  sees `$order['amount']` out of the summary that port returned.
+  `docs/RELEASE-GATES.md` and the T-029 evidence row already named the
+  adapter, so `SECURITY.md` was the single document sending a reader to the
+  wrong function to audit. **The security properties themselves were true
+  either way** (server-side, never from a request) — which is why the wrong
+  call site survived — and no code changed. Two two-way guards were added
+  (`test_security_md_pattern_file_count_matches_the_filesystem` derives its
+  count word *and* its path from SECURITY's own sentence and counts only the
+  printing files there;
+  `test_security_md_attributes_the_order_total_read_to_the_function_that_makes_it`
+  resolves the call site from the code, requires **both** `$order->get_total()`
+  mentions in SECURITY.md to name that class::method, and requires the T-029
+  row to name it too), with six mutations M26–M31 all verified to apply
+  exactly once — including one that adds a fourth printing pattern file and
+  one that edits the code, so neither direction is checked against the other
+  alone. Evidence **T-033**.
+
 - **PR #40 — two `UNKNOWN`s about what Zibal's API sends were answerable from Zibal's own integration all along.**
   `SECURITY.md` and `docs/RELEASE-GATES.md` both recorded that it was unknown
   whether a *successful* `/v1/verify` response carries an `amount` field, and

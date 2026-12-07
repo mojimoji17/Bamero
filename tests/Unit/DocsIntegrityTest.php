@@ -1526,6 +1526,191 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * CI must audit its locked dependencies, and must not be able to opt out.
+	 *
+	 * Nothing in this repository scanned dependencies for advisories until
+	 * this job: `composer audit` was a manual command, and Dependabot's
+	 * security updates are disabled at the repository level (backlog H-03, an
+	 * owner decision), so a vulnerable package could have sat in `composer.lock`
+	 * indefinitely without any signal. Composer documents the contract this
+	 * job relies on - `composer audit` returns 0 for no issues and 1 when it
+	 * finds packages matching dependency policies
+	 * (https://getcomposer.org/doc/03-cli.md#audit) - and both directions were
+	 * executed before the job was added: a clean lock exited 0, and a lock
+	 * forced to hold guzzlehttp/guzzle 6.5.5 exited 1 with 18 advisories.
+	 *
+	 * The guard cannot re-run Composer (tests do not reach the network), so
+	 * it checks the two things that decide whether the control is real: the
+	 * invocation exists, and the flags that would neuter it do not. Both
+	 * weakening flags are named denylists rather than an allowlist of blessed
+	 * flags, so a new option added to the command is *not* silently permitted -
+	 * this guard only blocks the ones known to turn a finding into a pass.
+	 *
+	 * Input:    .github/workflows/ci.yml parsed as YAML
+	 * Action:   find the run lines invoking composer audit, reject weakening
+	 *           flags, require one invocation to exist
+	 * Expected: at least one invocation, none carrying --ignore-unreachable
+	 *           or --ignore-severity
+	 * Actual:   see assertions below
+	 */
+	public function test_ci_workflow_runs_a_dependency_audit(): void {
+		$workflow = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/.github/workflows/ci.yml' );
+
+		$this->assertIsArray( $workflow );
+		$this->assertArrayHasKey( 'jobs', $workflow );
+		$this->assertIsArray( $workflow['jobs'] );
+
+		$invocations = array();
+
+		foreach ( $workflow['jobs'] as $job_key => $job ) {
+			$this->assertIsArray( $job );
+			$this->assertArrayHasKey( 'steps', $job, "CI job '$job_key' has no steps." );
+
+			foreach ( $job['steps'] as $step ) {
+				$this->assertIsArray( $step );
+
+				if ( ! isset( $step['run'] ) || ! is_string( $step['run'] ) ) {
+					continue;
+				}
+
+				if ( str_contains( $step['run'], 'composer audit' ) ) {
+					$invocations[ $job_key ] = $step['run'];
+				}
+			}
+		}
+
+		$this->assertNotEmpty(
+			$invocations,
+			'No CI job runs `composer audit`, so nothing checks composer.lock against security advisories on a push or a pull request. With Dependabot security updates disabled (H-03) this is the only automated dependency-vulnerability signal the repository has - removing it leaves a known-vulnerable package with no reporter.'
+		);
+
+		foreach ( $invocations as $job_key => $command ) {
+			foreach ( array( '--ignore-unreachable', '--ignore-severity' ) as $weakening ) {
+				$this->assertStringNotContainsString(
+					$weakening,
+					$command,
+					"CI job '$job_key' runs `composer audit` with `$weakening`. That flag makes the audit pass when it cannot reach the advisory database (or when an advisory is filtered out), so the control can no longer fail - a green run would then mean 'not checked', not 'clean'."
+				);
+			}
+		}
+	}
+
+	/**
+	 * RUNBOOK's claims about how many jobs CI runs must match the workflow.
+	 *
+	 * `docs/RUNBOOK.md` told a reader to get "All five CI jobs green" while the
+	 * workflow had five; a sixth job was added without the sentence moving, and
+	 * the deploy checklist would have sent someone looking for a run that never
+	 * exists. The same drift had already happened once in the other direction:
+	 * RUNBOOK placed `composer check` above "CI runs the same five jobs", which
+	 * read as an equivalence between four local gates and five CI jobs.
+	 *
+	 * Derived from the workflow, not from a blessed number: the count comes
+	 * from ci.yml's job keys, the names from its `name:` values, and RUNBOOK is
+	 * read for both the spelled-out count and the table that lists the jobs.
+	 * `docs/CHANGELOG.md` and `docs/TEST-EVIDENCE.md` also contain "five jobs"
+	 * but are excluded deliberately - they record what CI looked like at some
+	 * past PR, and rewriting history to match the present would be the defect,
+	 * not the fix. RUNBOOK is the operational document, so it alone is held to
+	 * the present tense.
+	 *
+	 * Input:    .github/workflows/ci.yml, docs/RUNBOOK.md
+	 * Action:   count jobs and read their names; compare every spelled-out
+	 *           "N jobs" claim and the CI table against that
+	 * Expected: every claim says six and the table lists exactly the jobs
+	 * Actual:   see assertions below
+	 */
+	public function test_runbook_job_claims_match_the_workflow(): void {
+		$workflow = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/.github/workflows/ci.yml' );
+
+		$this->assertIsArray( $workflow );
+		$this->assertArrayHasKey( 'jobs', $workflow );
+
+		$job_names = array();
+		foreach ( array_keys( $workflow['jobs'] ) as $key ) {
+			$job_names[] = (string) $workflow['jobs'][ $key ]['name'];
+		}
+		$this->assertNotEmpty( $job_names, 'The workflow declares no jobs, so this guard has nothing to compare RUNBOOK against.' );
+
+		$runbook = $this->read( 'docs/RUNBOOK.md' );
+
+		$number_words = array(
+			'zero'   => 0,
+			'one'    => 1,
+			'two'    => 2,
+			'three'  => 3,
+			'four'   => 4,
+			'five'   => 5,
+			'six'    => 6,
+			'seven'  => 7,
+			'eight'  => 8,
+			'nine'   => 9,
+			'ten'    => 10,
+			'eleven' => 11,
+			'twelve' => 12,
+		);
+
+		preg_match_all( '/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:CI\s+)?jobs\b/i', $runbook, $claims );
+		$actual = count( $job_names );
+
+		$this->assertNotEmpty(
+			$claims[1],
+			'docs/RUNBOOK.md no longer states how many jobs CI runs - either the sentences were reworded beyond this pattern, in which case the guard needs re-deriving, or the deploy checklist no longer tells a reader what a green run looks like.'
+		);
+
+		foreach ( $claims[1] as $word ) {
+			$this->assertSame(
+				$actual,
+				$number_words[ strtolower( $word ) ],
+				sprintf(
+					'docs/RUNBOOK.md says CI runs %s job(s) but .github/workflows/ci.yml declares %d (%s). A deploy checklist pointing at the wrong number of jobs sends a reader either to stop early or to look for a run that will never exist.',
+					$word,
+					$actual,
+					implode( ', ', $job_names )
+				)
+			);
+		}
+
+		// The table under "CI runs those N jobs" must list the same jobs, not
+		// merely the right number of them: six rows of the wrong six jobs
+		// would satisfy a count and still mislead.
+		$this->assertMatchesRegularExpression(
+			'/CI runs those \w+ jobs on every push and every pull request:/',
+			$runbook,
+			'docs/RUNBOOK.md no longer introduces its CI job table with the sentence this guard reads - the structure has changed and the guard must be re-derived rather than left pointing at text that is gone.'
+		);
+
+		preg_match(
+			'/CI runs those \w+ jobs on every push and every pull request:\s*\n\n(\|.*?)(?=\n\n|\z)/s',
+			$runbook,
+			$table
+		);
+		$this->assertNotEmpty( $table, 'docs/RUNBOOK.md has no table immediately after its CI job sentence.' );
+
+		$listed = array();
+		foreach ( preg_split( '/\r?\n/', $table[1] ) as $line ) {
+			if ( preg_match( '/^\|\s*`([^`]+)`\s*\|/', trim( $line ), $cell ) ) {
+				// RUNBOOK writes the arrow as "→", the workflow as "->".
+				$listed[] = str_replace( '→', '->', $cell[1] );
+			}
+		}
+
+		sort( $listed );
+		$expected = $job_names;
+		sort( $expected );
+
+		$this->assertSame(
+			$expected,
+			$listed,
+			sprintf(
+				"docs/RUNBOOK.md's CI job table does not list the jobs .github/workflows/ci.yml runs. Documented: %s | Listed: %s",
+				implode( ', ', $expected ),
+				implode( ', ', $listed )
+			)
+		);
+	}
+
+	/**
 	 * Collapse every run of whitespace to a single space, for quote matching.
 	 *
 	 * A quotation in a wrapped Markdown line carries a newline plus its

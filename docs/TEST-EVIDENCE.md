@@ -1103,6 +1103,59 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 
 **بازگردانی:** `git revert` روی squash این PR. **کدِ اجرا (`wp-content/`) در این PR اصلاً تغییر نکرده** — فقط سند + تست.
 
+## T-031 — وابستگی‌ها هیچ‌جا بررسی نمی‌شدند؛ حالا CI شکست می‌دهد (شمارهٔ ۶)
+
+**چرا (قاعدهٔ ۶ + هدفِ «مدیریتِ وابستگی و آسیب‌پذیری»):** `composer audit` فقط یک دستورِ دستی بود و **هیچ اجرای خودکاری نداشت**؛ `dependabot_security_updates` هم در سطحِ مخزن **غیرفعال** است (H-03، تصمیمِ مالک). یعنی یک بستهٔ آسیب‌پذیر می‌توانست بی‌نهایت در `composer.lock` بماند بدونِ اینکه کسی خبردار شود. این تنها حلقهٔ قابلِ بستنِ بدونِ انسان بود.
+
+**Input:** `composer audit` محلی · `composer help audit` · `webfetch https://getcomposer.org/doc/03-cli.md` · پروبِ ایزوله در پوشهٔ موقت با فقط `composer.json` + `composer.lock` (بدون `vendor/`).
+**Action:** اثباتِ **هر دو جهتِ** قراردادِ exit code پیش از اضافه‌کردنِ job به CI، سپس افزودنِ job + دو گارد + چهار جهش.
+**Expected:** (الف) فرمان روی قفلِ تمیز exit 0 بدهد؛ (ب) روی قفلِ دارایِ آسیب‌پذیری exit 1 بدهد — وگرنه یک کنترلِ امنیتی اضافه می‌کردم که هرگز دیده‌نشده قرمز شود.
+**Actual:** **هر دو جهت اجرا و تأیید شد**؛ job + دو گارد + چهار جهش اضافه شد.
+**Evidence:** جدول‌های زیر + `mut39.log`.
+
+### الف) قراردادِ exit code — از منبعِ رسمی، سپس با اجرا
+
+| بررسی | Input | Actual |
+|---|---|---|
+| قراردادِ مستندشده | `webfetch https://getcomposer.org/doc/03-cli.md` (بخش `audit`) | نقلِ قولِ تحتِ‌اللفظی: *"returns the following exit codes based on the findings: **0 No issues; 1 Found packages matching dependency policies** or failed due to missing required packages."* |
+| جهتِ سبز (قفلِ تمیز) | پروب: فقط `composer.json` + `composer.lock`، **بدونِ `vendor/`** → `composer audit --locked --no-interaction` | `No security vulnerability advisories found.` · **`audit_exit=0`** — یعنی `--locked` بدونِ هیچ مرحلهٔ install کار می‌کند، پس job در CI نه cache می‌خواهد نه `composer install` |
+| جهتِ قرمز (قفلِ آلوده) | `composer update guzzlehttp/guzzle --no-install --no-blocking` (بستهٔ 6.5.5 با ۱۴ advisory) سپس همان فرمان | **`audit_exit=1`** همراهِ `Found 18 security vulnerability advisories affecting 2 packages` (`guzzlehttp/guzzle` + `guzzlehttp/psr7`، از جمله CVE-2022-31090/31091) |
+| پاک‌سازی | `rm -rf` پروب | پوشهٔ موقت حذف شد؛ **`composer.json` و `composer.lock` مخزن دست‌نخورده‌اند** |
+
+**کشفیِ جانبی که ثبت می‌شود:** همین تلاش نشان داد Composer **2.11.3** به‌صورتِ پیش‌فرض **advisory blocking** دارد — `composer require guzzlehttp/guzzle:6.5.5` بدونِ `--no-blocking` اصلاً resolve نشد و پیام داد که بسته *«affected by security advisories»* است. یعنی یک لایهٔ حفاظتیِ از قبلِ فعال هم وجود دارد (مانعِ *ورود*ِ بستهٔ آلوده به قفل)، و jobِ جدید لایهٔ *گزارش* روی قفلِ موجود است.
+
+### ب) job + دو گارد + چهار جهش
+
+jobِ جدید در `.github/workflows/ci.yml`: `Composer dependency audit (composer audit)` با `composer audit --locked --no-interaction`.
+
+**عمداً `--ignore-unreachable` گذاشته نشد.** آن فرمان وقتی دیتابیس advisory در دسترس نباشد رد می‌شود — یعنی **یک کنترلِ امنیتی که نمی‌تواند قرمز شود، چیزی هم گزارش نمی‌کند**. حالتِ fail-closed انتخاب شد: قطعِ شبکه = قرمز، نه سبزِ دروغین.
+
+| گارد | از کجا مشتق می‌شود | جهتِ اول | جهتِ دوم |
+|---|---|---|---|
+| `test_ci_workflow_runs_a_dependency_audit` | خواندنِ YAMLِ `ci.yml` و یافتنِ هر `run` حاویِ `composer audit` | بدونِ invocation → قرمز | invocation باید **بدونِ** `--ignore-unreachable` و `--ignore-severity` باشد (denylist، نه allowlist — گزینهٔ جدیدِ فرمان بی‌صدا مجاز نمی‌شود) |
+| `test_runbook_job_claims_match_the_workflow` | شمارشِ jobهای `ci.yml` + نامِ `name:` هایشان؛ سپس خواندنِ هر ادعای «N jobs» و جدولِ CI در `docs/RUNBOOK.md` | هر ادعایِ عددی باید با شمارشِ واقعی برابر باشد | جدول باید **دقیقاً همان** jobها را داشته باشد (نه فقط تعدادشان درست) — شش سطرِ شش شغلِ غلط هم قابلِ قبول نیست. فلشِ `→` در برابرِ `->` نرمال می‌شود. `CHANGELOG` و `TEST-EVIDENCE` **عمداً مستثنی**‌اند چون حالِ گذشته را ثبت می‌کنند و بازنویسیِ تاریخ عیب است، نه درمان |
+
+**چهار جهش (هر کدام دقیقاً یک بار — شمارشِ الگو پیش از اجرا):**
+
+| جهش | خروجی |
+|---|---|
+| M15 — حذفِ invocation: `run: composer audit …` → `run: composer validate …` | `test_ci_workflow_runs_a_dependency_audit` قرمز: `No CI job runs composer audit, so nothing checks composer.lock against security advisories …` · `Failures: 1` |
+| M16 — افزودنِ `--ignore-unreachable` به همان فرمان | همان گارد قرمز با پیامِ خودش: `runs composer audit with --ignore-unreachable. That flag makes the audit pass when it cannot reach the advisory database … a green run would then mean 'not checked', not 'clean'` · `Failures: 1` |
+| M17 — `CI runs those six jobs` → `five` در `docs/RUNBOOK.md` | `test_runbook_job_claims_match_the_workflow` قرمز با پیامِ خودش: `says CI runs five job(s) but .github/workflows/ci.yml declares 6 …` · `Failures: 1` |
+| M18 — سطرِ جدول: `` `PHPStan (level 6)` `` → `` `PHPStan (level 5)` `` | همان گارد، نیمهٔ جدولِ خودش قرمز: `CI job table does not list the jobs .github/workflows/ci.yml runs` · `Failures: 1` |
+
+خروجیِ کامل: `mut39.log`. پس از بازگردانیِ هر چهار جهش، `git status --porcelain` فقط چهار فایلِ موردنظر را نشان داد و سوئیت `OK (176 tests, 1248 assertions)` شد.
+
+### مرزِ صادقانهٔ این کنترل (برای اینکه بزرگ نشود)
+
+jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌دهد. WordPress core، افزونه‌ها و قالب‌هایِ این مخزن **با Composer مدیریت نمی‌شوند**، پس هیچ‌کدام اسکن نمی‌شوند — ابزارِ لازم (WPVulnDB/Wordfence یا معادل) در این مخزن نیست و نصبِ آن یک عملیاتِ بدونِ مرجعِ تأییدشده است. **`UNKNOWN`:** آیا چنین اسکنی برای این پروژه خواسته می‌شود.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای سوئیت · **Expected:** سبز · **Actual:** `OK (176 tests, 1248 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی):** `phpunit` `OK (176 tests, 1248 assertions)` · `phpcs` `exit=0` (۱۳ هشدارِ هم‌ترازیِ آرایه با `phpcbf` اصلاح شد) · `phpstan` `exit=0` · `php -l` `exit=0` · `composer validate` `exit=0`.
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط workflow + سند + تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.

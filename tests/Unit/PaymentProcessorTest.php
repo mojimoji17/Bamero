@@ -46,6 +46,7 @@ final class PaymentProcessorTest extends TestCase {
 				ZibalClient::VERIFY_URL => array(
 					'result'    => 100,
 					'refNumber' => 987654,
+					'amount'    => 150000,
 				),
 			)
 		);
@@ -183,6 +184,7 @@ final class PaymentProcessorTest extends TestCase {
 				ZibalClient::VERIFY_URL => array(
 					'result'    => 100,
 					'refNumber' => 987654,
+					'amount'    => 150000,
 				),
 			)
 		);
@@ -328,6 +330,187 @@ final class PaymentProcessorTest extends TestCase {
 		$this->assertSame( 'https://gateway.zibal.ir/start/4949329093', $url );
 		$this->assertCount( 1, $transport->calls );
 		$this->assertSame( 4949329093, $orders->orders[42]['track_id'] );
+	}
+
+	/**
+	 * Amount reconciliation: a verify that settled a different amount than
+	 * the order total must never mark the order paid.
+	 *
+	 * Input:    order 42, 150000 IRR, unpaid, track_id=4949329093; /v1/verify -> 100, amount 1000
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: false, order failed with both amounts named, one "error" audit record
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_marks_order_failed_when_settled_amount_differs(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+					'amount'    => 1000,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertFalse( $orders->orders[42]['paid'] );
+		$this->assertSame( array( 'mark_failed:Zibal amount mismatch (expected 150000 Rial, settled 1000 Rial)' ), $orders->events );
+		$this->assertContains( 'error|Zibal settled amount does not match the order total; order marked failed', $audit->records );
+	}
+
+	/**
+	 * The settled amount is compared in Rial, after the same Toman -> Rial
+	 * conversion start_payment() applied.
+	 *
+	 * Input:    order 42, 15000 IRT, unpaid; /v1/verify -> 100, amount 150000
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: true, order marked paid
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_reconciles_toman_orders_in_rial(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+					'amount'    => 150000,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertTrue( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertSame( array( 'mark_paid:987654' ), $orders->events );
+	}
+
+	/**
+	 * Zibal's official plugin compares `amount` as a string, so a digit
+	 * string must reconcile exactly like the integer it spells.
+	 *
+	 * Input:    order 42, 150000 IRR; /v1/verify -> 100, amount "150000"
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: true, order marked paid
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_accepts_a_digit_string_settled_amount(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL => array(
+					'result'    => 100,
+					'refNumber' => 987654,
+					'amount'    => '150000',
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertTrue( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertSame( array( 'mark_paid:987654' ), $orders->events );
+	}
+
+	/**
+	 * A verify success without an amount (e.g. `201 already verified`) is
+	 * reconciled through inquiry, decided by `status` only.
+	 *
+	 * Input:    order 42, 150000 IRR; /v1/verify -> 201 (no amount); /v1/inquiry -> result 100, status 1, amount 150000, refNumber 555
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: true, order marked paid, inquiry was called
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_falls_back_to_inquiry_when_verify_carries_no_amount(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL  => array( 'result' => 201 ),
+				ZibalClient::INQUIRY_URL => array(
+					'result' => 100,
+					'status' => 1,
+					'amount' => 150000,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertTrue( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertSame( ZibalClient::INQUIRY_URL, $transport->calls[1]['url'] );
+		$this->assertSame( array( 'mark_paid:4949329093' ), $orders->events );
+	}
+
+	/**
+	 * AGENTS.md §4: an inquiry `result: 100` is not payment status. When
+	 * verify carries no amount and inquiry's `status` is not 1, nothing is
+	 * proven, so the order is left untouched (not failed: a concurrent
+	 * callback may already have marked it paid).
+	 *
+	 * Input:    order 42; /v1/verify -> 201 (no amount); /v1/inquiry -> result 100, status -1, amount 150000
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: false, no order event, one "error" audit record
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_leaves_order_untouched_when_amount_cannot_be_proven(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL  => array( 'result' => 201 ),
+				ZibalClient::INQUIRY_URL => array(
+					'result' => 100,
+					'status' => -1,
+					'amount' => 150000,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$audit     = new SpyAuditLogger();
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertFalse( $orders->orders[42]['paid'] );
+		$this->assertSame( array(), $orders->events );
+		$this->assertContains( 'error|Zibal verify succeeded but the settled amount could not be proven; order left for manual reconciliation', $audit->records );
+	}
+
+	/**
+	 * A malformed settled amount is "unknown", never coerced.
+	 *
+	 * Input:    order 42; /v1/verify -> 100, amount "150000.5"; /v1/inquiry -> status 1, amount -5
+	 * Action:   handle_callback( 42, 4949329093 )
+	 * Expected: false, no order event
+	 * Actual:   see assertions below
+	 */
+	public function test_handle_callback_rejects_malformed_settled_amounts(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL  => array(
+					'result' => 100,
+					'amount' => '150000.5',
+				),
+				ZibalClient::INQUIRY_URL => array(
+					'status' => 1,
+					'amount' => -5,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertSame( array(), $orders->events );
 	}
 
 	/**

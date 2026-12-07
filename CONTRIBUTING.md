@@ -252,7 +252,7 @@ a green build proves them.
 
 ## Documentation
 
-Five documents are kept in sync with the code:
+Six documents are kept in sync with the code:
 
 | File | What it holds |
 |---|---|
@@ -261,6 +261,7 @@ Five documents are kept in sync with the code:
 | `docs/RUNBOOK.md` | Day-to-day operations, incident response and rollback. **Partial**: its `UNKNOWN` register lists everything that still needs a runtime. Added in PR #28. |
 | `docs/WOO-CLI-RESEARCH.md` | Provenance for the WP-CLI commands this repository cites (official WooCommerce and WP-CLI references, with `UNKNOWN`s). It is the allow-list `DocsIntegrityTest` checks every `wp …` invocation against. |
 | `docs/WOO-TEMPLATES-RESEARCH.md` | Provenance for WooCommerce block template filenames, with explicit `UNKNOWN`s |
+| `docs/ZIBAL-RESEARCH.md` | Provenance for what Zibal's API sends on a verify and on a callback, quoted from Zibal's own official WooCommerce plugin with its download URL and sha256, plus the official endpoints that were unreachable. It retired the two `UNKNOWN`s about the verify `amount` field and the callback `trackId`. |
 
 When you close a backlog item, move it to the closed table in
 `RELEASE-GATES.md` **citing the PR number** — not a branch SHA, because squash

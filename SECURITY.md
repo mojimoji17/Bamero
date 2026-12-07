@@ -143,12 +143,20 @@ file does not read as more complete than it is:
   `start_payment()`, `trackId` binds the callback to that order, and
   `verify` is server-to-server — so this is defence in depth against a
   transaction settled for some *other* amount, not an open door.
-  **UNKNOWN:** whether Zibal's *successful* `/v1/verify` response even carries
-  an `amount` field. The only real responses captured in this repository are
-  an inquiry (which does carry `amount`: `docs/TEST-EVIDENCE.md` T-003) and a
-  *failed* verify (`{"message":"transaction failed","result":202}`, T-002) —
-  a successful verify needs a paid transaction, and no real payment has been
-  authorised.
+  **Answered from Zibal's own integration, not guessed (2026-12-07).**
+  Zibal's official WooCommerce plugin completes a payment only on
+  `isset($result->result, $result->amount) && '100' === (string) $result->result && $this->amounts_equal($result->amount, $Amount)`
+  and reports a mismatch with
+  `isset($result->amount) ? (string) $result->amount : 'نامشخص'` — so a
+  successful verify that carried no `amount` would complete nothing in Zibal's
+  own code either. Verbatim quotes, the download URL and its sha256 are
+  vendored in `docs/ZIBAL-RESEARCH.md`.
+  **Still UNKNOWN, deliberately:** this repository has never captured a
+  *successful* verify response itself. The only real responses captured here
+  are an inquiry (which does carry `amount`: `docs/TEST-EVIDENCE.md` T-003)
+  and a *failed* verify (`{"message":"transaction failed","result":202}`,
+  T-002) — a successful verify needs a paid transaction, and no real payment
+  has been authorised.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s
   performance target.
 - **H-03** — `main` has no required status checks and no required approving
@@ -157,9 +165,14 @@ file does not read as more complete than it is:
   "Gate 2: RTL Block Theme" (squash `afeac68`, **0 reviews**). A review-bypass
   process gap, listed here because this section claims to mirror the backlog's
   open items and H-04 is one of them.
-- Whether the Zibal callback URL actually carries `trackId` is **UNKNOWN**
-  pending a live sandbox return; the original code required it for unpaid
-  orders, so behaviour is unchanged.
+- **The callback carries `trackId` — answered 2026-12-07, no longer UNKNOWN.**
+  Zibal's official WooCommerce plugin sends a `callbackUrl` holding only
+  `wc_order` and `key` (lines 646–652) and then reads `$_GET['trackId']` on
+  return (line 729), so the parameter can only arrive because **Zibal's
+  redirect appends it**. This repository reads the same `$_GET['trackId']` in
+  `ZibalGateway::handle_wc_callback()`, so nothing about the callback's shape
+  is assumed any more. Verbatim quotes, the download URL and the source's
+  sha256: `docs/ZIBAL-RESEARCH.md`.
 
 > **Two entries were removed from this list on 2026-12-05 because they had
 > stopped being true, not because they were forgotten:** **M-01** (no rate

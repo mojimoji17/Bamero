@@ -1,6 +1,6 @@
 {
     "name": "mojimoji17/bamero",
-    "description": "Bamero (رنگ و چسب بامرو) — WordPress + WooCommerce store: custom Zibal payment gateway (REST v1), SMS OTP + TOTP authentication, RTL block theme.",
+    "description": "Bamero (رنگ و چسب بامرو) — WordPress + WooCommerce store: custom Zibal payment gateway (REST v1) and an RTL block theme. Authentication is DEFERRED (ADR-005) and intentionally not implemented here.",
     "type": "wordpress-project",
     "license": "proprietary",
     "require": {
@@ -39,20 +39,15 @@
             "@test"
         ]
     },
-    "scripts-descriptions": {
-        "lint": "php -l every PHP file under wp-content/, tests/ and bin/.",
-        "phpcs": "PHP_CodeSniffer against phpcs.xml.dist (WordPress security sniffs). Exit code is errors + warnings, so any finding fails.",
-        "analyse": "PHPStan level 6 against wp-content/, tests/ and bin/.",
-        "test": "Run the PHPUnit unit suite (tests/Unit).",
-        "check": "Full local gate: lint, then coding standard, then static analysis, then unit tests."
-    },
     "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        },
         "platform": {
             "php": "8.2.28"
         },
-        "sort-packages": true,
-        "allow-plugins": {
-            "dealerdirect/phpcodesniffer-composer-installer": true
-        }
-    }
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
 }

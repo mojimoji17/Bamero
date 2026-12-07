@@ -10,3 +10,204 @@ Version: 0.1.0
 License: Proprietary
 Text Domain: bamero
 */
+
+:root {
+	color-scheme: light;
+}
+
+html {
+	scroll-behavior: smooth;
+}
+
+body {
+	direction: rtl;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	text-underline-offset: 0.22em;
+}
+
+a:focus-visible,
+button:focus-visible,
+.wp-element-button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 3px solid var(--wp--preset--color--accent);
+	outline-offset: 3px;
+}
+
+.bamero-site-header {
+	background: rgba(255, 255, 255, 0.94);
+	border-bottom: 1px solid rgba(20, 58, 82, 0.12);
+	box-shadow: 0 12px 35px rgba(20, 58, 82, 0.08);
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	backdrop-filter: blur(18px);
+}
+
+.bamero-header-inner {
+	gap: var(--wp--preset--spacing--30);
+	min-height: 82px;
+}
+
+.bamero-brand {
+	align-items: center;
+	color: var(--wp--preset--color--contrast);
+	display: inline-grid;
+	grid-template-columns: 64px auto;
+	grid-template-rows: auto auto;
+	column-gap: 0.85rem;
+	line-height: 1.25;
+	text-decoration: none;
+}
+
+.bamero-brand-mark {
+	grid-row: 1 / span 2;
+	height: 64px;
+	width: 64px;
+}
+
+.bamero-brand-text {
+	font-size: clamp(1.3rem, 1.08rem + 0.9vw, 1.9rem);
+	font-weight: 900;
+	letter-spacing: -0.04em;
+}
+
+.bamero-brand-kicker {
+	color: rgba(26, 31, 38, 0.7);
+	font-size: 0.78rem;
+	font-weight: 650;
+}
+
+.bamero-primary-nav {
+	gap: 0.35rem;
+}
+
+.bamero-primary-nav a {
+	border-radius: 999px;
+	padding: 0.55rem 0.9rem;
+	text-decoration: none;
+}
+
+.bamero-primary-nav a:hover {
+	background: var(--wp--preset--color--surface);
+	color: var(--wp--preset--color--primary);
+}
+
+.bamero-header-actions {
+	gap: 0.75rem;
+}
+
+.bamero-header-cta .wp-block-button__link {
+	background: var(--wp--preset--color--primary);
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	box-shadow: 0 12px 26px rgba(20, 58, 82, 0.22);
+	color: var(--wp--preset--color--base);
+}
+
+.bamero-header-cta .wp-block-button__link:hover {
+	background: var(--wp--preset--color--accent);
+	box-shadow: 0 14px 30px rgba(198, 90, 30, 0.24);
+}
+
+.bamero-site-footer {
+	background: linear-gradient(135deg, var(--wp--preset--color--primary), #071f2f 70%);
+	color: var(--wp--preset--color--base);
+	margin-block-start: var(--wp--preset--spacing--60);
+}
+
+.bamero-site-footer a {
+	color: var(--wp--preset--color--base);
+	text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+.bamero-site-footer a:hover {
+	color: #f5c95b;
+}
+
+.bamero-site-footer .wp-block-heading {
+	color: var(--wp--preset--color--base);
+}
+
+.bamero-footer-grid {
+	gap: var(--wp--preset--spacing--40);
+}
+
+.bamero-footer-links {
+	list-style: none;
+	padding: 0;
+}
+
+.bamero-footer-links li + li {
+	margin-top: 0.55rem;
+}
+
+.bamero-footer-note {
+	background: rgba(255, 255, 255, 0.08);
+	border: 1px solid rgba(255, 255, 255, 0.15);
+	border-radius: 18px;
+	padding: 1rem;
+}
+
+.bamero-footer-bottom {
+	border-top: 1px solid rgba(255, 255, 255, 0.16);
+	color: rgba(255, 255, 255, 0.76);
+	font-size: var(--wp--preset--font-size--small);
+	margin-block-start: var(--wp--preset--spacing--40);
+	padding-block-start: var(--wp--preset--spacing--30);
+}
+
+.wp-block-woocommerce-mini-cart {
+	border: 1px solid rgba(20, 58, 82, 0.16);
+	border-radius: 999px;
+	padding: 0.35rem 0.55rem;
+}
+
+@media (max-width: 781px) {
+	.bamero-site-header {
+		position: static;
+	}
+
+	.bamero-header-inner {
+		align-items: stretch;
+		gap: var(--wp--preset--spacing--20);
+		min-height: auto;
+	}
+
+	.bamero-brand {
+		grid-template-columns: 54px auto;
+		width: 100%;
+	}
+
+	.bamero-brand-mark {
+		height: 54px;
+		width: 54px;
+	}
+
+	.bamero-brand-kicker {
+		font-size: 0.72rem;
+	}
+
+	.bamero-header-actions {
+		justify-content: space-between;
+		width: 100%;
+	}
+
+	.bamero-header-cta {
+		flex: 1;
+	}
+
+	.bamero-header-cta .wp-block-button__link {
+		box-sizing: border-box;
+		text-align: center;
+		width: 100%;
+	}
+
+	.bamero-footer-grid {
+		gap: var(--wp--preset--spacing--30);
+	}
+}

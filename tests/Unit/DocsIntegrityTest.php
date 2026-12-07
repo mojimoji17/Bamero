@@ -1886,6 +1886,116 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * SECURITY.md's three plugin absence claims are checked, not remembered.
+	 *
+	 * The document states, in the present tense, that the plugin contains
+	 * **zero** `$wpdb` references, registers **no REST endpoints**, and has
+	 * **no nonce or capability checks of its own**. All three were true when
+	 * written and none of them was guarded - which is the same hole the
+	 * "five patterns" claim (PR #41) and the "only microtime" claim (PR #42)
+	 * went through: an absolute statement about the code that nothing
+	 * re-reads goes stale silently, and in the *safe* direction, which is
+	 * still wrong.
+	 *
+	 * Each direction fails on its own, and each failure says what to do:
+	 * - construct appears in the plugin -> the claim must be rewritten to
+	 *   describe what now exists (for `$wpdb`, AGENTS.md §1 makes HPOS the
+	 *   only order store, so removing the query is the real fix);
+	 * - construct absent -> the claim must be present, because it is a
+	 *   security property of this codebase worth stating while it holds.
+	 *
+	 * Scope is `wp-content/plugins/` because that is what each bullet says
+	 * ("The plugin"); the theme's output is audited by
+	 * test_security_md_names_every_place_php_actually_prints instead.
+	 *
+	 * Input:    every .php file under wp-content/plugins, SECURITY.md
+	 * Action:   count each construct, then check the matching bullet both ways
+	 * Expected: claim present while the code is clean, absent once it is not
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_plugin_absence_claims_match_the_plugin_code(): void {
+		$constructs = array(
+			'$wpdb reference'           => array(
+				'needles' => array( '$wpdb' ),
+				'claim'   => '**No direct SQL.** The plugin contains **zero** `$wpdb` references.',
+				'reason'  => 'AGENTS.md section 1 makes HPOS the only order store and forbids writing to the posts table directly, so the real fix is to remove the query rather than the sentence - but either way this document must stop claiming an absence the code no longer has.',
+			),
+			'REST route registration'   => array(
+				'needles' => array( 'register_rest_route', 'rest_api_init' ),
+				'claim'   => '**No REST endpoints.** The plugin registers none',
+				'reason'  => 'The standing rule is that a REST permission_callback must never be __return_true (AGENTS.md section 7). The moment an endpoint exists that rule binds, and this document has to say so instead of telling the reader there is nothing to check.',
+			),
+			'nonce or capability check' => array(
+				'needles' => array( 'wp_verify_nonce', 'check_ajax_referer', 'current_user_can' ),
+				'claim'   => '**No nonce or capability checks in this plugin.**',
+				'reason'  => 'If the plugin starts performing privileged admin actions of its own, AGENTS.md section 7 requires capability checks and nonces, and a document claiming the plugin does neither would misstate the posture - in the safe direction, which is still wrong.',
+			),
+		);
+
+		$files = array();
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root . '/wp-content/plugins', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+			$files[] = $contents;
+		}
+
+		$this->assertGreaterThan( 0, count( $files ), 'No PHP files were found under wp-content/plugins - the structure this guard reads has changed.' );
+
+		$security = $this->read( 'SECURITY.md' );
+
+		// Always asserted, so the test can never be risky for having run no
+		// assertions: the section whose claims this guard audits must exist.
+		$this->assertStringContainsString(
+			'## Verified properties of this codebase',
+			$security,
+			'SECURITY.md no longer has the "Verified properties of this codebase" section - the claims this guard audits have moved.'
+		);
+
+		foreach ( $constructs as $label => $spec ) {
+			$hits = 0;
+			foreach ( $files as $contents ) {
+				foreach ( $spec['needles'] as $needle ) {
+					$hits += substr_count( $contents, $needle );
+				}
+			}
+
+			if ( $hits > 0 ) {
+				$this->assertStringNotContainsString(
+					$spec['claim'],
+					$security,
+					sprintf(
+						'SECURITY.md still claims "%s" but the plugin now contains %d occurrence(s) of a %s. %s',
+						$spec['claim'],
+						$hits,
+						$label,
+						$spec['reason']
+					)
+				);
+
+				continue;
+			}
+
+			$this->assertStringContainsString(
+				$spec['claim'],
+				$security,
+				sprintf(
+					'The plugin contains no %s, which is a security property of this codebase - SECURITY.md must keep stating it while it is true, rather than let a reader assume the claim was dropped because it stopped holding.',
+					$label
+				)
+			);
+		}
+	}
+
+	/**
 	 * A document that quotes README.md must quote wording README.md contains.
 	 *
 	 * `docs/RUNBOOK.md` used to write "`README.md` sets *Checkout P95 < 3s

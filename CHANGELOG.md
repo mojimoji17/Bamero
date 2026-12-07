@@ -63,6 +63,26 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #43 — SECURITY.md's three plugin absence claims are now enforced, not remembered.**
+  The document states in the present tense that the plugin contains zero
+  `$wpdb` references, registers no REST endpoints, and has no nonce or
+  capability checks of its own. All three were true (measured: 0 / 0 / 0 under
+  `wp-content/plugins/`) and none of them was guarded — the same hole the
+  "five patterns" claim (PR #41) and the "only microtime" claim (PR #42) went
+  through, except an absence claim goes stale in the safe direction and is
+  still wrong. New two-way guard
+  `test_security_md_plugin_absence_claims_match_the_plugin_code` counts each
+  construct under `wp-content/plugins/`: while the code is clean the claim
+  must be present (a security property worth stating), and the moment a
+  construct appears the claim must be gone, with a failure message naming the
+  AGENTS.md rule that then binds (§1 HPOS-only order store for `$wpdb`, §7
+  `permission_callback` never `__return_true` for REST, §7 capability/nonce
+  requirements). Six mutations M36–M41 all applied exactly once — three that
+  add the construct to the code, three that rewrite the claim away while the
+  code is clean. Also hardened the mutation harness to restore via
+  `git checkout` after a rerun once overwrote its `.bak` with the mutated
+  copy. Evidence **T-035**.
+
 - **PR #42 — the "only `microtime` in this repository" claim was false, twice.**
   `README.md` said the only `microtime` in this repository is a deadline loop
   in `tests/Unit/CurlTransportTest.php`, and `docs/RUNBOOK.md` said the one

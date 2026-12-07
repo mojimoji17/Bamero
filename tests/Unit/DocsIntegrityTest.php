@@ -1389,6 +1389,167 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * A document that quotes README.md must quote wording README.md contains.
+	 *
+	 * `docs/RUNBOOK.md` used to write "`README.md` sets *Checkout P95 < 3s
+	 * (measured via WooCommerce > Status > Logs)*" in the present tense, while
+	 * README had already been corrected in T-025 to say the opposite - that
+	 * the target is **not measurable from this code today**. Two documents
+	 * then contradicted each other, and the one doing the quoting was the one
+	 * a responder reads during an incident.
+	 *
+	 * Derived from the other file rather than a list of blessed quotations:
+	 * every italic span attached to a `README.md` reference anywhere in the
+	 * repository is treated as a quotation and checked against README itself,
+	 * with whitespace flattened so a quote that wraps across lines still
+	 * matches. A paraphrase that happens to sit next to the filename will
+	 * also be caught - which is the point: if it is set in italics beside
+	 * `README.md`, a reader will take it as verbatim.
+	 *
+	 * Input:    README.md, and every other .md file's `README.md` + italic span
+	 * Action:   flatten both sides and require containment for each quotation
+	 * Expected: every quoted span exists in README, and at least one is found
+	 * Actual:   see assertions below
+	 */
+	public function test_a_document_that_quotes_readme_quotes_wording_readme_actually_contains(): void {
+		$readme = $this->flatten_whitespace( $this->read( 'README.md' ) );
+		$quotes = 0;
+
+		foreach ( $this->markdown_files() as $absolute ) {
+			if ( str_ends_with( $absolute, '/README.md' ) ) {
+				continue;
+			}
+
+			$text = file_get_contents( $absolute );
+			$this->assertIsString( $text );
+
+			if ( ! preg_match_all( '/`README\.md`[^*]{0,40}\*([^*]+)\*/s', $text, $matches ) ) {
+				continue;
+			}
+
+			foreach ( $matches[1] as $quote ) {
+				++$quotes;
+
+				$this->assertStringContainsString(
+					$this->flatten_whitespace( $quote ),
+					$readme,
+					sprintf(
+						'%s quotes README.md with wording README.md does not contain: "%s". Either README changed and the quote went stale - as RUNBOOK did when T-025 corrected the P95 sentence - or it is a paraphrase set in italics beside the filename, which a reader will take as verbatim. Either way the document misquotes the file it points at.',
+						str_replace( self::$root . '/', '', $absolute ),
+						$this->flatten_whitespace( $quote )
+					)
+				);
+			}
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$quotes,
+			'No document quotes README.md any more - either the quotations were removed (fine, but then this guard is dead and should be re-derived) or they were reworded so they no longer match the pattern this guard reads.'
+		);
+	}
+
+	/**
+	 * README's "not measurable from this code" claim must match the runtime code.
+	 *
+	 * README says checkout P95 is **not measurable from this code today** and
+	 * backs it with a measurement: zero `microtime(` and zero `hrtime(` calls
+	 * under `wp-content/`, and no duration field in the payment audit records.
+	 * That was measured, not assumed - and the previous wording of this very
+	 * claim ("no `microtime` anywhere in the repository") was **false**, because
+	 * `tests/Unit/CurlTransportTest.php` uses `microtime(` in a deadline loop.
+	 * The claim was narrowed to what a grep supports instead of being deleted.
+	 *
+	 * Two inputs, both derived from what README actually asserts: timing calls
+	 * in the runtime code, and duration-shaped keys assigned inside it (a
+	 * comment saying "no durations" cannot match `'duration' =>`, so only a
+	 * real field trips this). Checked in both directions, because both
+	 * failures matter: while nothing times anything the absence is worth
+	 * stating, and the moment something does, the same sentence becomes a
+	 * false claim in the file a reader trusts first.
+	 *
+	 * Input:    every PHP file under wp-content, and README.md
+	 * Action:   count timing calls and duration keys, compare with the claim
+	 * Expected: claim present iff the runtime code still times nothing
+	 * Actual:   see assertions below
+	 */
+	public function test_readme_timing_absence_claim_matches_the_runtime_code(): void {
+		$timing_calls  = 0;
+		$duration_keys = 0;
+		$files         = 0;
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root . '/wp-content', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			++$files;
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+
+			$timing_calls += substr_count( $contents, 'microtime(' ) + substr_count( $contents, 'hrtime(' );
+
+			foreach ( array( "'duration' =>", "'elapsed' =>", "'took' =>", "'latency' =>", "'response_time' =>", '"duration" =>' ) as $key ) {
+				$duration_keys += substr_count( $contents, $key );
+			}
+		}
+
+		$this->assertGreaterThan( 0, $files, 'No PHP files were found under wp-content - the structure this guard reads has changed.' );
+
+		$readme = $this->read( 'README.md' );
+		$claim  = 'not measurable from this code today';
+
+		if ( $timing_calls > 0 || $duration_keys > 0 ) {
+			$this->assertStringNotContainsString(
+				$claim,
+				$readme,
+				sprintf(
+					'The runtime code now contains %d timing call(s) and %d duration field(s), so checkout P95 may well be measurable and README\'s "%s" is no longer true. Rewrite the sentence to describe what can now be measured - a stale absence claim is the same defect as the stale P95 quote this branch found in RUNBOOK.',
+					$timing_calls,
+					$duration_keys,
+					$claim
+				)
+			);
+
+			return;
+		}
+
+		$this->assertStringContainsString(
+			$claim,
+			$readme,
+			'Nothing under wp-content times anything and no audit record carries a duration, which is why the checkout P95 target cannot be measured from this code - README must say so while that is true, rather than let a reader go looking for a measurement the repository cannot produce.'
+		);
+	}
+
+	/**
+	 * Collapse every run of whitespace to a single space, for quote matching.
+	 *
+	 * A quotation in a wrapped Markdown line carries a newline plus its
+	 * indentation, so a literal comparison against README's own single-spaced
+	 * text would never match. Regex-free on purpose: `preg_replace()` returns
+	 * `string|null` and this helper has no failure mode worth reporting.
+	 *
+	 * @param string $text Raw text, possibly multi-line.
+	 *
+	 * @return string The same text with all whitespace runs flattened.
+	 */
+	private function flatten_whitespace( string $text ): string {
+		$flat = trim( str_replace( array( "\r\n", "\r", "\n", "\t" ), ' ', $text ) );
+
+		$previous = '';
+		while ( $previous !== $flat ) {
+			$previous = $flat;
+			$flat     = str_replace( '  ', ' ', $flat );
+		}
+
+		return $flat;
+	}
+
+	/**
 	 * Every .md in the repository except vendor, node_modules and .git.
 	 *
 	 * @return list<string>

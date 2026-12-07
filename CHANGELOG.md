@@ -119,6 +119,29 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #38 — README's "no `microtime` anywhere" claim was false, and RUNBOOK
+  quoted a P95 sentence README had already corrected.** Re-reading `README.md`
+  (Rule 1) found an absolute claim that a single `grep` falsifies:
+  `git grep microtime -- ':(exclude)*.md'` returns **two lines in
+  `tests/Unit/CurlTransportTest.php`** — a deadline loop in a test, whose value
+  is never recorded. The claim was **narrowed, not deleted**: zero `microtime(`
+  and zero `hrtime(` under `wp-content/` (measured), plus an explicit note
+  naming the one test that does use it — because the *reason* the P95 target
+  can't be measured still holds. Same fix in `docs/RUNBOOK.md` §6 and in
+  T-025's evidence cell, which said the same over-broad thing. Second defect:
+  `docs/RUNBOOK.md` stated in the present tense that *"`README.md` sets
+  Checkout P95 < 3s (measured via WooCommerce > Status > Logs)"* while T-025
+  had already rewritten that sentence to say the opposite — two documents
+  contradicting each other, in the one a responder reads during an incident.
+  Two two-way guards close both: every italic span attached to a
+  `` `README.md` `` reference in **any** Markdown file must exist in README
+  (and at least one must be found, so the guard cannot silently die), and
+  README's timing-absence claim must match a count of `microtime(`/`hrtime(`
+  and duration-shaped keys in the runtime code. Four valid mutations
+  (M11–M14) plus **one discarded**: M13's needle matched an unguarded table
+  row instead of the italic quote and left the suite green — counted as
+  *applied* but **not cited as evidence**, because a mutation that does not
+  hit the structure the guard reads proves nothing. Evidence **T-030**.
 - **PR #37 — the payment-amount gap was nowhere, and the pricing claim was
   unproven.** `PaymentProcessor::handle_callback()` marks an order paid on
   `verify_succeeded()` alone and never compares the amount Zibal settled with

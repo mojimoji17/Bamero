@@ -211,10 +211,15 @@ the audit log before touching the order.
 
 - **No alerting.** Nothing in this repository notifies anyone of a failure.
   `UNKNOWN:` whether the host or WordPress.org hosting provides any.
-- **No performance instrumentation.** `README.md` sets *Checkout P95 < 3s (measured
-  via WooCommerce > Status > Logs)*, but a search of the codebase finds **no timing
-  code at all** (no `microtime`/`hrtime`/duration logging), and the audit records
-  carry no durations. **That target is currently unmeasurable from this code** —
+- **No performance instrumentation.** `README.md` states that checkout P95 is
+  **not measurable from this code today**, and a search of the runtime code
+  backs that up: `wp-content/` contains **no timing calls at all** (zero
+  `microtime(`, zero `hrtime(`), and the payment audit records carry no
+  durations — `WcAuditLogger` writes `$context + array( 'source' => … )` with
+  no elapsed-time key. **The one `microtime` in this repository is a test's
+  deadline loop** (`tests/Unit/CurlTransportTest.php`), whose value is read to
+  stop a fake slow transport and is never recorded anywhere. **That target is
+  currently unmeasurable from this code** —
   treat it as a goal, not a measurement, until instrumentation exists. (`M-07`, the
   30 s cURL timeout against a < 3 s target, is a product decision and still open.)
 - **No backup or restore drill.** `README.md`'s *Database backup verified
@@ -286,6 +291,6 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-029).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-030).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).

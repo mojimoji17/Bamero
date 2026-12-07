@@ -789,7 +789,7 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 |---|---|
 | **M-01 — no rate limiting on the payment callback endpoint** | **نادرست.** `RateLimiter` تزریق می‌شود و `CALLBACK_IP_MAX = 60` / `CALLBACK_ORDER_MAX = 20` روی `ZibalGateway` تعریف‌اند (خطوط ۶۱ و ۶۹). در PR #18 بسته شد. |
 | **M-02 — `merchant` option is not sanitized** | **نادرست برای نیمهٔ اول.** خط ۱۲۸: `sanitize_text_field( (string) $this->get_option( 'merchant', 'zibal' ) )`. نیمهٔ sanitization در PR #19 بسته شد؛ فقط نیمهٔ sandbox-default باز است. |
-| README: **P95 «measured via WooCommerce > Status > Logs»** | **نادرست.** هیچ کدِ زمان‌سنجی‌ای در مخزن نیست (بدون `microtime`/`hrtime`/duration)، پس لاگ‌های WooCommerce هم نمی‌توانند پاسخ بدهند. هدف است، نه اندازه‌گیری. |
+| README: **P95 «measured via WooCommerce > Status > Logs»** | **نادرست.** هیچ فراخوانیِ زمان‌سنجی در **کدِ اجرا** نیست (صفر `microtime(` و صفر `hrtime(` زیرِ `wp-content/`) و لاگ‌های WooCommerce هم پاسخ نمی‌دهند. هدف است، نه اندازه‌گیری. *(تصحیحِ همین سلول در **T-030**: جملهٔ قبلیِ اینجا می‌گفت «هیچ کدِ زمان‌سنجی‌ای در مخزن نیست» که **با `grep` رد می‌شد** — `tests/Unit/CurlTransportTest.php` دو بار `microtime(` دارد؛ آن یک حلقهٔ deadline در تست است که هیچ‌جا ثبت نمی‌شود، پس ادعای *«کدِ اجرا»* درست است ولی ادعای *«مخزن»* نه.)* |
 
 **Input:** `grep` روی `wp-content` برای چهار ادعای «Verified properties» + `grep -n` روی `ZibalGateway.php` برای `RateLimiter`/`CALLBACK_*` و `sanitize_text_field` + بازخوانی `README.md`.
 **Action:** مقایسهٔ هر ادعای حالِ سند با کد.
@@ -1042,6 +1042,66 @@ bundled  assets/fonts/Vazirmatn-Variable.woff2 sha256 4e3fa217d38fdafc1fea4414ce
 **گیت‌های محلی، هر پنج مورد (با `exit` واقعی):** `phpunit` `OK (172 tests, 1131 assertions)` · `phpcs` `exit=0` (سه هشدارِ هم‌ترازیِ اول با `phpcbf` اصلاح شد) · `phpstan` `exit=0` · `php -l` `exit=0` · `composer validate` `exit=0`.
 
 **بازگردانی:** `git revert` روی squash این PR. کدِ پرداخت (`wp-content/plugins/bamero-zibal/`) در این PR **اصلاً تغییر نکرده** — فقط سند + تست.
+
+## T-030 — بازخوانی ادعاهای README: یک ادعای نادرستِ با `grep` ردشدنی + یک نقل‌قولِ کهنه
+
+**پیدا شد با بازخوانیِ ادعاهای حالِ `README.md` (قانون ۱: بازبینیِ همهٔ ادعاها پیش از هر ادعای «تمام شد»)، نه با حدس.**
+
+**Input:** خواندنِ کاملِ `README.md` (۵۵ خط) + `git grep -n -I -E "microtime|hrtime" -- ':(exclude)*.md' ':(exclude)vendor'` + `grep -rn "microtime(\|hrtime(" wp-content` + `grep -rn "add_to_cart" wp-content` + استخراجِ خودکارِ هر نقل‌قولِ `README.md` از همهٔ فایل‌های Markdown.
+**Action:** مقابلهٔ هر ادعای حالِ README با کد؛ مقابلهٔ هر نقل‌قولِ مستندات با خودِ README.
+**Expected:** (الف) هر ادعایی که با `grep` قابلِ ردِ کردن باشد یا اصلاح شود یا حذف؛ (ب) هیچ سندی نقل‌قولی از README نیاورد که README دیگر ندارد.
+**Actual:** **دو نقص پیدا و هر دو اصلاح شد؛ یک جهشِ نامعتبر هم پیدا و رد شد** (جدول‌های زیر).
+**Evidence:** جدول‌های زیر + `mut38.log` + `mut38b.log` + `php vendor/bin/phpunit`.
+
+### نقص ۱ — ادعای «هیچ `microtime` در مخزن نیست» با `grep` رد می‌شد
+
+`README.md` در آن تاریخ چنین می‌نوشت: «no timing instrumentation anywhere in the repository (no `microtime`, `hrtime` …)» — و `docs/RUNBOOK.md` همان را بازتاب می‌داد: *«a search of the codebase finds **no timing code at all** (no `microtime`/`hrtime` …)»* و `docs/TEST-EVIDENCE.md` (T-025) هم: *«هیچ کدِ زمان‌سنجی‌ای در مخزن نیست»*.
+
+> **گاردِ خودِ همین بخش را گرفت — دقیقاً مثل T-028، و همان راه‌حل:** جملهٔ بالا در نسخهٔ اول با `*…*` کنارِ `` `README.md` `` نوشته شده بود، و گاردِ نقل‌قول همان را به‌عنوانِ نقل‌قولِ *حالِ* README خواند و قرمز شد — درست، چون README دیگر آن جمله را ندارد. **راه‌حل، تضعیفِ گارد نبود** (نه افزودنِ معافیت برای `TEST-EVIDENCE.md`، نه گذاشتنِ استثنا برای واژهٔ «تاریخی»): متنِ شواهد بازنویسی شد تا از `*…*` کنارِ ارجاع استفاده نکند، و گارد همان‌طور سخت‌گیر باقی ماند. درسِ T-028 اینجا دوباره تأیید شد: **اگر گارد روی متنِ خودِ شواهدت خورد، متنِ شواهد را اصلاح کن، نه گارد را.**
+
+| بررسی | Input | Actual |
+|---|---|---|
+| `microtime`/`hrtime` بیرونِ مستندات | `git grep -n -I "microtime" -- ':(exclude)*.md' ':(exclude)vendor'` | **۲ خط، هر دو در `tests/Unit/CurlTransportTest.php` (خطوط ۳۵۰ و ۳۵۲)** — یک حلقهٔ `deadline` برای متوقف‌کردنِ یک transportِ کندِ جعلی · `hrtime` = **۰** |
+| `microtime(`/`hrtime(` در کدِ اجرا | `grep -rn "microtime(\|hrtime(" wp-content` | **هیچ** → ادعای *«کدِ اجرا»* درست است |
+
+**اصلاح (حذف نکردن، تنگ‌کردن):** ادعا به چیزی تبدیل شد که `grep` پشتش می‌ایستد — صفر `microtime(` و صفر `hrtime(` **زیرِ `wp-content/`**، همراهِ اشارهٔ صریح به اینکه تنها `microtime`ِ مخزن یک حلقهٔ deadline در تست است و هیچ‌جا ثبت نمی‌شود. سه جا اصلاح شد: `README.md`، `docs/RUNBOOK.md` §6، و سلولِ T-025 در `docs/TEST-EVIDENCE.md` (با اشارهٔ صریح به همین تصحیح، برای اینکه سندِ شواهد خودش را هم پنهان نکند).
+
+**درس:** ادعایِ مطلقِ «هیچ‌کجا» با یک `grep` کافی قابلِ رد است — و اگر رد شود، **حذفِ ادعا غلط است؛ تنگ‌کردنش درست.** نقصِ اصلیِ این شاخه دقیقاً همین بود.
+
+### نقص ۲ — RUNBOOK نقل‌قولی از README می‌آورد که README دیگر ندارد
+
+`docs/RUNBOOK.md` به‌صورتِ حال‌ت می‌نوشت: *«`README.md` sets **Checkout P95 < 3s (measured via WooCommerce > Status > Logs)**»* — در حالی که README در **T-025** اصلاح شده و حالا می‌گوید **«not measurable from this code today»**. یعنی دو سند **متضاد** بودند و سندِ مقصر همانی بود که واکنش‌دهنده موقعِ حادثه می‌خوانَد.
+
+| بررسی | Input | Actual |
+|---|---|---|
+| استخراجِ همهٔ نقل‌قول‌های README | عبارتِ `README.md` + بازهٔ italic در همهٔ `.md`ها، با flattenِ فاصله‌ها | **۲ نقل‌قول:** `Checkout P95 < 3s (measured via WooCommerce > Status > Logs)` → **contained=NO** · `Database backup verified restorable` → contained=YES |
+| آیا README هنوز «measured via» دارد؟ | `grep -c "measured via" README.md` | **۰** |
+
+**اصلاح:** RUNBOOK حالا بدونِ نقل‌قولِ کهنه، همان چیزی را می‌گوید که README می‌گوید، و برای نشان‌دادنِ اینکه ادعای تنگ‌شده واقعاً اندازه‌گیری شده، شواهدِ `grep` را هم کنارش می‌نویسد.
+
+### دو گاردِ جدید (هر دو **دوسویه**)
+
+| گارد | از کجا مشتق می‌شود | جهتِ اول | جهتِ دوم |
+|---|---|---|---|
+| `test_a_document_that_quotes_readme_quotes_wording_readme_actually_contains` | هر بازهٔ italicِ چسبیده به یک ارجاعِ `` `README.md` `` در **هر** فایل Markdown (لیستِ مقدس ندارد — فایلِ مقابل خوانده می‌شود)، با flattenِ فاصله‌ها تا نقل‌قولِ چندخطی هم بخوانَد | نقل‌قول باید در README باشد | و حداقل یک نقل‌قول باید پیدا شود — وگرنه گارد مرده است و باید دوباره از نو مشتق شود |
+| `test_readme_timing_absence_claim_matches_the_runtime_code` | شمردنِ `microtime(` + `hrtime(` در هر فایلِ PHP زیرِ `wp-content/`، **و** کلیدهای مدت‌دارِ نسبت‌داده‌شده (`'duration' =>`، `'elapsed' =>`، `'took' =>`، `'latency' =>`، `'response_time' =>`) — یک comment که می‌گوید «بدون duration» اصلاً نمی‌تواند با `'duration' =>` بخورد، پس فقط فیلدِ واقعی گارد را تحریک می‌کند | صفر زمان‌سنجی → README باید ادعا را داشته باشد | زمان‌سنجی پیدا شد → README باید همان جمله را **حذف** کند، چون دیگر درست نیست |
+
+### جهش‌ها — چهار موردِ معتبر، هر کدام **دقیقاً یک بار** اعمال شد
+
+| جهش | خروجی |
+|---|---|
+| M11 — تغییرِ عبارتِ `not measurable from this code today` در `README.md` (کد همچنان زمان‌سنجی ندارد) | `test_readme_timing_absence_claim_matches_the_runtime_code` قرمز با پیامِ خودش · `Failures: 1` |
+| M12 — افزودنِ یک `microtime(true)` واقعی به `wp-content/themes/bamero/functions.php` (گارد **به جهتِ دوم برگشت**) | همان گارد قرمز: `…README's "not measurable from this code today" is no longer true` · `Failures: 1` |
+| M13b — تغییرِ خودِ نقل‌قولِ italic به متنی که README ندارد | `test_a_document_that_quotes_readme_quotes_wording_readme_actually_contains` قرمز با پیامِ خودش: `docs/RUNBOOK.md quotes README.md with wording README.md does not contain: "…restored in a drill"` · `Failures: 1` |
+| M14 — حذفِ آخرین نقل‌قولِ README از RUNBOOK | همان گارد، نیمهٔ ساختاریِ خودش قرمز: `No document quotes README.md any more … Failed asserting that 0 is greater than 0` · `Failures: 1` |
+
+**جهشِ ردشده و چرا رد شد (M13، پیش از M13b):** عبارتِ `Database backup verified restorable` **دو بار** در `RUNBOOK.md` هست — یکی نقل‌قولِ italic که گارد می‌خوانَد، دیگری سطرِ جدولِ Deployment Gate (خط ۶۸) که گارد **نمی‌خوانَد**. جهشِ اولیه با شمارشِ «دقیقاً یک بار» قبول شد ولی به سطرِ جدولِ خورده بود، نه به نقل‌قول → خروجی `phpunit_exit=0`. **این جهش مدرک نیست و مدرک حساب نشد.** درسِ تازه: **«الگو دقیقاً یک بار اعمال شود» لازم است ولی کافی نیست — الگو باید روی همان رخدادی بخورد که گارد می‌خوانَد.** M13b با needleِ حاویِ خودِ شکستِ خط (`*Database backup verified\n  restorable*`) اجرا شد، شمارشِ `needle=1` گرفت، و گارد قرمز شد.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرایِ سوئیت پس از هر چهار اصلاح · **Expected:** سبز · **Actual:** `OK (174 tests, 1185 assertions)` · **Evidence:** خروجیِ مستقیم PHPUnit.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی):** `phpunit` `OK (174 tests, 1185 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` · `php -l` `exit=0` · `composer validate` `exit=0`.
+
+**بازگردانی:** `git revert` روی squash این PR. **کدِ اجرا (`wp-content/`) در این PR اصلاً تغییر نکرده** — فقط سند + تست.
 
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 

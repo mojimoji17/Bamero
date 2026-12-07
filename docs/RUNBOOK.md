@@ -21,7 +21,7 @@ repository does not hold.
 |---|---|
 | Staging URL / DB credentials | deploy, Gate 2/3 runtime verification, Gate 5, Gate 6 |
 | How a build reaches the server — **no deploy workflow exists** (`.github/workflows/` holds only `ci.yml`) | §3 Deploy |
-| Production vs staging (the gateway still defaults `merchant` to sandbox `zibal`) | M-02 production guard |
+| Production vs staging — set `WP_ENVIRONMENT_TYPE` in `wp-config.php` (`staging` on staging; unset or `production` on production hides the gateway while `merchant` is still sandbox `zibal`) | Gate 3 staging run |
 | Format of a real Zibal merchant ID | any validation of `merchant` |
 | Store currency, tax/shipping/inventory rules | Gate 2 store configuration |
 | Whether the deployment loads Composer's autoloader | runtime loading path |
@@ -290,9 +290,9 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
   The agent provides evidence; the human decides. Nothing in this runbook overrides
   that.
 - **`AGENTS.md` §5 — human approval is required** for database schema changes, auth
-  flow changes, and payment integration changes. `M-06` (wiring `inquiry()`) and the
-  M-02 sandbox-default half are both in that category and are **not** to be shipped
-  without it.
+  flow changes, and payment integration changes. `M-06` (wiring `inquiry()`) is in
+  that category and is **not** to be shipped without it. (The M-02 sandbox-default
+  guard was owner-approved and shipped on 2026-12-07.)
 - **`AGENTS.md` §8 — if information is missing, stop and write
   `UNKNOWN: <what>`.** Every row of the register at the top of this file follows
   that rule; do not fill one in by inference.

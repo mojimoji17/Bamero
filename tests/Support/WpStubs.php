@@ -89,6 +89,16 @@ final class WpStubs {
 	public static array $option_overrides = array();
 
 	/**
+	 * Value returned by the wp_get_environment_type() stub.
+	 *
+	 * Defaults to 'staging', NOT WordPress's real default 'production': the
+	 * existing gateway fixtures run on the sandbox merchant `zibal`, which is
+	 * exactly the staging setup. Tests of the production guard set
+	 * 'production' explicitly.
+	 */
+	public static string $environment_type = 'staging';
+
+	/**
 	 * Backing store for the get_transient()/set_transient() stubs.
 	 *
 	 * @var array<string, array{value: mixed, expires: int}> expires is a unix
@@ -233,6 +243,7 @@ final class WpStubs {
 		self::$saves                      = array();
 		self::$status_notes               = array();
 		self::$option_overrides           = array();
+		self::$environment_type           = 'staging';
 		self::$transients                 = array();
 		self::$logger_calls               = array();
 		self::$theme_supports             = array();

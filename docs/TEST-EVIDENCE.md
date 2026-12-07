@@ -1343,6 +1343,64 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط سند + تست.
 
+## T-035 — سه ادعای غیابِ امنیتیِ `SECURITY.md` اجراشدنی شدند
+
+**تاریخ:** 2026-12-07 · **PR:** #43 · **هیچ کدِ اجرایی تغییر نکرد** — فقط تست (+ سند در صورت نیاز).
+
+### a) مشکلِ ثبت‌شده
+
+`SECURITY.md` در بخش «Verified properties of this codebase» سه ادعای غیابیِ مطلق به زمانِ حال می‌گفت:
+
+| ادعا | وضعیتِ قبل از این PR |
+|---|---|
+| «The plugin contains **zero** `$wpdb` references» | درست، ولی **هیچ گاردی نداشت** |
+| «The plugin registers none [REST endpoints]» | درست، ولی **هیچ گاردی نداشت** |
+| «No nonce or capability checks in this plugin» | درست، ولی **هیچ گاردی نداشت** |
+
+**اندازه‌گیری:** `grep -rn '\$wpdb' wp-content/plugins/` → `0` · `grep -rn 'register_rest_route\|rest_api_init' wp-content/plugins/` → `0` · `grep -rn 'wp_verify_nonce\|check_ajax_referer\|current_user_can' wp-content/plugins/` → `0` — هر سه درست‌اند، ولی دقیقاً همان حفرهٔ T-033 («five patterns») و T-034 («only microtime») را دارند: ادعای مطلقی که هیچ‌چیز دوباره کد را نمی‌خواند، بی‌صدا کهنه می‌شود — و در این مورد در **جهتِ امن** (ادعای غیابی وقتی چیزی ظاهر شده)، که باز هم نادرست است.
+
+### b) اندازه‌گیری (Input / Action / Expected / Actual / Evidence)
+
+**Input:** سه grep بالا روی `wp-content/plugins/` + `grep -rn "Esc\|..."` برای شش sniff لیست‌شده در `CONTRIBUTING.md`
+**Action:** اجرای هر چهار دستور روی `main` (`b31c1e0`) پیش از هر ویرایشی
+**Expected:** صفر بودنِ سه شمارش؛ وجودِ ش sniff در `phpcs -e --standard=WordPress`
+**Actual:** `wpdb=0`، `rest=0`، `nonce_cap=0`؛ هر شش `OK` (شامل `PreparedSQLPlaceholders` که `CONTRIBUTING` جداگانه نام برده)
+**Evidence:** خروجی مستقیم؛ `git status --porcelain` قبل از ویرایش فقط `M tests/Unit/DocsIntegrityTest.php`
+
+### c) اصلاح انجام‌شده
+
+گاردِ نوی دوطرفه: `test_security_md_plugin_absence_claims_match_the_plugin_code` — برای هر سه سازه، **هر دو جهت** را می‌سنجد و هر شکست پیامِ خودش را دارد:
+
+- کد **دارای** سازه شد → ادعا باید **حذف/بازنویسی** شود (با دلیل: برای `$wpdb` این AGENTS.md §1 است که HPOS را تنها فروشگاهِ سفارش می‌داند؛ برای REST این §7 است که `permission_callback` را `__return_true` ممنوع می‌کند).
+- کد **بدونِ** سازه است → ادعا باید **وجود داشته باشد** (یک خصوصیتِ امنیتیِ این کدپایه است و نباید بی‌دلیل حذف شود، وگرنه خواننده فکر می‌کند چون نقض شده برداشته شده).
+
+دامنه: `wp-content/plugins/` چون هر سه جمله می‌گوید «The plugin»؛ خروجیِ تم را گاردِ `test_security_md_names_every_place_php_actually_prints` پوشش می‌دهد. یک assertionِ همیشگی هم هست که بخشِ `## Verified properties of this codebase` وجود دارد، تا تست هیچ‌وقت بدون assertion اجرا نشود.
+
+**Input:** `php vendor/bin/phpunit --no-coverage --filter test_security_md_plugin_absence…` · **Action:** پایهٔ گارد روی درختِ اصلاح‌شده · **Expected:** سبز · **Actual:** `OK (1 test, 23 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+### d) شش جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M35 در PR #42)
+
+| جهش | خروجی |
+|---|---|
+| M36 — روی سیستم‌فایل: `$wpdb->get_results` داخلِ پلاگین | `SECURITY.md still claims "**No direct SQL.** … zero `$wpdb` references." but the plugin now contains 1 occurrence(s)…` · `Failures: 1` |
+| M37 — در `SECURITY.md`: جملهٔ zero-`$wpdb` بازنویسی شد (کد تمیز است) | `The plugin contains no $wpdb reference, which is a security property… must keep stating it while it is true…` · `Failures: 1` |
+| M38 — روی سیستم‌فایل: `register_rest_route` داخلِ پلاگین | `… still claims "**No REST endpoints.** …" but the plugin now contains 2 occurrence(s) of a REST route registration. …permission_callback must never be __return_true…` · `Failures: 1` |
+| M39 — در `SECURITY.md`: جملهٔ no-REST حذف شد | `The plugin contains no REST route registration, which is a security property…` · `Failures: 1` |
+| M40 — روی سیستم‌فایل: `current_user_can` داخلِ پلاگین | `… still claims "**No nonce or capability checks in this plugin.**" but the plugin now contains 1 occurrence(s)…` · `Failures: 1` |
+| M41 — در `SECURITY.md`: جملهٔ no-nonce حذف شد | `The plugin contains no nonce or capability check, which is a security property…` · `Failures: 1` |
+
+خروجی کامل: `mut43.log`. هر شش الگوی متنی (دارایِ backtick و `$`) از `mut43_patch.php` در بیرونِ مخزن اجرا شد و `count=1` گرفت.
+
+**یک شکستِ عملیاتی در همان اجرا، ثبت‌شده نه پنهان‌شده:** نخستین اجرای harness وقتی `SECURITY.md` را جهش داد، به‌خاطرِ `$wpdb` در برچسبِ خطِ `run_guard` (زیرِ `set -u` در zsh) میانِ راه قطع شد و فایلِ `.bak` در اجرای دوم با نسخهٔ جهش‌یافته بازنویسی شد. بازیابی با `git checkout -- SECURITY.md` (فایل در HEAD دست‌نخورده بود) انجام شد و harness بازنویسی شد تا به‌جای `.bak` از `git checkout` برای بازگردانی استفاده کند — درسِ عملی: بازگردانیِ mutation باید از VCS باشد، نه از کپیِ کنارِ فایل.
+
+پس از بازگردانیِ نهایی `git status --porcelain` فقط `M CHANGELOG.md`، `M docs/RELEASE-GATES.md`، `M docs/RUNBOOK.md`، `M docs/TEST-EVIDENCE.md`، `M tests/Unit/DocsIntegrityTest.php` را نشان داد — فایلِ موقتِ `mut43.php` حذف شده و هیچ `.bak`ای باقی نمانده.
+
+**یک شکستِ واقعی در همین PR، ثبت‌شده نه پنهان‌شده:** اولین اجرای `phpcs` روی این فایل `exit=2` شد — دو `WARNING` از `WordPress.Arrays.MultipleStatementAlignment` روی کلیدهای آرایهٔ `$constructs` (ردیف‌های `'$wpdb reference'` و `'REST route registration'`). با `phpcbf` روی همان فایل برطرف شد (`A TOTAL OF 2 ERRORS WERE FIXED IN 1 FILE`) و همهٔ گیت‌ها دوباره از صفر اجرا شدند.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (184 tests, 1409 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایل → `lint_files=49 lint_fail=0` · `composer validate --strict --no-check-publish` `exit=0` · `git status --porcelain wp-content` خالی — **هیچ کدِ اجرایی تغییر نکرده.** بازاجرای کاملِ harness روی درختِ نهایی: ۶/۶ جهش قرمز شد.
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 

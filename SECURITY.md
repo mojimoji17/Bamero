@@ -82,9 +82,21 @@ section). Every claim in this file is now checked rather than remembered.
   enforced by `tests/Unit/ZibalGatewayTest.php`.
 - **Callback parameters are never trusted alone.** `handle_callback()`
   re-verifies with Zibal's `/v1/verify` server-to-server before marking an
-  order paid. **What it does *not* check:** that the amount Zibal verified
-  equals the order total — see *Amount not reconciled on verify* in the gap
-  list below.
+  order paid.
+- **Settled amount reconciled on verify (closed 2026-12-07, owner-approved).**
+  A successful verify marks the order paid **only** when the amount Zibal
+  settled equals the order total converted to Rial exactly as
+  `start_payment()` converted it — the same rule Zibal's official WooCommerce
+  plugin applies (`docs/ZIBAL-RESEARCH.md`). A different amount marks the
+  order failed and writes an `error` audit record naming both amounts. A
+  verify success that carries no amount (e.g. `201`) falls back to
+  `/v1/inquiry`, decided by `status` only (AGENTS.md §4); when the amount
+  still cannot be proven the order is **left untouched** for manual
+  reconciliation, so a concurrent callback that already marked it paid is
+  never overwritten. Enforced by `tests/Unit/PaymentProcessorTest.php`.
+  **Still UNKNOWN:** a real *successful* verify response has never been
+  captured by this repository (no real payment authorised); the parser
+  accepts `amount` as an integer or a digit string for that reason.
 - **Server-side pricing.** The charged amount is read from the order —
   `$order->get_total()` in `WooOrderGatewayAdapter::get_order_summary()` —
   and reaches `PaymentProcessor::start_payment()` as `$order['amount']`;
@@ -135,33 +147,6 @@ file does not read as more complete than it is:
 
 - **M-06** — `inquiry()` / `inquiry_is_paid()` are implemented and tested but
   never wired: there is no reconciliation job for orders paid out of band.
-- **Amount not reconciled on verify** — `PaymentProcessor::handle_callback()`
-  marks an order paid when `ZibalClient::verify_succeeded()` says the
-  *transaction* verified (`result` 100/201); the amount Zibal actually settled
-  is never compared with the order total. **Recorded, deliberately not
-  fixed:** implementing it is an `AGENTS.md` §5 payment-integration change and
-  needs owner approval first (`docs/RELEASE-GATES.md`, *Requires owner
-  decision*). **Not a client-trust hole, stated honestly:** the amount handed
-  to Zibal was fixed server-side — `$order->get_total()` is read in
-  `WooOrderGatewayAdapter::get_order_summary()` and reaches
-  `PaymentProcessor::start_payment()` as `$order['amount']`, never from a
-  request. `trackId` binds the callback to that order, and `verify` is
-  server-to-server — so this is defence in depth against a
-  transaction settled for some *other* amount, not an open door.
-  **Answered from Zibal's own integration, not guessed (2026-12-07).**
-  Zibal's official WooCommerce plugin completes a payment only on
-  `isset($result->result, $result->amount) && '100' === (string) $result->result && $this->amounts_equal($result->amount, $Amount)`
-  and reports a mismatch with
-  `isset($result->amount) ? (string) $result->amount : 'نامشخص'` — so a
-  successful verify that carried no `amount` would complete nothing in Zibal's
-  own code either. Verbatim quotes, the download URL and its sha256 are
-  vendored in `docs/ZIBAL-RESEARCH.md`.
-  **Still UNKNOWN, deliberately:** this repository has never captured a
-  *successful* verify response itself. The only real responses captured here
-  are an inquiry (which does carry `amount`: `docs/TEST-EVIDENCE.md` T-003)
-  and a *failed* verify (`{"message":"transaction failed","result":202}`,
-  T-002) — a successful verify needs a paid transaction, and no real payment
-  has been authorised.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s
   performance target.
 - **H-03** — `main` has no required status checks and no required approving

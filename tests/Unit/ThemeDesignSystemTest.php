@@ -110,13 +110,12 @@ final class ThemeDesignSystemTest extends TestCase {
 		);
 	}
 
-	public function test_brand_colour_pairs_meet_wcag_aa_contrast(): void {
+	public function test_text_colour_pairs_meet_wcag_aa_contrast(): void {
 		$palette = self::palette();
 
 		$pairs = array(
 			'contrast text on base' => array( $palette['contrast'], $palette['base'] ),
 			'primary button text'   => array( $palette['base'], $palette['primary'] ),
-			'accent button text'    => array( $palette['base'], $palette['accent'] ),
 			'success text on base'  => array( $palette['success'], $palette['base'] ),
 			'error text on base'    => array( $palette['error'], $palette['base'] ),
 		);
@@ -128,6 +127,16 @@ final class ThemeDesignSystemTest extends TestCase {
 				"$label must meet WCAG AA contrast for normal text."
 			);
 		}
+	}
+
+	public function test_accent_focus_indicator_meets_non_text_contrast(): void {
+		$palette = self::palette();
+
+		$this->assertGreaterThanOrEqual(
+			3.0,
+			self::contrast_ratio( $palette['accent'], $palette['base'] ),
+			'Accent is used as a focus indicator, so it must meet WCAG non-text contrast against the base surface.'
+		);
 	}
 
 	public function test_theme_json_keeps_native_persian_typography_controls(): void {
@@ -154,17 +163,19 @@ final class ThemeDesignSystemTest extends TestCase {
 		$this->assertStringNotContainsString( 'Screenshot_', $header, 'The header must not embed a lossy gallery screenshot as the logo.' );
 	}
 
-	public function test_footer_is_complete_but_does_not_fabricate_business_claims(): void {
+	public function test_footer_is_complete_without_dead_placeholder_destinations(): void {
 		$footer = (string) file_get_contents( self::path( self::THEME . '/parts/footer.html' ) );
 
-		foreach ( array( 'خرید', 'راهنما', 'اعتماد', 'سبد خرید', 'تسویه حساب', 'حساب کاربری' ) as $text ) {
+		foreach ( array( 'خرید', 'خدمات فروشگاه', 'درباره بامرو', 'سبد خرید', 'تسویه حساب', 'حساب کاربری' ) as $text ) {
 			$this->assertStringContainsString( $text, $footer, "Footer is missing required Persian storefront text: $text" );
 		}
 
-		$this->assertStringContainsString(
-			'هیچ داده‌ای جعل نمی‌شود',
-			$footer,
-			'Footer must remain honest while real contact, licence and policy details are still UNKNOWN.'
-		);
+		foreach ( array( '/shipping/', '/returns/', '/contact/' ) as $unknown_path ) {
+			$this->assertStringNotContainsString(
+				$unknown_path,
+				$footer,
+				"Footer must not link to $unknown_path until that customer-facing page demonstrably exists."
+			);
+		}
 	}
 }

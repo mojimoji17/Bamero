@@ -2683,6 +2683,307 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * Every documented PHPStan level must be the level phpstan.neon declares.
+	 *
+	 * ADR-004 locks "PHPStan level 6" as the static baseline and names
+	 * phpstan.neon as its source, but no test ever opened that file. The
+	 * number was written down seven times (CONTRIBUTING twice, RUNBOOK twice,
+	 * the ADR row, the pull-request template, the workflow's job label) and
+	 * the only cross-check that existed, test_runbook_job_claims_match_the_
+	 * workflow, proves the RUNBOOK table agrees with ci.yml - two copies of
+	 * the same number agreeing with each other while both disagree with the
+	 * configuration is exactly the failure this guard exists to catch.
+	 *
+	 * CONTRIBUTING's paths claim is read from the same file for the same
+	 * reason: "over `wp-content`, `tests` and `bin`" is a statement about
+	 * phpstan.neon's `paths` key and was equally underived.
+	 *
+	 * CHANGELOG.md and docs/TEST-EVIDENCE.md are denylisted, not allowlisted:
+	 * both are historical logs whose job is to quote what a past run printed,
+	 * and the evidence log deliberately records a mutation that read "level
+	 * 5". The honest cost of exempting a log is that a level claim placed in
+	 * only one of those two files stays invisible.
+	 *
+	 * Input:    phpstan.neon, every .md outside the denylist, ci.yml
+	 * Action:   parse the level and paths, then compare each claim to them
+	 * Expected: each claim equals the parsed value
+	 * Actual:   see assertions below
+	 */
+	public function test_phpstan_configuration_claims_match_phpstan_neon(): void {
+		$config = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/phpstan.neon' );
+
+		$this->assertIsArray( $config );
+		$this->assertArrayHasKey( 'parameters', $config );
+		$this->assertArrayHasKey(
+			'level',
+			$config['parameters'],
+			'phpstan.neon no longer declares a level, so every "PHPStan level N" claim in the documentation has lost its source of truth.'
+		);
+		$this->assertArrayHasKey(
+			'paths',
+			$config['parameters'],
+			'phpstan.neon no longer declares paths, so CONTRIBUTING.md\'s "over ..." claim has lost its source of truth.'
+		);
+
+		$level = $config['parameters']['level'];
+		$this->assertIsInt( $level, 'phpstan.neon level is not a plain integer - this guard cannot derive the documented value any more.' );
+
+		$paths = $config['parameters']['paths'];
+		$this->assertIsArray( $paths );
+		$this->assertNotEmpty( $paths, 'phpstan.neon declares an empty paths list, so the documented analysis scope describes a run that analyses nothing.' );
+
+		$denylist = array( 'CHANGELOG.md', 'TEST-EVIDENCE.md' );
+		$claims   = 0;
+
+		$sources   = $this->markdown_files();
+		$sources[] = self::$root . '/.github/workflows/ci.yml';
+
+		foreach ( $sources as $absolute ) {
+			if ( in_array( basename( $absolute ), $denylist, true ) ) {
+				continue;
+			}
+
+			$text = file_get_contents( $absolute );
+			$this->assertIsString( $text );
+
+			$name = str_replace( self::$root . '/', '', $absolute );
+
+			if ( ! preg_match_all( '/PHPStan\s*\(?\s*level\s+(\d+)/i', $text, $found ) ) {
+				continue;
+			}
+
+			foreach ( $found[1] as $claimed ) {
+				++$claims;
+
+				$this->assertSame(
+					$level,
+					(int) $claimed,
+					sprintf(
+						'%s claims PHPStan runs at level %s, but phpstan.neon declares level %d. The configuration is the source and the document is the copy, so a reader who trusts the copy runs an analysis different from the one that was verified.',
+						$name,
+						$claimed,
+						$level
+					)
+				);
+			}
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$claims,
+			'No document claims a PHPStan level at all - either every claim was removed or the extraction pattern no longer matches, and this guard must not pass silently on the second possibility.'
+		);
+
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+
+		$found = preg_match( '/PHPStan level \d+ over (.+?) \(`phpstan\.neon`\)/', $contributing, $claim );
+		if ( 1 !== $found ) {
+			self::fail( 'CONTRIBUTING.md no longer states which paths PHPStan analyses alongside its reference to phpstan.neon - the claim this guard reads is gone.' );
+		}
+
+		$listed = array();
+		if ( preg_match_all( '/`([^`]+)`/', $claim[1], $items ) ) {
+			$listed = $items[1];
+		}
+
+		$expected = $paths;
+		sort( $expected );
+		sort( $listed );
+
+		$this->assertSame(
+			$expected,
+			$listed,
+			sprintf(
+				'CONTRIBUTING.md says PHPStan analyses %s but phpstan.neon declares %s. Analysing a different tree is a different gate, and the document would be describing a run nobody performs.',
+				implode( ', ', $listed ),
+				implode( ', ', $expected )
+			)
+		);
+	}
+
+	/**
+	 * ADR-004's runtime baseline must be derivable from the files it cites.
+	 *
+	 * The ADR row names its sources - composer.json, phpstan.neon and
+	 * phpunit.xml.dist - and then states three numbers: PHP 8.2+, PHPStan
+	 * level 6 with WP/WC stubs, PHPUnit 11.x. Nothing opened any of those
+	 * three files, so the row read as a claim about its own sources rather
+	 * than a reading of them, and docs/RUNBOOK.md repeats the same triple in
+	 * its stack baseline with the same freedom to drift.
+	 *
+	 * The citations are checked in both directions: a file this guard reads
+	 * must be named by the row (or the row asserts more than it cites), and a
+	 * file the row names must exist (or the citation resolves to nothing).
+	 *
+	 * Input:    docs/RELEASE-GATES.md's ADR-004 row, docs/RUNBOOK.md's stack
+	 *           baseline line, composer.json, phpstan.neon
+	 * Action:   derive the PHP floor, the PHPUnit major and the stub set,
+	 *           then compare each documented claim against them
+	 * Expected: every claim matches and every citation resolves
+	 * Actual:   see assertions below
+	 */
+	public function test_adr_004_baseline_claims_match_the_files_it_cites(): void {
+		$gates = $this->read( 'docs/RELEASE-GATES.md' );
+
+		$line = null;
+		foreach ( preg_split( '/\r?\n/', $gates ) as $row ) {
+			if ( str_starts_with( $row, '| **ADR-004** |' ) ) {
+				$line = $row;
+				break;
+			}
+		}
+
+		if ( null === $line ) {
+			self::fail( 'docs/RELEASE-GATES.md has no ADR-004 row, so the runtime baseline has no authoritative statement left to check.' );
+		}
+
+		$cells = array_map( 'trim', explode( '|', $line ) );
+		$this->assertGreaterThan(
+			4,
+			count( $cells ),
+			'The ADR-004 row has fewer cells than the table structure defines, so this guard cannot locate the claim or its citations.'
+		);
+
+		$claim     = $cells[2];
+		$citations = $cells[4];
+
+		$composer = json_decode( $this->read( 'composer.json' ), true );
+		$this->assertIsArray( $composer );
+		$this->assertArrayHasKey( 'require', $composer );
+		$this->assertArrayHasKey(
+			'php',
+			$composer['require'],
+			'composer.json no longer declares a PHP requirement, so ADR-004\'s PHP floor has no source of truth.'
+		);
+		$this->assertArrayHasKey( 'require-dev', $composer );
+		$this->assertArrayHasKey(
+			'phpunit/phpunit',
+			$composer['require-dev'],
+			'composer.json no longer requires phpunit/phpunit, so ADR-004\'s PHPUnit version has no source of truth.'
+		);
+
+		$found = preg_match( '/(\d+)\.(\d+)/', (string) $composer['require']['php'], $php_floor );
+		if ( 1 !== $found ) {
+			self::fail( 'composer.json\'s PHP requirement is no longer a version constraint this guard can read - ADR-004\'s "8.2+" claim has lost its source.' );
+		}
+		$php = $php_floor[1] . '.' . $php_floor[2];
+
+		$found = preg_match( '/(\d+)/', (string) $composer['require-dev']['phpunit/phpunit'], $phpunit_major );
+		if ( 1 !== $found ) {
+			self::fail( 'composer.json\'s phpunit constraint is no longer readable - ADR-004\'s "11.x" claim has lost its source.' );
+		}
+		$phpunit = $phpunit_major[1];
+
+		$neon = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/phpstan.neon' );
+		$this->assertIsArray( $neon );
+		$this->assertArrayHasKey( 'parameters', $neon );
+		$this->assertArrayHasKey( 'scanFiles', $neon['parameters'], 'phpstan.neon no longer lists scanFiles, so ADR-004\'s "with WP/WC stubs" claim has no source of truth.' );
+
+		$wordpress   = false;
+		$woocommerce = false;
+		foreach ( $neon['parameters']['scanFiles'] as $scanned ) {
+			$scanned     = (string) $scanned;
+			$wordpress   = $wordpress || str_contains( $scanned, 'wordpress-stubs' );
+			$woocommerce = $woocommerce || str_contains( $scanned, 'woocommerce-stubs' );
+		}
+
+		if ( ! str_contains( $claim, 'WP/WC stubs' ) ) {
+			self::fail( 'ADR-004 no longer states that the analysis runs with WP/WC stubs, so this guard has no claim to verify - re-derive it rather than leave it passing on nothing.' );
+		}
+
+		$this->assertTrue(
+			$wordpress,
+			'ADR-004 claims the analysis runs "with WP/WC stubs" but phpstan.neon\'s scanFiles no longer loads the WordPress stubs.'
+		);
+		$this->assertTrue(
+			$woocommerce,
+			'ADR-004 claims the analysis runs "with WP/WC stubs" but phpstan.neon\'s scanFiles no longer loads the WooCommerce stubs.'
+		);
+
+		$found = preg_match( '/PHP\s+`?(\d+\.\d+)\+`?/', $claim, $adr_php );
+		if ( 1 !== $found ) {
+			self::fail( 'ADR-004 no longer states a PHP floor as "X.Y+", so this guard has no PHP claim to verify.' );
+		}
+		$this->assertSame(
+			$php,
+			$adr_php[1],
+			sprintf(
+				'ADR-004 says PHP %s+ but composer.json requires PHP %s. The ADR is the copy and composer.json is the source, so an operator sizing a server from the ADR would size it from a number nobody re-reads.',
+				$adr_php[1],
+				$php
+			)
+		);
+
+		$found = preg_match( '/PHPUnit\s+`?(\d+)(?:\.x)?`?/', $claim, $adr_phpunit );
+		if ( 1 !== $found ) {
+			self::fail( 'ADR-004 no longer states a PHPUnit major version, so this guard has no PHPUnit claim to verify.' );
+		}
+		$this->assertSame(
+			$phpunit,
+			$adr_phpunit[1],
+			sprintf(
+				'ADR-004 says PHPUnit %s.x but composer.json requires phpunit/phpunit ^%s. A contributor installing from the ADR would expect a different major than the one the lock file resolves.',
+				$adr_phpunit[1],
+				$phpunit
+			)
+		);
+
+		$runbook = $this->read( 'docs/RUNBOOK.md' );
+
+		$found = preg_match( '/\*\*Stack baseline:\*\* PHP (\d+\.\d+)\+.*?PHPUnit (\d+)/', $runbook, $stack );
+		if ( 1 !== $found ) {
+			self::fail( 'docs/RUNBOOK.md no longer carries the "Stack baseline" sentence that repeats ADR-004 - the claim this guard reads is gone.' );
+		}
+
+		$this->assertSame(
+			$php,
+			$stack[1],
+			sprintf(
+				'docs/RUNBOOK.md\'s stack baseline says PHP %s+ but composer.json requires PHP %s.',
+				$stack[1],
+				$php
+			)
+		);
+		$this->assertSame(
+			$phpunit,
+			$stack[2],
+			sprintf(
+				'docs/RUNBOOK.md\'s stack baseline says PHPUnit %s but composer.json requires phpunit/phpunit ^%s.',
+				$stack[2],
+				$phpunit
+			)
+		);
+
+		preg_match_all( '/`([^`]+)`/', $citations, $named );
+		$cited = $named[1];
+		$this->assertNotEmpty(
+			$cited,
+			'The ADR-004 row cites no files at all, so its baseline has no stated source - the citation column is the contract between the claim and its origin.'
+		);
+
+		foreach ( $cited as $relative ) {
+			$this->assertFileExists(
+				self::$root . '/' . $relative,
+				sprintf(
+					'ADR-004 cites `%s` as a source of its baseline, but no such file exists - a citation that resolves to nothing is the defect this guard exists to catch.',
+					$relative
+				)
+			);
+		}
+
+		foreach ( array( 'composer.json', 'phpstan.neon' ) as $read ) {
+			$this->assertContains(
+				$read,
+				$cited,
+				sprintf(
+					'ADR-004 states a baseline that can only be derived by reading %s, but the row does not cite it - without the citation a reader cannot tell where the numbers came from.',
+					$read
+				)
+			);
+		}
+	}
+
+	/**
 	 * Spelled-out cardinal numbers this file's count guards compare against.
 	 *
 	 * @return array<string, int>

@@ -63,6 +63,24 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #47 — ADR-004's runtime baseline is now read from the files it cites.**
+  The ADR row names `composer.json`, `phpstan.neon` and `phpunit.xml.dist` as
+  the sources of its four numbers (PHP 8.2+, PHPStan level 6, WP/WC stubs,
+  PHPUnit 11.x) and no test opened any of them. The level alone was written
+  down seven times across six files — CONTRIBUTING twice, RUNBOOK twice, the
+  ADR row, the pull-request template, the workflow's job label — and the only
+  cross-check that existed compared RUNBOOK's job table with `ci.yml`, i.e.
+  two copies of the same number agreeing with each other while both could
+  disagree with the configuration. Two new guards derive the level and the
+  analysis paths from `phpstan.neon`, the PHP floor and the PHPUnit major
+  from `composer.json`, the stub pair from `scanFiles`, and check the ADR row
+  and RUNBOOK's stack baseline against them; the citations are checked both
+  ways, a file the guard reads must be named by the row and a file the row
+  names must exist. Nine mutations M50–M58 all applied exactly once and all
+  went red, including one whose needle matched twice in Gate 1's row and was
+  refused rather than silently applied, and one whose unanchored lazy regex
+  wandered across CONTRIBUTING and failed on unrelated text. Evidence
+  **T-037**.
 - **PR #44 — four countable claims in the operator docs now have guards.**
   `docs/RUNBOOK.md` stated how many gates `composer check` runs (three times),
   `docs/RUNBOOK.md` stated how many rollback steps README has (twice),

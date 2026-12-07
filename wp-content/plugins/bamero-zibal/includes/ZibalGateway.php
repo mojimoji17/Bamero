@@ -158,10 +158,42 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 			'merchant'    => array(
 				'title'       => __( 'Merchant ID', 'bamero-zibal' ),
 				'type'        => 'text',
-				'description' => __( 'Use "zibal" for sandbox testing.', 'bamero-zibal' ),
+				'description' => __( 'Use "zibal" for sandbox testing only. On a production site (WP_ENVIRONMENT_TYPE = production, WordPress\'s default) the gateway stays hidden at checkout until a real merchant ID is set.', 'bamero-zibal' ),
 				'default'     => 'zibal',
 			),
 		);
+	}
+
+	/**
+	 * M-02 (sandbox-default half): never offer the sandbox merchant to real
+	 * customers.
+	 *
+	 * `merchant` falls back to Zibal's public sandbox code `zibal`, which
+	 * accepts no real money. On a site whose environment type is
+	 * `production` - WordPress's own default when WP_ENVIRONMENT_TYPE is not
+	 * set - the gateway is therefore unavailable until a real merchant ID is
+	 * configured. Staging and local sites (WP_ENVIRONMENT_TYPE = staging,
+	 * development or local) keep the sandbox, which is what Gate 3 tests
+	 * against. Fails closed: a forgotten setting hides the gateway instead of
+	 * taking orders that can never be paid.
+	 *
+	 * @return bool
+	 */
+	public function is_available(): bool {
+		if ( $this->uses_sandbox_merchant_in_production() ) {
+			return false;
+		}
+
+		return (bool) parent::is_available();
+	}
+
+	/**
+	 * Whether the sandbox merchant would be used on a production site.
+	 *
+	 * @return bool
+	 */
+	private function uses_sandbox_merchant_in_production(): bool {
+		return 'zibal' === $this->merchant_id && 'production' === wp_get_environment_type();
 	}
 
 	/**
@@ -172,7 +204,23 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 	 * @return array{result: string, redirect?: string}
 	 */
 	public function process_payment( $order_id ): array {
-		$order_id     = absint( $order_id );
+		$order_id = absint( $order_id );
+
+		// Defence in depth behind is_available(): a crafted checkout POST that
+		// names this gateway must not open a sandbox transaction in production.
+		if ( $this->uses_sandbox_merchant_in_production() ) {
+			$this->audit->log(
+				'error',
+				'Refused to start a payment: sandbox merchant "zibal" on a production site',
+				array( 'order_id' => $order_id )
+			);
+			wc_add_notice( __( 'درگاه پرداخت زیبال در حال حاضر در دسترس نیست. لطفاً با فروشگاه تماس بگیرید.', 'bamero-zibal' ), 'error' );
+
+			return array(
+				'result' => 'failure',
+			);
+		}
+
 		$callback_url = add_query_arg(
 			array(
 				'wc-api'   => $this->id,

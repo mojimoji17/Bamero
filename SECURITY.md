@@ -73,9 +73,13 @@ section). Every claim in this file is now checked rather than remembered.
   **this code does not use**; that claim was removed as part of audit item
   **L-05**.
 - **`merchant` is configurable and defaults to the sandbox value `zibal`**
-  (`ZibalGateway`, `get_option( 'merchant', 'zibal' )`). Whether this
-  deployment is production or staging is **UNKNOWN**, so the default is
-  deliberately not hard-failed — see backlog **M-02**.
+  (`ZibalGateway`, `get_option( 'merchant', 'zibal' )`). **M-02 sandbox-default
+  half closed 2026-12-07 (owner-approved):** when `wp_get_environment_type()`
+  is `production` — WordPress's default when `WP_ENVIRONMENT_TYPE` is unset —
+  and the merchant is still `zibal`, `ZibalGateway::is_available()` returns
+  false and `process_payment()` refuses with an `error` audit record before
+  any Zibal call. Staging/development/local keep the sandbox. Fails closed;
+  enforced by `tests/Unit/ZibalGatewayTest.php`.
 - **Callback parameters are never trusted alone.** `handle_callback()`
   re-verifies with Zibal's `/v1/verify` server-to-server before marking an
   order paid.
@@ -134,17 +138,13 @@ section). Every claim in this file is now checked rather than remembered.
   the wire — audit item **M-02, sanitization half, closed in PR #19**. It is
   deliberately **not** pattern-validated, because rejecting an unrecognised
   value by falling back to `'zibal'` would route production payments to the
-  sandbox. The *sandbox-default* half of M-02 remains open (see below).
+  sandbox. The *sandbox-default* half of M-02 is closed too (see above).
 
 ## Known security gaps (tracked, not fixed)
 
 These are open items in `docs/RELEASE-GATES.md`. They are listed here so this
 file does not read as more complete than it is:
 
-- **M-02, sandbox-default half only** — `merchant` defaults to the sandbox
-  value `zibal`, and whether this deployment is production or staging is
-  **UNKNOWN** (owner). *The sanitization half of M-02 is closed (PR #19) and is
-  recorded under "Zibal payment security" above; it is not a gap any more.*
 - **M-06** — `inquiry()` / `inquiry_is_paid()` are implemented and tested but
   never wired: there is no reconciliation job for orders paid out of band.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s

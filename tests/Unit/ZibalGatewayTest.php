@@ -656,4 +656,91 @@ final class ZibalGatewayTest extends TestCase {
 			'The IP budget is what fired, even with no address to key on.'
 		);
 	}
+
+	/**
+	 * M-02 (sandbox-default half): the sandbox merchant is never offered on a
+	 * production site, even when the gateway is enabled.
+	 *
+	 * Input:    environment 'production', enabled 'yes', merchant option unset (falls back to 'zibal')
+	 * Action:   is_available()
+	 * Expected: false
+	 * Actual:   see assertion below
+	 */
+	public function test_gateway_is_unavailable_with_the_sandbox_merchant_in_production(): void {
+		WpStubs::$environment_type            = 'production';
+		WpStubs::$option_overrides['enabled'] = 'yes';
+
+		$this->assertFalse( $this->gateway()->is_available() );
+	}
+
+	/**
+	 * A real merchant ID on a production site restores availability.
+	 *
+	 * Input:    environment 'production', enabled 'yes', merchant 'abcDEF123'
+	 * Action:   is_available()
+	 * Expected: true
+	 * Actual:   see assertion below
+	 */
+	public function test_gateway_is_available_with_a_real_merchant_in_production(): void {
+		WpStubs::$environment_type             = 'production';
+		WpStubs::$option_overrides['enabled']  = 'yes';
+		WpStubs::$option_overrides['merchant'] = 'abcDEF123';
+
+		$this->assertTrue( $this->gateway()->is_available() );
+	}
+
+	/**
+	 * Staging keeps the sandbox merchant usable - that is what Gate 3 tests on.
+	 *
+	 * Input:    environment 'staging', enabled 'yes', merchant falls back to 'zibal'
+	 * Action:   is_available()
+	 * Expected: true
+	 * Actual:   see assertion below
+	 */
+	public function test_gateway_keeps_the_sandbox_merchant_on_staging(): void {
+		WpStubs::$option_overrides['enabled'] = 'yes';
+
+		$this->assertTrue( $this->gateway()->is_available() );
+	}
+
+	/**
+	 * The guard never makes a disabled gateway available.
+	 *
+	 * Input:    environment 'staging', enabled 'no'
+	 * Action:   is_available()
+	 * Expected: false
+	 * Actual:   see assertion below
+	 */
+	public function test_a_disabled_gateway_stays_unavailable(): void {
+		$this->assertFalse( $this->gateway()->is_available() );
+	}
+
+	/**
+	 * Defence in depth: a crafted checkout naming the gateway in production
+	 * with the sandbox merchant opens no transaction.
+	 *
+	 * Input:    environment 'production', merchant falls back to 'zibal'; /v1/request primed to succeed
+	 * Action:   process_payment( 42 )
+	 * Expected: failure, one error notice, ZERO transport calls
+	 * Actual:   see assertions below
+	 */
+	public function test_process_payment_refuses_the_sandbox_merchant_in_production(): void {
+		WpStubs::$environment_type = 'production';
+		$transport                 = new FakeTransport(
+			array(
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => self::TRACK_ID,
+				),
+			)
+		);
+		$this->register_order( false, null );
+
+		$result = $this->gateway( $transport )->process_payment( self::ORDER_ID );
+
+		$this->assertSame( 'failure', $result['result'] );
+		$this->assertCount( 0, $transport->calls, 'The sandbox merchant must never reach Zibal on a production site.' );
+		$this->assertCount( 1, WpStubs::$notices );
+		$this->assertStringStartsWith( 'error|', WpStubs::$notices[0] );
+	}
 }

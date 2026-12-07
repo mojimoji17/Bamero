@@ -341,6 +341,16 @@ if ( ! class_exists( 'WC_Logger' ) ) {
 
 // --- M-01 rate limiting, M-02 option sanitization --------------------------
 
+if ( ! function_exists( 'wp_get_environment_type' ) ) {
+	/**
+	 * Stub for wp_get_environment_type(); the value comes from
+	 * WpStubs::$environment_type (see the note there on its default).
+	 */
+	function wp_get_environment_type(): string {
+		return WpStubs::$environment_type;
+	}
+}
+
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	/**
 	 * Deliberately narrower than WordPress' own implementation: it strips
@@ -467,6 +477,19 @@ if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 		/** @var string */
 		public $description = '';
 
+		/** @var string */
+		public $enabled = 'no';
+
+		/**
+		 * Mirrors the first check of WooCommerce's own is_available():
+		 * the gateway's `enabled` setting must be 'yes'.
+		 *
+		 * @return bool
+		 */
+		public function is_available() {
+			return 'yes' === $this->enabled;
+		}
+
 		public function init_form_fields(): void {
 		}
 
@@ -479,6 +502,7 @@ if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 			}
 
 			$this->settings = array_merge( $settings, WpStubs::$option_overrides );
+			$this->enabled  = ( $this->settings['enabled'] ?? 'no' ) === 'yes' ? 'yes' : 'no';
 		}
 
 		public function process_admin_options(): bool {

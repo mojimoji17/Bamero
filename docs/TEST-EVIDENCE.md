@@ -1463,6 +1463,69 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط تست و چهار جملهٔ سند.
 
+## T-037 — مبنای ADR-004 سه فایل را «منبع» خود معرفی می‌کند، اما هیچ‌چیز آن فایل‌ها را نمی‌خواند
+
+**تاریخ:** 2026-12-07 · **PR:** #47 · **هیچ کدِ اجرایی تغییر نکرد** — فقط تست.
+
+### a) مشکلِ ثبت‌شده
+
+ردیف `ADR-004` در `docs/RELEASE-GATES.md:16` سه ادعا می‌کند و ستونِ «منبع» همان ردیف نامِ **سه فایل** را می‌آورد: `composer.json`، `phpstan.neon`، `phpunit.xml.dist`. هیچ تستی هیچ‌کدام را نمی‌خواند:
+
+| ادعا | مقدارِ ادعاشده | منبعِ واقعی (اندازه‌گیری) | گاردِ قبلی |
+|---|---|---|---|
+| «PHP `8.2+`» | 8.2 | `composer.json → require.php` = `>=8.2` | **ندارد** |
+| «PHPStan level 6» | 6 | `phpstan.neon → parameters.level` = `6` | **ندارد** |
+| «with WP/WC stubs» | هر دو | `scanFiles` هر دو فایلِ stubs را دارد | **ندارد** |
+| «PHPUnit `11.x`» | 11 | `require-dev.phpunit/phpunit` = `^11.5` | **ندارد** |
+
+**اندازه‌گیری:** `level 6` در **۷ جایگاه و ۶ فایل** تکرار شده — `CONTRIBUTING.md:46` و `:196`، `docs/RUNBOOK.md:45` و `:102`، `docs/RELEASE-GATES.md:16`، `.github/PULL_REQUEST_TEMPLATE.md:49`، `.github/workflows/ci.yml:70`. تنها گاردِ موجود `test_runbook_job_claims_match_the_workflow` است که **جدولِ RUNBOOK را با `ci.yml`** مقایسه می‌کند — یعنی دو نسخهٔ کپی‌شدهٔ یک عدد که با هم موافق‌اند، در حالی که هر دو ممکن است با خودِ پیکربندی ناسازگار باشند. `grep -rn 'level' tests/` روی `phpstan.neon` → **صفر**.
+
+**نکتهٔ روشی:** `phpstan.neon` با `Symfony\Component\Yaml\Yaml::parseFile` خوانده می‌شود (آزمایش شد: `yaml_parse=OK`، `level=6`)، پس گارد عدد را **استخراج** می‌کند نه اینکه در متنِ تست بنویسد.
+
+### b) اندازه‌گیری (Input / Action / Expected / Actual / Evidence)
+
+**Input:** `phpstan.neon`، `composer.json`، `docs/RELEASE-GATES.md`، `docs/RUNBOOK.md`، `CONTRIBUTING.md`، `.github/PULL_REQUEST_TEMPLATE.md`، `.github/workflows/ci.yml`
+**Action:** پیش از هر ویرایشی روی `main` (`2d6a58f`) شمرده و خوانده شد؛ سپس دو گاردِ نو نوشته شد
+**Expected:** هر چهار عددِ ADR-004 از فایلِ نام‌بردهٔ خودش استخراج شود
+**Actual:** هر چهار تأیید شد (8.2 / 6 / هر دو stubs / 11)؛ `OK (2 tests, 57 assertions)`
+**Evidence:** `git status --porcelain` پیش از ویرایش فقط `M tests/Unit/DocsIntegrityTest.php`؛ خروجی مستقیم PHPUnit
+
+### c) اصلاح انجام‌شده
+
+دو گاردِ نو در `tests/Unit/DocsIntegrityTest.php`:
+
+1. `test_phpstan_configuration_claims_match_phpstan_neon` — سطحِ تحلیل و `paths` را از `phpstan.neon` استخراج می‌کند، سپس **هر ادعای `PHPStan level N`** را در همهٔ `.md`ها (به‌علاوهٔ `ci.yml`) با آن مقایسه می‌کند، و ادعای `over \`wp-content\`, \`tests\` و \`bin\`` در `CONTRIBUTING.md` را با `paths`. **استثناء دو فایلِ تاریخی است، نه فهرستِ مجاز:** `CHANGELOG.md` و `docs/TEST-EVIDENCE.md` — هر دو لاگِ گذشته‌اند و لاگِ شواهد عمداً جهشی را ثبت کرده که عددِ `level 5` چاپ کرده. هزینهٔ صادقانهٔ این استثنا: ادعایی که **فقط** در یکی از این دو فایل باشد دیده نمی‌شود.
+2. `test_adr_004_baseline_claims_match_the_files_it_cites` — ردیفِ ADR-004 را می‌شکافد، چهار عدد را از `composer.json` و `phpstan.neon` استخراج می‌کند و با ادعاهای خودِ ردیف **و** با جملهٔ `Stack baseline` در `RUNBOOK` مقایسه می‌کند. **دو جهتِ نقل‌قول:** فایلی که گارد می‌خواند باید در ردیف نام برده شود، و فایلی که ردیف نام می‌برد باید وجود داشته باشد.
+
+**Input:** `php vendor/bin/phpunit --no-coverage --filter 'test_phpstan_configuration…|test_adr_004…'` · **Action:** پایهٔ دو گارد روی درختِ اصلاح‌شده · **Expected:** سبز · **Actual:** `OK (2 tests, 57 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+### d) نُه جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M49 در PR #46)
+
+| جهش | خروجی |
+|---|---|
+| M50 — `phpstan.neon`: `level: 6` → `7` | `.github/PULL_REQUEST_TEMPLATE.md claims PHPStan runs at level 6, but phpstan.neon declares level 7.` · `Failures: 1` |
+| M51 — `phpstan.neon`: حذفِ `wp-content` از `paths` | `CONTRIBUTING.md says PHPStan analyses bin, tests, wp-content but phpstan.neon declares bin, tests.` · `Failures: 1` |
+| M52 — `composer.json`: `require.php` `>=8.2` → `>=8.3` | `ADR-004 says PHP 8.2+ but composer.json requires PHP 8.3.` · `Failures: 1` |
+| M53 — `composer.json`: `phpunit` `^11.5` → `^12.0` | `ADR-004 says PHPUnit 11.x but composer.json requires phpunit/phpunit ^12.` · `Failures: 1` |
+| M54 — `RELEASE-GATES`: ادعای ADR `PHP \`8.2+\`` → `8.3+` | `ADR-004 says PHP 8.3+ but composer.json requires PHP 8.2.` · `Failures: 1` |
+| M55 — `RUNBOOK`: `Stack baseline` «PHPUnit 11» → «12» | `docs/RUNBOOK.md's stack baseline says PHPUnit 12 but composer.json requires phpunit/phpunit ^11.` · `Failures: 1` |
+| M56 — `phpstan.neon`: حذفِ stubsِ WooCommerce از `scanFiles` | `ADR-004 claims the analysis runs "with WP/WC stubs" but phpstan.neon's scanFiles no longer loads the WooCommerce stubs.` · `Failures: 1` |
+| M57 — `RELEASE-GATES`: حذفِ `phpstan.neon` از ستونِ منبعِ ADR-004 | `ADR-004 states a baseline that can only be derived by reading phpstan.neon, but the row does not cite it.` · `Failures: 1` |
+| M58 — `ci.yml`: برچسبِ شغل `level 6` → `level 5` | `.github/workflows/ci.yml claims PHPStan runs at level 5, but phpstan.neon declares level 6.` · `Failures: 1` |
+
+خروجی کامل: `mut48.log`. هر نُه الگو با `substr_count = 1` **پیش از اجرا** تأیید شد؛ بازیابی با `git checkout --` و چون هر پنج فایلِ هدف در HEAD دست‌نخورده بود، `git diff` پس از بازیابی برای هر پنج فایل **۰ خط** شد.
+
+**دو شکستِ عملیاتی در همین اجرا، ثبت‌شده نه پنهان‌شده:**
+
+1. **الگوی نخستِ گارد راه نرفت:** عبارتِ `/over (.+?) \(\`phpstan\.neon\`\)/s` با پرچم `s` از پاراگراف گذشت و ۸۱ بخشِ بی‌ربط از کلِ `CONTRIBUTING.md` را گرفت (`Tests: 2, Assertions: 57, Failures: 1` روی چیزی که اصلاً جملهٔ هدف نبود). با افزودنِ لنگرِ `PHPStan level \d+ ` و حذفِ `s` درست شد — درس: یک الگوی `.+?` تنبل بدونِ لنگرِ جمله، در یک سندِ بزرگ شکستِ کاذب می‌دهد و پیامِ خطا هیچ راهنمایی نمی‌کند.
+2. **الگوی M57 دو‌بار اعمال می‌شد:** دُمای عبارتِ نقل‌قول در **ردیفِ Gate 1** هم می‌آمد (`count=2`)، پس پَچر با `exit=1` و پیامِ `NOT APPLIED` متوقف شد و **جهش اعمال نشد** — درسِ تازه‌شدهٔ T-036: نه‌تنها باید شمارش را پیش از اجرا گرفت، بلکه الگو باید **به کلِ ردیف ADR-004** لنگر بخورد (`AGENTS.md\` §2; `) نه به دُمایی که چندین ردیف مشترک است. با افزودنِ همان پیشوند، `count=1` گرفت.
+
+**یک شکستِ ابزاری، ثبت‌شده نه پنهان‌شده:** نخستین اجرای `phpcs` روی این فایل `exit=2` شد — دو `WARNING` از `Generic.Formatting.MultipleStatementAlignment` (ردیف‌های `$wordpress` / `$woocommerce`). با `phpcbf` برطرف شد (`A TOTAL OF 2 ERRORS WERE FIXED IN 1 FILE`) و همهٔ گیت‌ها دوباره از صفر اجرا شدند. همچنین پس از ارتقای `phpstan/phpstan` به `2.4.0` (PR #45) پیامِ `Unable to load dynamic library ... phpstan_turbo-8.5.so` محلی ظاهر شد — **خرابیِ محیطِ این دستگاه است، نه مخزن:** خروجی همچنان `[OK] No errors` و `exit=0` است و CI (لینوکس x64) چنین خطایی ندارد.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (190 tests, 1505 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایل → `lint_files=49 lint_fail=0` · `composer validate --strict --no-check-publish` `exit=0` · `git status --porcelain wp-content` خالی — **هیچ کدِ اجرایی تغییر نکرده.** بازاجرای کاملِ harness روی درختِ نهایی: ۹/۹ جهش قرمز شد.
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 

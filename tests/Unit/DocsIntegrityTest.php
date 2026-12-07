@@ -2023,6 +2023,83 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * Every document claiming where the only timing call lives must name every
+	 * file a grep returns.
+	 *
+	 * `README.md` said "The only `microtime` in this repository is a deadline
+	 * loop in `tests/Unit/CurlTransportTest.php`" and `docs/RUNBOOK.md` said
+	 * "The one `microtime` in this repository is a test's deadline loop" -
+	 * while `tests/Unit/DocsIntegrityTest.php` also contains `microtime(`
+	 * three times: twice in the docblock that explains the timing guard, once
+	 * as the string literal that guard counts with. A reader who greps to
+	 * check either sentence finds two files and cannot tell which one is
+	 * lying.
+	 *
+	 * The claim was never wrong about *calls* - CurlTransportTest is the only
+	 * place anything is actually timed - so the fix is to say "call" and to
+	 * name the file the grep also returns, not to delete a true property.
+	 *
+	 * Derived from the repository rather than a blessed list: every PHP file
+	 * outside `vendor/` and the dot-directories that mentions `microtime(` or
+	 * `hrtime(` has to be named in both documents. Adding a real timing call
+	 * later therefore forces both sentences to be rewritten instead of leaving
+	 * them exclusive and false - which is exactly how both got that way.
+	 *
+	 * Input:    every .php file in the repository (vendor/ and dot-dirs pruned), README.md, docs/RUNBOOK.md
+	 * Action:   collect the files that mention a timing call, require both documents to name each
+	 * Expected: every such file is named in both documents
+	 * Actual:   see assertions below
+	 */
+	public function test_timing_exclusivity_claims_name_every_file_that_mentions_the_timing_call(): void {
+		$mentions = array();
+
+		$directory = new \RecursiveCallbackFilterIterator(
+			new \RecursiveDirectoryIterator( self::$root, \FilesystemIterator::SKIP_DOTS ),
+			static function ( \SplFileInfo $entry ): bool {
+				$name = $entry->getFilename();
+
+				return ! str_starts_with( $name, '.' ) && 'vendor' !== $name;
+			}
+		);
+
+		$iterator = new \RecursiveIteratorIterator( $directory );
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+
+			if ( str_contains( $contents, 'microtime(' ) || str_contains( $contents, 'hrtime(' ) ) {
+				$mentions[ str_replace( self::$root . '/', '', $file->getPathname() ) ] = true;
+			}
+		}
+
+		$this->assertNotEmpty(
+			$mentions,
+			'No file in this repository mentions microtime( or hrtime( - the timing guard in this very file should have matched, so the structure this guard reads has changed.'
+		);
+
+		foreach ( array( 'README.md', 'docs/RUNBOOK.md' ) as $document ) {
+			$text = $this->read( $document );
+
+			foreach ( array_keys( $mentions ) as $path ) {
+				$this->assertStringContainsString(
+					$path,
+					$text,
+					sprintf(
+						'%s claims to say where the only timing call in this repository lives, but a grep for microtime(/hrtime( returns %s and this document never names it. Name it and say what it does, rather than leave a reader to find a file the sentence implies does not exist.',
+						$document,
+						$path
+					)
+				);
+			}
+		}
+	}
+
+	/**
 	 * CI must audit its locked dependencies, and must not be able to opt out.
 	 *
 	 * Nothing in this repository scanned dependencies for advisories until

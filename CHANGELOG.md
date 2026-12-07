@@ -63,6 +63,29 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #42 — the "only `microtime` in this repository" claim was false, twice.**
+  `README.md` said the only `microtime` in this repository is a deadline loop
+  in `tests/Unit/CurlTransportTest.php`, and `docs/RUNBOOK.md` said the one
+  `microtime` in this repository is a test's deadline loop — but a grep for
+  `microtime(` returns **two** files: `CurlTransportTest` (two real calls, a
+  deadline loop) and `tests/Unit/DocsIntegrityTest.php` (three textual
+  mentions — twice in the docblock that explains the timing guard, once as the
+  string literal that guard counts with). A reader grepping to verify either
+  sentence finds two files and cannot tell which sentence is wrong: the same
+  defect class as the "five patterns" claim in PR #41. **The claim was correct
+  about calls** — nothing else in the repository times anything — so the fix
+  says `microtime(` **call** and names the file the grep also returns, instead
+  of deleting a true property. A new derived guard
+  (`test_timing_exclusivity_claims_name_every_file_that_mentions_the_timing_call`)
+  collects every PHP file in the repository outside `vendor/` and the
+  dot-directories that mentions `microtime(`/`hrtime(` and requires **both**
+  documents to name each one, so adding real instrumentation later forces
+  both sentences to be rewritten rather than left exclusive and false — the
+  path by which both got that way. Four mutations M32–M35 all applied exactly
+  once: two that remove a file name (one per document), one that adds a new
+  file mentioning a timing call, one that names a file which never makes the
+  call. Evidence **T-034**.
+
 - **PR #41 — `SECURITY.md` re-audited line by line against the code, and two of
   its claims were false.** The file says *"Every claim in this file is now
   checked rather than remembered"*, so both were fixed rather than left:

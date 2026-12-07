@@ -1289,6 +1289,60 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط سند + تست.
 
+## T-034 — ادعای انحصاریِ «تنها `microtime`» در دو سند، با `grep` رد می‌شود
+
+**تاریخ:** 2026-12-07 · **PR:** #42 · **هیچ کدِ اجرایی تغییر نکرد** — فقط سند + تست.
+
+### a) مشکلِ ثبت‌شده
+
+یکی از همان کلاسِ نقصِ T-033 (ادعای شمارشی/انحصاری که در برابرِ مخزن درست نیست)، این بار در **دو** سند:
+
+| سند | ادعا |
+|---|---|
+| `README.md` | «The **only** `microtime` in this repository is a deadline loop in `tests/Unit/CurlTransportTest.php`» |
+| `docs/RUNBOOK.md` | «The **one** `microtime` in this repository is a test's deadline loop (`tests/Unit/CurlTransportTest.php`)» |
+
+**اندازه‌گیری:** `grep -rn "microtime(\|hrtime(" --include='*.php' . | grep -v /vendor/` → **۵ خط در دو فایل**: `tests/Unit/CurlTransportTest.php` (۲ فراخوانیِ واقعی، خطوط ۳۵۰/۳۵۲) و `tests/Unit/DocsIntegrityTest.php` (۳ بار: دو بار در docblockِ خودِ گاردِ زمان‌سنجی، یک بار رشتهٔ literalی که همان گارد با `substr_count` می‌شمارد).
+
+یک خواننده که برای راستی‌آزماییِ این جمله `grep` بزند **دو فایل** می‌بیند و نمی‌فهمد کدام جمله دروغ می‌گوید — دقیقاً همان چیزی که در T-033 برای «five patterns» رخ داد.
+
+**نکتهٔ مهم دربارهٔ شدت:** خودِ ادعا دربارهٔ *فراخوانی‌ها* درست بود — `CurlTransportTest` تنها جایی است که واقعاً زمان‌سنجی می‌شود، و `DocsIntegrityTest` هیچ زمانی را ثبت نمی‌کند. پس اصلاح گفت «`microtime(` **call**» و فایلِ دیگری را که `grep` برمی‌گرداند هم نام برد؛ یک خصوصیتِ درست حذف نشد، فقط ادعایِ انحصاریِِِِِ که متنی بود اصلاح شد.
+
+**چرا تا الان پیدا نشده بود:** گاردِ موجودِ `test_readme_timing_absence_claim_matches_the_runtime_code` فقط *صفر بودنِ زمان‌سنجی در `wp-content/`* و جملهٔ «not measurable from this code today» را چک می‌کند؛ هیچ‌جا گفتهٔ «تنها … در این مخزن» را نمی‌سنجد.
+
+### b) اندازه‌گیری (Input / Action / Expected / Actual / Evidence)
+
+**Input:** `grep -rn "microtime(\|hrtime(" --include='*.php' . | grep -v '/vendor/'`
+**Action:** اجرای grep روی `main` (`937ea4a`) قبل از هر ویرایشی
+**Expected:** تعداد فایل‌ها با ادعای «تنها» برابر باشد
+**Actual:** ۵ خط در ۲ فایل (۲ فراخوانی در `CurlTransportTest` + ۳ اشارهٔ متنی در `DocsIntegrityTest`)
+**Evidence:** خروجی مستقیم grep؛ `git status --porcelain` قبل از ویرایش خالی بود
+
+### c) اصلاح انجام‌شده
+
+- `README.md`: «only `microtime`» → «only `microtime(` **call**» + ذکرِ اینکه `grep` فایلِ `tests/Unit/DocsIntegrityTest.php` را هم برمی‌گرداند و آن فقط همان متن را می‌شمارد.
+- `docs/RUNBOOK.md`: همان اصلاح در بخشِ ۶ (Observability).
+- گاردِ نوی دوطرفه و **برگرفته از خودِ مخزن**: `test_timing_exclusivity_claims_name_every_file_that_mentions_the_timing_call` — هر فایلِ PHP در مخزن (به‌جز `vendor/` و دایرکتوری‌های نقطه‌ای) که `microtime(` یا `hrtime(` داشته باشد باید **در هر دو سند نام‌گذاری شود**. یعنی افزودنِ یک زمان‌سنجیِ واقعی در آینده، هر دو جمله را وادار به بازنویسی می‌کند تا انحصاری و نادرست نمانند — دقیقاً همان مسیری که این دو جمله طی کردند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage --filter test_timing_exclusivity…` · **Action:** اجرای پایهٔ گارد روی درختِ اصلاح‌شده · **Expected:** سبز · **Actual:** `OK (1 test, 58 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+### d) چهار جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M31 در PR #41)
+
+| جهش | خروجی |
+|---|---|
+| M32 — در `README.md`: `tests/Unit/DocsIntegrityTest.php` → `CurlTransportTest` (سند دیگر فایلِ خودِ grep را نام نمی‌برد) | `test_timing_exclusivity_claims_name_every_file_that_mentions_the_timing_call` قرمز با پیامِ خودش: `README.md claims to say where the only timing call … returns tests/Unit/DocsIntegrityTest.php and this document never names it` · `Failures: 1` |
+| M33 — در `docs/RUNBOOK.md`: همان جایگزینی | همان گارد، سندِ دوم: `docs/RUNBOOK.md claims … never names it` · `Failures: 1` |
+| M34 — روی سیستم‌فایل: ساختِ `tests/Unit/zz-mut42.php` حاویِ `microtime( true )` | همان گارد، جهتِ مخزن: `… returns tests/Unit/zz-mut42.php and this document never names it` · `Failures: 1` |
+| M35 — در `README.md`: `CurlTransportTest` → `SomeOtherTest` (سند فایلی را نام می‌برد که اصلاً فراخوانی ندارد) | همان گارد: `… returns tests/Unit/CurlTransportTest.php and this document never names it` · `Failures: 1` |
+
+خروجی کامل: `mut42.log`. هر چهار الگو (هر ستشان دارایِ backtick بود، به‌جز M34) پیش از اجرا `count=1` شمرده شد و سه‌تایِ متنی از `mut42_patch.php` در بیرونِ مخزن اجرا شدند. پس از بازگردانی `git status --porcelain` فقط `M README.md`، `M docs/RUNBOOK.md`، `M tests/Unit/DocsIntegrityTest.php` را نشان داد.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (183 tests, 1386 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایل → `lint_files=49 lint_fail=0` · `composer validate --strict --no-check-publish` `exit=0` · `git status --porcelain wp-content` خالی — **هیچ کدِ اجرایی تغییر نکرده.**
+
+**یک شکستِ واقعی در همین PR، ثبت‌شده نه پنهان‌شده:** پس از نوشتنِ bulletِ مربوطه در `CHANGELOG.md`، گاردِ `test_a_document_that_quotes_readme_quotes_wording_readme_actually_contains` قرمز شد — `CHANGELOG.md` متنِ *قدیمیِ* README را داخلِ میل‌قوس کنارِ `README.md` نقل کرده بود، در حالی که README همان متن را عوض کرده بود (دقیقاً همان نقصِ T-025 که همین گارد برای همان ساخته شده). با بازنویسیِ bullet به‌صورتِ نقلِقولِ غیرِ میل‌قوسی و برابر با متنِ فعلیِ README برطرف شد؛ سوئیت بعد از آن `OK (183 tests, 1386 assertions)`.
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط سند + تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 

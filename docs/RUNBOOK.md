@@ -225,9 +225,11 @@ the audit log before touching the order.
   backs that up: `wp-content/` contains **no timing calls at all** (zero
   `microtime(`, zero `hrtime(`), and the payment audit records carry no
   durations — `WcAuditLogger` writes `$context + array( 'source' => … )` with
-  no elapsed-time key. **The one `microtime` in this repository is a test's
-  deadline loop** (`tests/Unit/CurlTransportTest.php`), whose value is read to
-  stop a fake slow transport and is never recorded anywhere. **That target is
+  no elapsed-time key. **The only `microtime(` call in this repository is a
+  test's deadline loop** (`tests/Unit/CurlTransportTest.php`), whose value is
+  read to stop a fake slow transport and is never recorded anywhere — a grep
+  for `microtime(` also returns `tests/Unit/DocsIntegrityTest.php`, which only
+  counts that text. **That target is
   currently unmeasurable from this code** —
   treat it as a goal, not a measurement, until instrumentation exists. (`M-07`, the
   30 s cURL timeout against a < 3 s target, is a product decision and still open.)
@@ -300,7 +302,7 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-033).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-034).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

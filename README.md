@@ -14,9 +14,13 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 
 ## Performance Target (10K MAU)
 - Checkout P95 < 3s — **not measurable from this code today.** There is no
-  timing instrumentation anywhere in the repository (no `microtime`, `hrtime`
-  or duration logging, and the payment audit records carry no durations), so
-  WooCommerce's logs cannot answer this either. It is a **target, not a
+  timing instrumentation in the runtime code: `wp-content/` contains **zero**
+  `microtime(` and **zero** `hrtime(` calls, and the payment audit records
+  carry no durations, so WooCommerce's logs cannot answer this either. *(The
+  only `microtime` in this repository is a deadline loop in
+  `tests/Unit/CurlTransportTest.php`, used to stop a fake slow transport — its
+  value is never recorded, so it measures nothing about the store.)* It is a
+  **target, not a
   measurement** — recorded that way rather than with a method that does not
   exist. See `docs/RUNBOOK.md` §6; backlog **M-07** (30 s cURL timeout against
   this < 3 s target) is a product decision and still open.

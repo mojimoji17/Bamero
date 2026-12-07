@@ -63,6 +63,29 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #39 — dependencies were never audited by anything automated.**
+  `composer audit` existed only as a manual command, and GitHub's
+  `dependabot_security_updates` is disabled at the repository level (H-03,
+  owner-only), so a vulnerable package could sit in `composer.lock`
+  indefinitely with no reporter. CI now runs a sixth job,
+  `Composer dependency audit (composer audit)` →
+  `composer audit --locked --no-interaction`. Both directions of Composer's
+  documented exit-code contract (`https://getcomposer.org/doc/03-cli.md#audit`
+  — 0 no issues, 1 findings) were **executed before the job existed**: a clean
+  lock exited 0 from a directory holding only `composer.json`+`composer.lock`
+  (so no install step, no cache), and a lock forced to hold
+  `guzzlehttp/guzzle` 6.5.5 exited 1 with 18 advisories. `--ignore-unreachable`
+  is deliberately **not** used — it would turn an unreachable advisory
+  database into a silent pass, and a control that cannot fail reports nothing.
+  Also discovered and recorded: Composer 2.11.3 blocks advisory-affected
+  packages at resolve time by default, so that layer already existed. Two
+  guards (`test_ci_workflow_runs_a_dependency_audit`,
+  `test_runbook_job_claims_match_the_workflow`) keep the invocation present
+  and un-neutered and keep RUNBOOK's job count *and* job table equal to the
+  workflow — four mutations (M15–M18), each verified to apply exactly once.
+  Honest boundary: **Composer only** — WordPress core/plugins/themes are not
+  Composer-managed here and nothing scans them (`UNKNOWN`). Evidence
+  **T-031**.
 
 - **PR #25 — coverage floor enforced in CI, not just printed.**
   `bin/check-coverage-floor.php` reads the `Summary:` block of the coverage

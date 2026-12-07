@@ -66,7 +66,7 @@ An item that cannot be ticked from this repository is not ticked.
 - [ ] **PHP execution blocked in `/wp-content/uploads/`** — server-side (`.htaccess`
       or PHP-FPM `php_admin_flag`), not in this repository.
 - [ ] **Database backup verified restorable** — **not executed**; see §6.
-- [ ] **All five CI jobs green on the exact commit being deployed**, and the
+- [ ] **All six CI jobs green on the exact commit being deployed**, and the
       coverage floor passed (≥ 95.00% lines).
 
 ---
@@ -84,7 +84,8 @@ composer check        # = lint + phpcs + phpstan + phpunit
 ```
 
 > **`composer check` is *not* the same thing as CI.** It runs four gates. CI
-> runs five jobs — those four plus the Zibal sandbox smoke test — and enforces
+> runs six jobs — those four plus the Zibal sandbox smoke test and the Composer
+> dependency audit (`composer audit`, which no composer script runs) — and enforces
 > two further conditions that `composer check` cannot reach: the **coverage
 > floor** (`bin/check-coverage-floor.php`, ≥ 95.00% lines) and the **false-green
 > grep** that requires a real `OK (N tests, N assertions)` summary line. This
@@ -92,7 +93,7 @@ composer check        # = lint + phpcs + phpstan + phpunit
 > `CONTRIBUTING.md` states the same caveat; both documents are checked against
 > `composer.json` and `.github/workflows/ci.yml` rather than against each other.
 
-CI runs those five jobs on every push and every pull request:
+CI runs those six jobs on every push and every pull request:
 
 | job | what it proves |
 |---|---|
@@ -101,6 +102,7 @@ CI runs those five jobs on every push and every pull request:
 | `PHPStan (level 6)` | static types against WP/WC stubs |
 | `PHPUnit (unit + coverage)` | the full unit suite + the `OK (N tests, N assertions)` false-green guard + coverage floor ≥ 95.00% |
 | `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
+| `Composer dependency audit (composer audit)` | every package in `composer.lock` checked against Packagist's security advisories; `composer audit` exits 1 on a finding, so a known-vulnerable dependency fails the run |
 
 > **Do not deploy a commit whose CI run is red — or absent.** GitHub will not stop
 > you: `main` has **no required status checks** (backlog `H-03`, an owner decision).
@@ -202,8 +204,15 @@ the audit log before touching the order.
 
 - **Payment audit log** — WooCommerce logs, source `bamero-zibal` (§5.2). This is
   the only first-party signal this repository produces.
-- **CI** — five jobs per run; a red run is the deploy gate that actually works
+- **CI** — six jobs per run; a red run is the deploy gate that actually works
   today (§3).
+- **Dependency audit** — `composer audit --locked` in CI fails the run on any
+  advisory in `composer.lock` (exit 1 by contract), and Composer's own
+  advisory blocking refuses to *install* a package matching a policy at
+  resolve time. **Boundary, stated plainly:** this covers Composer
+  dependencies only. WordPress core, plugins and themes are not Composer-managed
+  here, so nothing in this repository scans them — that needs a runtime and a
+  tool this repo does not have: `UNKNOWN`.
 - **Coverage floor** — `bin/check-coverage-floor.php` fails the job below 95.00%
   lines, and fails on a missing report rather than passing silently.
 
@@ -291,6 +300,6 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-030).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-031).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).

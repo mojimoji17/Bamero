@@ -172,3 +172,31 @@ jobs:
             -H 'Content-Type: application/json' \
             -d "{\"merchant\":\"zibal\",\"trackId\":$TRACK_ID}" \
             | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); fwrite(STDERR,json_encode($d).PHP_EOL); exit(isset($d["status"])&&$d["status"]===-1&&isset($d["result"])&&$d["result"]===100?0:1);'
+
+  dependency-audit:
+    name: Composer dependency audit (composer audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Audit locked dependencies against security advisories
+        # `composer audit` exits 0 when there are no issues and 1 when it
+        # finds packages matching dependency policies - documented exit codes
+        # at https://getcomposer.org/doc/03-cli.md#audit - so a known-vulnerable
+        # dependency fails this job instead of being noticed by nobody. Both
+        # directions were executed before this job was added: a clean
+        # composer.lock returned 0, and the same command against a lock forced
+        # to hold guzzlehttp/guzzle 6.5.5 returned 1 with 18 advisories.
+        #
+        # `--locked` reads composer.lock rather than vendor/, so there is no
+        # install step and no cache to keep in sync: what is audited is exactly
+        # what the other jobs install.
+        #
+        # Deliberately NOT --ignore-unreachable: that flag turns an unreachable
+        # advisory database into a silent pass, and a security control that
+        # cannot fail is a security control that reports nothing.
+        run: composer audit --locked --no-interaction

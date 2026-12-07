@@ -49,7 +49,9 @@ composer validate --strict --no-check-publish   # composer.json + lock sync
 ```
 
 CI runs all of these on every push and every pull request, plus a Zibal sandbox
-smoke test (`request -> verify -> inquiry` against Zibal's real sandbox).
+smoke test (`request -> verify -> inquiry` against Zibal's real sandbox) and a
+Composer dependency audit (`composer audit --locked`, exit 1 on any advisory in
+`composer.lock`).
 
 ### The coding standard
 

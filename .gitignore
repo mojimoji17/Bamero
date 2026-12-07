@@ -1,3 +1,9 @@
+# ---------------------------------------------------------------------------
+# Bamero — only first-party code is versioned: the two bamero-* plugins and
+# the two bamero* themes under wp-content/. WordPress core, third-party
+# plugins/themes, uploads, caches and every secret stay on the server.
+# ---------------------------------------------------------------------------
+
 # Composer
 /vendor/
 composer.phar
@@ -5,11 +11,66 @@ composer.phar
 # Test / analysis artifacts
 /.phpunit.result.cache
 /.phpunit.result.cache~
+/.phpunit.cache/
+/phpunit.out
+/coverage/
+/build/
+/.phpcs-cache
+/.phpstan-cache/
 
 # Local environment / secrets - never commit a real merchant id or gateway key
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+auth.json
+
+# WordPress core and server config - never versioned (holds DB credentials,
+# auth keys and salts)
+/wp-config.php
+/wp-admin/
+/wp-includes/
+/wp-*.php
+/xmlrpc.php
+/index.php
+/license.txt
+/readme.html
+/.htaccess
+/.user.ini
+/php.ini
+
+# wp-content: runtime data and third-party code
+/wp-content/uploads/
+/wp-content/upgrade/
+/wp-content/upgrade-temp-backup/
+/wp-content/cache/
+/wp-content/backup*/
+/wp-content/backups/
+/wp-content/languages/
+/wp-content/debug.log
+/wp-content/advanced-cache.php
+/wp-content/object-cache.php
+/wp-content/db.php
+/wp-content/wflogs/
+/wp-content/plugins/*
+!/wp-content/plugins/bamero-commerce/
+!/wp-content/plugins/bamero-zibal/
+/wp-content/themes/*
+!/wp-content/themes/bamero/
+!/wp-content/themes/bamero-child/
+
+# Logs, dumps and archives (backups must never land in git)
+*.log
+*.sql
+*.sql.gz
+*.tar
+*.tar.gz
+*.zip
+!/wp-content/themes/**/*.zip
+
+# Node (if a build step is ever added)
+node_modules/
 
 # OS / editor noise
 .DS_Store

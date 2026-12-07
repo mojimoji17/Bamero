@@ -1,7 +1,12 @@
 # Normalize line endings to LF on commit so Windows checkouts produce the
-# same bytes the CI runners see. No export-ignore rules yet: the deployment
-# method (git archive vs rsync vs container copy) is UNKNOWN, so restricting
-# archive contents could break `composer install --no-dev` on the server.
+# same bytes the CI runners see.
+#
+# export-ignore: `git archive` produces the deployable artifact, which is
+# first-party wp-content only. Safe because the runtime needs no Composer
+# package: composer.json "require" holds only "php": ">=8.2", and both plugin
+# entrypoints require_once their own classes (/vendor/ is never deployed -
+# tests/Unit/PluginEntrypointRuntimeTest.php). Dev tooling, tests and internal
+# docs must never be reachable under a public web root.
 
 * text=auto eol=lf
 
@@ -30,3 +35,22 @@
 *.eot binary
 *.zip binary
 *.gz binary
+
+# Not shipped in the deploy artifact (git archive)
+/.github            export-ignore
+/bin                export-ignore
+/docs               export-ignore
+/tests              export-ignore
+/.editorconfig      export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/AGENTS.md          export-ignore
+/CHANGELOG.md       export-ignore
+/CONTRIBUTING.md    export-ignore
+/README.md          export-ignore
+/SECURITY.md        export-ignore
+/composer.json      export-ignore
+/composer.lock      export-ignore
+/phpcs.xml.dist     export-ignore
+/phpstan.neon       export-ignore
+/phpunit.xml.dist   export-ignore

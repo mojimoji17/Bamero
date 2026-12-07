@@ -2318,21 +2318,7 @@ final class DocsIntegrityTest extends TestCase {
 
 		$runbook = $this->read( 'docs/RUNBOOK.md' );
 
-		$number_words = array(
-			'zero'   => 0,
-			'one'    => 1,
-			'two'    => 2,
-			'three'  => 3,
-			'four'   => 4,
-			'five'   => 5,
-			'six'    => 6,
-			'seven'  => 7,
-			'eight'  => 8,
-			'nine'   => 9,
-			'ten'    => 10,
-			'eleven' => 11,
-			'twelve' => 12,
-		);
+		$number_words = $this->number_words();
 
 		preg_match_all( '/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:CI\s+)?jobs\b/i', $runbook, $claims );
 		$actual = count( $job_names );
@@ -2391,6 +2377,331 @@ final class DocsIntegrityTest extends TestCase {
 				implode( ', ', $expected ),
 				implode( ', ', $listed )
 			)
+		);
+	}
+
+	/**
+	 * RUNBOOK's counts of what `composer check` runs must match composer.json.
+	 *
+	 * Three statements in RUNBOOK give a number for the local gate set: "It
+	 * runs four gates", "those four plus ..." and the inline
+	 * `composer check  # = lint + phpcs + phpstan + phpunit` comment. None of
+	 * them is derived from anything, so adding a fifth script to `check` would
+	 * leave an operator stopping after four gates and never learning the fifth
+	 * exists.
+	 *
+	 * The comment lists the TOOLS (`analyse` runs phpstan, `test` runs
+	 * phpunit), not the script names, so only its count is comparable here -
+	 * the name set for CONTRIBUTING.md's list is guarded by
+	 * test_contributing_gate_block_matches_composer_scripts.
+	 *
+	 * Input:    composer.json's scripts.check, docs/RUNBOOK.md
+	 * Action:   count the @-references and compare every spelled-out count
+	 * Expected: each claim equals that count
+	 * Actual:   see assertions below
+	 */
+	public function test_runbook_composer_check_gate_claims_match_the_composer_script(): void {
+		$composer = json_decode( $this->read( 'composer.json' ), true );
+		$this->assertIsArray( $composer, 'composer.json does not decode to an object.' );
+		$this->assertArrayHasKey( 'scripts', $composer, 'composer.json has no scripts section.' );
+		$this->assertArrayHasKey( 'check', $composer['scripts'], 'composer.json has no "check" script, so RUNBOOK has no gate count to document.' );
+
+		$check = $composer['scripts']['check'];
+		$this->assertIsArray( $check, 'composer.json "check" is not a list of @-references.' );
+		$this->assertNotEmpty( $check, 'composer.json "check" runs no gates at all - RUNBOOK would be counting nothing.' );
+
+		$expected = count( $check );
+		$runbook  = $this->read( 'docs/RUNBOOK.md' );
+		$words    = $this->number_words();
+
+		$found = preg_match( '/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+gates\b/i', $runbook, $gate_claim );
+		if ( 1 !== $found ) {
+			self::fail( 'docs/RUNBOOK.md no longer states how many gates `composer check` runs - the countable claim this guard reads is gone.' );
+		}
+
+		$this->assertSame(
+			$expected,
+			$words[ strtolower( $gate_claim[1] ) ],
+			sprintf(
+				'docs/RUNBOOK.md says `composer check` runs %s gates, but composer.json scripts.check has %d @-reference(s). A deploy checklist pointing at the wrong number of gates sends a reader either to stop early or to look for a gate that will never run.',
+				$gate_claim[1],
+				$expected
+			)
+		);
+
+		$found = preg_match( '/\b(?:those|the same)\s+(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+plus\b/i', $runbook, $those_claim );
+		if ( 1 !== $found ) {
+			self::fail( 'docs/RUNBOOK.md no longer says "those N plus ..." or "the same N plus ..." when contrasting `composer check` with CI - the countable claim this guard reads is gone.' );
+		}
+
+		$this->assertSame(
+			$expected,
+			$words[ strtolower( $those_claim[1] ) ],
+			sprintf(
+				'docs/RUNBOOK.md says CI runs "those %s plus" the two CI-only jobs, but composer.json scripts.check has %d @-reference(s).',
+				$those_claim[1],
+				$expected
+			)
+		);
+
+		$found = preg_match( '/composer check\s+# = (.+)/', $runbook, $comment );
+		if ( 1 !== $found ) {
+			self::fail( 'docs/RUNBOOK.md no longer carries the `composer check  # = ...` comment this guard reads.' );
+		}
+
+		$listed = array_map( 'trim', explode( '+', $comment[1] ) );
+		$this->assertCount(
+			$expected,
+			$listed,
+			sprintf(
+				'docs/RUNBOOK.md\'s `composer check # = ...` comment lists %d gate(s) (%s) but composer.json scripts.check has %d @-reference(s).',
+				count( $listed ),
+				implode( ' + ', $listed ),
+				$expected
+			)
+		);
+	}
+
+	/**
+	 * RUNBOOK's rollback step counts must match README's own rollback list.
+	 *
+	 * RUNBOOK states the count twice ("`README.md`'s four steps" and "the four
+	 * rollback steps") and then expands the same list in its section 4. README
+	 * is the source of that list, so all three are checked against it: a step
+	 * removed from README would otherwise leave RUNBOOK describing a procedure
+	 * with a step that no longer exists, and a section 4 that silently adds or
+	 * drops a step would no longer be the expansion it claims to be.
+	 *
+	 * Input:    README.md's `## Rollback` section, docs/RUNBOOK.md
+	 * Action:   count README's numbered steps, RUNBOOK's spelled-out counts
+	 *           and RUNBOOK section 4's numbered steps
+	 * Expected: all three agree and are non-zero
+	 * Actual:   see assertions below
+	 */
+	public function test_runbook_rollback_step_claims_match_the_readme(): void {
+		$readme = $this->read( 'README.md' );
+
+		$found = preg_match( '/^## Rollback\s*\n(.*?)(?=^## |\z)/ms', $readme, $section );
+		if ( 1 !== $found ) {
+			self::fail( 'README.md has no `## Rollback` section, so RUNBOOK has no step list to count against.' );
+		}
+
+		preg_match_all( '/^\d+\.\s/m', $section[1], $steps );
+		$expected = count( $steps[0] );
+		$this->assertGreaterThan( 0, $expected, 'README.md Rollback section has no numbered steps.' );
+
+		$runbook = $this->read( 'docs/RUNBOOK.md' );
+		$words   = $this->number_words();
+
+		preg_match_all( '/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:rollback\s+)?steps\b/i', $runbook, $claims );
+		$this->assertNotEmpty(
+			$claims[1],
+			'docs/RUNBOOK.md no longer states how many rollback steps README has - the countable claim this guard reads is gone.'
+		);
+
+		foreach ( $claims[1] as $word ) {
+			$this->assertSame(
+				$expected,
+				$words[ strtolower( $word ) ],
+				sprintf(
+					'docs/RUNBOOK.md says the rollback has %s step(s), but README.md `## Rollback` lists %d. An operator following the runbook would stop before finishing the list.',
+					$word,
+					$expected
+				)
+			);
+		}
+
+		$found = preg_match( '/^## 4\. Rollback\s*\n(.*?)(?=^## |\z)/ms', $runbook, $expanded );
+		if ( 1 !== $found ) {
+			self::fail( 'docs/RUNBOOK.md has no "## 4. Rollback" section, so its expansion of README\'s steps cannot be checked.' );
+		}
+
+		preg_match_all( '/^\d+\.\s/m', $expanded[1], $runbook_steps );
+		$this->assertSame(
+			$expected,
+			count( $runbook_steps[0] ),
+			sprintf(
+				'docs/RUNBOOK.md section 4 expands README.md\'s %d rollback step(s) into %d - it claims to be the expanded form of the same list.',
+				$expected,
+				count( $runbook_steps[0] )
+			)
+		);
+	}
+
+	/**
+	 * CONTRIBUTING.md's count of false-green guards must match the guards that
+	 * actually exist.
+	 *
+	 * The sentence says "Two guards exist against this" and then names both:
+	 * a PHPUnit test on the cause and a CI grep on the symptom. The count and
+	 * the two names were never checked, so deleting either guard - or renaming
+	 * the test method - would leave contributor instructions promising
+	 * protection that is no longer there.
+	 *
+	 * Both directions fail: a guard that is claimed but missing, and a claim
+	 * whose number no longer matches how many guards exist.
+	 *
+	 * Input:    CONTRIBUTING.md, tests/Unit/PluginBootstrapTest.php,
+	 *           .github/workflows/ci.yml
+	 * Action:   extract the claimed count and the two named guards, then test
+	 *           each named guard against the file it names
+	 * Expected: both guards exist and the claimed count equals that number
+	 * Actual:   see assertions below
+	 */
+	public function test_contributing_false_green_guard_claims_match_the_repository(): void {
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+		$plugin_test  = $this->read( 'tests/Unit/PluginBootstrapTest.php' );
+		$workflow     = $this->read( '.github/workflows/ci.yml' );
+		$words        = $this->number_words();
+
+		$found = preg_match( '/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+guards exist\b/i', $contributing, $claim );
+		if ( 1 !== $found ) {
+			self::fail( 'CONTRIBUTING.md no longer states how many guards exist against the ABSPATH-exit false green - the countable claim this guard reads is gone.' );
+		}
+
+		$claimed = $words[ strtolower( $claim[1] ) ];
+
+		$found = preg_match( '/`PluginBootstrapTest::(\w+)\(\)`/', $contributing, $method_ref );
+		if ( 1 !== $found ) {
+			self::fail( 'CONTRIBUTING.md no longer names the PluginBootstrapTest guard method in backticks, so this guard has nothing to resolve.' );
+		}
+
+		$method_exists = 1 === preg_match( '/public function ' . preg_quote( $method_ref[1], '/' ) . '\s*\(/', $plugin_test );
+
+		$found = preg_match( '/a CI grep requiring a real `([^`]+)` summary line/', $contributing, $grep_ref );
+		if ( 1 !== $found ) {
+			self::fail( 'CONTRIBUTING.md no longer names the summary line the CI grep requires, so this guard has nothing to resolve.' );
+		}
+
+		// Turn the documented shape into a concrete line and check that the
+		// workflow's own grep would accept it - a grep for a different shape
+		// would satisfy "there is a grep" while proving nothing.
+		$sample = str_replace( 'N', '184', $grep_ref[1] );
+
+		$found = preg_match( "/grep -qE '([^']+)' phpunit\.out/", $workflow, $ci_grep );
+		if ( 1 !== $found ) {
+			self::fail( '.github/workflows/ci.yml has no `grep -qE ... phpunit.out` false-green check, so CONTRIBUTING.md describes a guard that does not exist.' );
+		}
+
+		$grep_exists = 1 === preg_match( '~' . $ci_grep[1] . '~', $sample );
+
+		$guards = (int) $method_exists + (int) $grep_exists;
+
+		$this->assertTrue(
+			$method_exists,
+			sprintf(
+				'CONTRIBUTING.md names PluginBootstrapTest::%s() as a guard against the ABSPATH-exit false green, but tests/Unit/PluginBootstrapTest.php has no such method - the contributor instructions promise a guard that does not exist.',
+				$method_ref[1]
+			)
+		);
+
+		$this->assertTrue(
+			$grep_exists,
+			sprintf(
+				'CONTRIBUTING.md says a CI grep requires a real "%s" summary line, but .github/workflows/ci.yml\'s grep would not accept "%s" - the documented guard and the running guard are different checks.',
+				$grep_ref[1],
+				$sample
+			)
+		);
+
+		$this->assertSame(
+			$claimed,
+			$guards,
+			sprintf(
+				'CONTRIBUTING.md says %s guard(s) exist against the ABSPATH-exit false green, but %d could be verified. The count must be derived from the repository, not remembered.',
+				$claim[1],
+				$guards
+			)
+		);
+	}
+
+	/**
+	 * SECURITY.md's citation note must name the AGENTS.md sections that
+	 * actually supply its markers.
+	 *
+	 * The note used to say the markers were carried over from AGENTS.md §3
+	 * alone, but SECURITY.md also carries [citation:3][citation:9], which
+	 * AGENTS.md §4 defines. A reader following the note to §3 would find two
+	 * of the four markers and no source for the other two.
+	 *
+	 * The section set is derived, not written down: every [citation:N] in
+	 * SECURITY.md is located in AGENTS.md, and the note must name exactly the
+	 * sections found. Both directions fail - a marker from an unnamed section
+	 * and a named section that supplies no marker.
+	 *
+	 * Input:    SECURITY.md's blockquoted citation note, and AGENTS.md
+	 * Action:   map each marker SECURITY.md uses to its AGENTS.md section,
+	 *           then compare that set with the sections the note names
+	 * Expected: the two sets are equal and non-empty
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_citation_note_names_the_agents_sections_that_supply_its_markers(): void {
+		$security = $this->read( 'SECURITY.md' );
+		$agents   = $this->read( 'AGENTS.md' );
+
+		preg_match_all( '/\[citation:(\d+)\]/', $security, $used );
+		$markers = array_values( array_unique( $used[1] ) );
+		$this->assertNotEmpty( $markers, 'SECURITY.md carries no [citation:N] markers, so the note explaining them has nothing to describe - re-derive this guard.' );
+
+		preg_match_all( '/^## (\d+)\. .*?(?=^## |\z)/ms', $agents, $sections, PREG_SET_ORDER );
+		$this->assertNotEmpty( $sections, 'AGENTS.md has no numbered `## N.` sections, so a marker cannot be located in it.' );
+
+		$supplying = array();
+		foreach ( $sections as $section ) {
+			preg_match_all( '/\[citation:(\d+)\]/', $section[0], $section_markers );
+
+			foreach ( $section_markers[1] as $marker ) {
+				if ( in_array( $marker, $markers, true ) ) {
+					$supplying[] = (int) $section[1];
+				}
+			}
+		}
+
+		$supplying = array_values( array_unique( $supplying ) );
+		sort( $supplying );
+		$this->assertNotEmpty( $supplying, 'None of the [citation:N] markers SECURITY.md uses appears anywhere in AGENTS.md, so "carried over from AGENTS.md" would be false.' );
+
+		$found = preg_match( '/\*\*Note on.*?(?=\n(?!>))/s', $security, $note );
+		if ( 1 !== $found ) {
+			self::fail( 'SECURITY.md no longer carries the blockquoted note about [citation:N] markers that this guard reads.' );
+		}
+
+		preg_match_all( '/§(\d+)/', $note[0], $named );
+		$named = array_values( array_unique( array_map( 'intval', $named[1] ) ) );
+		sort( $named );
+		$this->assertNotEmpty( $named, 'SECURITY.md\'s citation note names no AGENTS.md section at all, so a reader is not told where the markers came from.' );
+
+		$this->assertSame(
+			$supplying,
+			$named,
+			sprintf(
+				"SECURITY.md's citation note names AGENTS.md section(s) %s, but the markers it carries are defined in section(s) %s. The note must name every section a marker comes from, and no other.",
+				implode( ', ', $named ),
+				implode( ', ', $supplying )
+			)
+		);
+	}
+
+	/**
+	 * Spelled-out cardinal numbers this file's count guards compare against.
+	 *
+	 * @return array<string, int>
+	 */
+	private function number_words(): array {
+		return array(
+			'zero'   => 0,
+			'one'    => 1,
+			'two'    => 2,
+			'three'  => 3,
+			'four'   => 4,
+			'five'   => 5,
+			'six'    => 6,
+			'seven'  => 7,
+			'eight'  => 8,
+			'nine'   => 9,
+			'ten'    => 10,
+			'eleven' => 11,
+			'twelve' => 12,
 		);
 	}
 

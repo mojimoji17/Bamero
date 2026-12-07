@@ -11,10 +11,12 @@ If project owner insists on SMS-only, this decision MUST be recorded in writing
 and the claim "follows current standards" MUST NOT be made.
 
 > **Note on `[citation:N]` markers:** these are carried over from `AGENTS.md`
-> §3 so the two files stay consistent. They do **not** resolve to anything
-> inside this repository — there is no bibliography or reference list here.
-> Their source document is **UNKNOWN**; treat them as pointers to research
-> held outside the repo, not as verifiable in-repo references.
+> §3 and §4 — the two sections of that file that carry the same markers, so a
+> reader of one file can find the sentence in the other. They do **not**
+> resolve to anything inside this repository — there is no bibliography or
+> reference list here. Their source document is **UNKNOWN**; treat them as
+> pointers to research held outside the repo, not as verifiable in-repo
+> references.
 
 ## Scope of this document
 

@@ -63,6 +63,23 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #44 — four countable claims in the operator docs now have guards.**
+  `docs/RUNBOOK.md` stated how many gates `composer check` runs (three times),
+  `docs/RUNBOOK.md` stated how many rollback steps README has (twice),
+  `CONTRIBUTING.md` stated how many false-green guards exist, and each was
+  true but derived from nothing — measured on `b3d023d` as 4 `@refs` in
+  `scripts.check`, 4 numbered steps in README's Rollback section and in
+  RUNBOOK's section 4, and 2 guards (one PHPUnit method plus one CI grep).
+  The fourth claim was not merely unguarded but wrong: `SECURITY.md`'s
+  `[citation:N]` note attributed its markers to AGENTS.md §3 alone while the
+  file also carries markers defined in §4. Four new guards derive every one of
+  those numbers from the file it names instead of repeating it, and the
+  citation note is checked both ways against the sections that actually
+  contain SECURITY.md's markers. Eight mutations M42–M49 all applied exactly
+  once and all went red, including one that never applied at all (a malformed
+  `\u00a7` escape made the patcher report `count=0` rather than silently
+  mutating nothing) and one whose `git checkout` restore wiped the very edits
+  this PR was making, because they were not in HEAD yet. Evidence **T-036**.
 - **PR #43 — SECURITY.md's three plugin absence claims are now enforced, not remembered.**
   The document states in the present tense that the plugin contains zero
   `$wpdb` references, registers no REST endpoints, and has no nonce or

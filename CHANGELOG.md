@@ -63,6 +63,37 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `OK (N tests, N assertions)` summary line.
 
 ### Added
+- **PR #40 — two `UNKNOWN`s about what Zibal's API sends were answerable from Zibal's own integration all along.**
+  `SECURITY.md` and `docs/RELEASE-GATES.md` both recorded that it was unknown
+  whether a *successful* `/v1/verify` response carries an `amount` field, and
+  `SECURITY.md` separately recorded that whether the callback carries
+  `trackId` was `UNKNOWN` pending a live sandbox return. Both were answered by
+  fetching **Zibal's official WooCommerce plugin** from WordPress.org (slug
+  `zibal-payment-gateway-for-woocommerce`, v2.1, published by the `zibal`
+  account with `Author URI: https://zibal.ir`, `download_link` sha256
+  `6dce86ab…d0d59e2a`, downloaded twice with the same hash): its success
+  branch is
+  `isset($result->result, $result->amount) && '100' === (string) $result->result && $this->amounts_equal($result->amount, $Amount)`
+  and its mismatch branch reads `isset($result->amount) ? … : 'نامشخص'`, while
+  the `callbackUrl` it sends holds only `wc_order` and `key` and its return
+  handler reads `$_GET['trackId']`. The gold source — Zibal's own docs — was
+  unreachable and that is recorded as a negative result (`docs.zibal.ir` does
+  not resolve, `help.zibal.ir` returned 504, the Wayback Machine 429, web
+  search 402). New `docs/ZIBAL-RESEARCH.md` vendors the quotes with line
+  numbers, the API response, the download URL and the digest, and retires the
+  `abbasudo/laravel-zibal` third-party wrapper as the source for verify/callback
+  shape (`AGENTS.md` §1: no unofficial source for an API or security decision).
+  **What did not change: the code.** Amount reconciliation on verify is still
+  an `AGENTS.md` §5 payment-integration change and still needs owner approval;
+  the half that stays unknown (this repository has never captured a successful
+  verify) is stated in both files. Four two-way guards
+  (`test_zibal_research_records_the_same_reproducible_source_as_the_evidence_log`,
+  `test_security_md_callback_trackid_claim_tracks_the_vendored_evidence`,
+  `test_verify_amount_unknowns_track_the_vendored_evidence`,
+  `test_contributing_document_count_matches_the_docs_directory`) and seven
+  mutations (M19–M25), each verified to apply exactly once. Evidence
+  **T-032**.
+
 - **PR #39 — dependencies were never audited by anything automated.**
   `composer audit` existed only as a manual command, and GitHub's
   `dependabot_security_updates` is disabled at the repository level (H-03,

@@ -1156,8 +1156,91 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط workflow + سند + تست.
 
+## T-032 — دو `UNKNOWN` دربارهٔ شکلِ پاسخِ زیبال، از خودِ زیبال پاسخ گرفته شد
+
+**تاریخ:** 2026-12-07 · **PR:** #40 · **هیچ کدِ اجرایی (`wp-content/`) تغییر نکرد** — فقط سند + تست.
+
+### a) مشکلِ ثبت‌شده
+
+دو پرسش به‌عنوانِ `UNKNOWN` در سندِ امنیتی و بک‌لاگ نوشته شده بود، و هر دو دربارهٔ **شکلِ پاسخِ APIِ زیبال** بودند — چیزی که در این مخزن اصلاً وجود ندارد:
+
+| # | پرسش | کجا ثبت بود |
+|---|---|---|
+| 1 | آیا پاسخِ *موفقِ* `/v1/verify` اصلاً فیلدِ `amount` دارد؟ | `SECURITY.md` (Known security gaps) و `docs/RELEASE-GATES.md` (Requires owner decision) |
+| 2 | آیا callback زیبال واقعاً `trackId` می‌آورد؟ | `SECURITY.md` (Known security gaps) |
+
+دلیلِ ثبتشان هم درست بود: تنها پاسخ‌های واقعیِ این مخزن یک inquiry و یک verifyِ **ناموفق** بوده (`docs/TEST-EVIDENCE.md` T-001…T-003)، و verifyِ موفق بدونِ تراکنشِ پرداخت‌شده ممکن نیست.
+
+### b) چرا منبع، افزونهٔ WordPress.org است (نتایجِ منفیِ اول)
+
+پیش از این fallback، مستنداتِ خودِ زیبال امتحان شد و **هیچ‌کدام سندی برنگرداند**:
+
+| endpoint | نتیجه در 2026-12-07 |
+|---|---|
+| `https://docs.zibal.ir/` | از این ماشین resolve نمی‌شود |
+| `https://help.zibal.ir/` | HTTP **504** (Cloudflare)، چندبار تکرار شد |
+| `https://web.archive.org/…/help.zibal.ir/` | HTTP **429** (rate limited) |
+| جست‌وجوی وب | در این محیط در دسترس نیست (HTTP 402) |
+
+ثبتِ خرابی‌ها مهم است: سندِ پژوهشی که فقط موفقیت‌هایش را نشان می‌دهد، پنهان می‌کند که استنادِ چقدر نازک بوده.
+
+### c) اصالتِ منبع (تکرارپذیر)
+
+- **پاسخ API:** `https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=zibal-payment-gateway-for-woocommerce`
+- **فیلدها:** `slug` = `zibal-payment-gateway-for-woocommerce` · `version` = `2.1` · `author` = `zibal` (پروفایل `https://profiles.wordpress.org/zibal/`) · `contributors` = `mzamanzadah`, `zibal` · `active_installs` = `9000` · `last_updated` = `2026-09-01 7:42am GMT` · `download_link` = `https://downloads.wordpress.org/plugin/zibal-payment-gateway-for-woocommerce.2.1.zip`
+- **هشِ فایل:** `sha256 = 6dce86abfaabf7dc3c3293493ad6974deb201a566f765f85ee9687f9d0d59e2a` — دو دانلودِ مستقل از همان URL در 2026-12-07 با `sha256sum` (هر دو `exit=0`) **یکی** بودند.
+- **هدرِ افزونه (`index.php`):** `Version: 2.1` · `Author: Zibal` · `Author URI: https://zibal.ir`.
+
+### d) شواهدِ عینی (نقلِ قول، با شمارهٔ خط)
+
+| پرسش | فایل/خط در ZIP | نقلِ قول |
+|---|---|---|
+| callback چه می‌آورد؟ | `class-wc-gateway-zibal.php` 646–652 | `$CallbackURL = add_query_arg( array( 'wc_order' => $order_id, 'key' => $order->get_order_key(), ), WC()->api_request_url('WC_Gateway_Zibal') );` — یعنی `callbackUrl` ارسالی **نه `trackId` دارد و نه `success`** |
+| پس از بازگشت چه می‌خواند؟ | خط 729 | `$trackId = isset($_GET['trackId']) ? $this->sanitize_reference($this->unslash_request_value($_GET['trackId']), 64) : '';` |
+| verifyِ موفق | خط 840 | `} elseif (isset($result->result, $result->amount) && '100' === (string) $result->result && $this->amounts_equal($result->amount, $Amount)) {` — یعنی **بدونِ `amount` هیچ شاخه‌ای کامل نمی‌شود** |
+| شاخهٔ مغایرت | خط 885 | `isset($result->amount) ? (string) $result->amount : 'نامشخص',` |
+| با چه چیزی مقایسه می‌شود؟ | خط 607 → 683 → 811 | `$Amount = $this->get_zibal_amount($order);` سپس `(int) $Amount` ذخیره می‌شود، و در مسیرِ بازگشت `$Amount = $stored_amount;` — یعنی مقایسه با **مبلغِ ذخیره‌شدهٔ تراکنش**، نه مقدارِ سمتِ کلاینت |
+
+**پاسخ ۱:** فیلدِ `amount` در پاسخِ موفق از یک *حدس* به یک *استنادِ نقل‌قول‌شده* از خودِ زیبال تبدیل شد. **نیمهٔ دوم عمداً `UNKNOWN` ماند:** این مخزن هنوز هیچ پاسخِ موفقِ verify را ثبت نکرده (T-003 و T-002 به‌جامانده) و پرداختِ واقعی مجاز نشده — پس «وجودِ فیلد» پاسخ گرفته شد، «شکلِ کاملِ پاسخِ موفق» نه.
+
+**پاسخ ۲:** `trackId` را خودِ افزونهٔ رسمی زیبال موقعِ بازگشت می‌خواند، در حالی که `callbackUrl` خودش آن را نداشته — پس Zibalِ redirect اضافه می‌کند. گاردِ این مخزن (`$_GET['trackId']` در `ZibalGateway::handle_wc_callback()`) همان پارامتری را می‌خواند که افزونهٔ رسمی می‌خواند.
+
+### e) چه چیزی عوض **نشد** (عمداً)
+
+`PaymentProcessor::handle_callback()` همچنان فقط روی `ZibalClient::verify_succeeded()` تصمیم می‌گیرد و مبلغِ تسویه‌شده را با جمعِ سفارش مقایسه نمی‌کند. این یک تغییرِ **payment-integration** در `AGENTS.md` §5 است و تصمیمش با صاحبِ پروژه است؛ هم در `docs/RELEASE-GATES.md` (Requires owner decision) و هم در `SECURITY.md` (Known security gaps) سرِ جایش مانده. **این سند فقط یک حدسِ دربارهٔ شکلِ API را با یک نقلِ قولِ استنادپذیر عوض کرد، نه رفتارِ کد را.**
+
+### f) چهار گاردِ جدید (هر کدام دوجهته، مشتق از طرفِ مقابل)
+
+| گارد | از کجا مشتق می‌شود | جهتِ اول | جهتِ دوم |
+|---|---|---|---|
+| `test_zibal_research_records_the_same_reproducible_source_as_the_evidence_log` | خواندنِ URLِ دانلود و تک‌هشِ ۶۴ کاراکتری در هر دو فایل، سپس برابریِ دو هش با هم | حذفِ هش از سندِ پژوهشی → قرمز (دقیقاً یک هش لازم است) | هشِ دو فایل باید **یکی** باشد — برابر نبودن یعنی دستِ کم یکی از دو فایل دربارهٔ فایلِ دیگری حرف می‌زند |
+| `test_security_md_callback_trackid_claim_tracks_the_vendored_evidence` | دو نقلِ قولِ `$_GET['trackId']` و `'wc_order' => $order_id` در سندِ پژوهشی | نبودِ هر دو → `SECURITY.md` باید دوباره `UNKNOWN` را برگرداند (بدونِ سند، پاسخِ بی‌منبع بدتر از گپِ صادقانه است) | بودنِ هر دو → `SECURITY.md` نباید جملهٔ `UNKNOWN` را داشته باشد و **باید** به `docs/ZIBAL-RESEARCH.md` اشاره کند |
+| `test_verify_amount_unknowns_track_the_vendored_evidence` | دو نقلِ قولِ `isset($result->result, $result->amount)` و `amounts_equal($result->amount, $Amount)` در سندِ پژوهشی | نبودِ هر دو → هر دو سند (`SECURITY.md` **و** `docs/RELEASE-GATES.md`) باید `UNKNOWN` را برگردانند | بودنِ هر دو → هیچ‌کدام نباید `UNKNOWN` را داشته باشند و هر دو باید به سندِ پژوهشی اشاره کنند. عمداً گاردِ جداگانه از گاردِ `trackId`، چون جمله‌ها و فایل‌های متفاوتی را می‌خوانند |
+| `test_contributing_document_count_matches_the_docs_directory` | `count(glob(docs/*.md))` در برابرِ کلمهٔ عددیِ جملهٔ اولِ بخشِ مستنداتِ `CONTRIBUTING.md` | کلمهٔ نادرست → قرمز (`says Five … but docs/ holds 6`) | جملهٔ حذف/بازنویسی‌شده → قرمز (ساختاری که گارد می‌خواند عوض شده) |
+
+### g) هفت جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M18 در PR #39)
+
+| جهش | خروجی |
+|---|---|
+| M19 — در `docs/ZIBAL-RESEARCH.md`: `'wc_order' => $order_id` → `$customer_id` (نیمهٔ دومِ شاهدِ گاردِ `trackId`) | `test_security_md_callback_trackid_claim_tracks_the_vendored_evidence` قرمز با پیامِ خودش: `no longer carries both verbatim quotes … SECURITY.md has to record the UNKNOWN again` · `Failures: 1` |
+| M20 — در `SECURITY.md`: برگرداندنِ جملهٔ `Whether the Zibal callback URL actually carries \`trackId\` is **UNKNOWN**` | همان گارد، جهتِ دوم قرمز: `still quotes Zibal's own $_GET['trackId'] read … must stop recording it as an UNKNOWN` · `Failures: 1` |
+| M21 — در `docs/ZIBAL-RESEARCH.md`: `isset($result->result, $result->amount)` → `isset($result->result)` (نیمهٔ اولِ شاهدِ گاردِ مبلغ) | `test_verify_amount_unknowns_track_the_vendored_evidence` قرمز با پیامِ خودش: `no longer carries both verbatim quotes … SECURITY.md must record the verify-amount UNKNOWN again` · `Failures: 1` |
+| M22 — در `docs/RELEASE-GATES.md`: برگرداندنِ `UNKNOWN: whether the response carries an \`amount\` field at all.` | همان گارد، جهتِ دوم قرمز: `still records the verify-amount field as an UNKNOWN … a stale UNKNOWN in the owner-decision section misdirects the approval being asked for` · `Failures: 1` |
+| M23 — در `CONTRIBUTING.md`: `Six documents` → `Five documents` | `test_contributing_document_count_matches_the_docs_directory` قرمز با پیامِ خودش: `says Five document(s) … but docs/ holds 6` · `Failures: 1` |
+| M24 — در `docs/ZIBAL-RESEARCH.md`: حذفِ کاملِ هشِ `6dce86ab…d0d59e2a` | `test_zibal_research_records_the_same_reproducible_source_as_the_evidence_log` قرمز با پیامِ خودش: `must record exactly one 64-hex artifact digest …` · `Failures: 1` |
+| M25 — در `docs/ZIBAL-RESEARCH.md`: جایگزینیِ هش با یک مقدارِ ۶۴ کاراکتریِ دیگر (دو فایل باید ناسازگار شوند) | همان گارد، جهتِ دوم قرمز: `The research document and the evidence log record different digests … at least one set of line numbers is wrong` · `Failures: 1` |
+
+**درسِ تکراریِ این اجرا (همان درسِ T-030):** دو anchor که داخلِ رشتهٔ `php -r` با `php -r` در پوسته نوشته شده بود **اصلاً اعمال نشدند** — پشتِ `php -r` داخلِ دابل‌کوتیشنِ پوسته، backtick به command substitution تبدیل می‌شود و داخلِ رشتهٔ دابل‌کوتیشنِ PHP هم `\`` عمداً backslash را نگه می‌دارد؛ نتیجه anchorی بود که هیچ‌جا match نمی‌شد. **یک جهشِ اعمال‌نشده مدرک نیست**، پس anchorها به یک فایلِ PHPِ بیرون از مخزن منتقل شدند (`count` پیش از هر ویرایش ثبت می‌شود) و دوباره اجرا شدند. خروجی کامل: `mut40.log`. پس از بازگردانی، `git status --porcelain` فقط همان شش فایلِ تغییریافته و یک فایلِ نو را نشان داد.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** اجرای کاملِ سوئیت روی همین درخت · **Expected:** سبز · **Actual:** `OK (180 tests, 1289 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (180 tests, 1289 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایلِ `wp-content`+`tests`+`bin` → `lint_fail=0` · `composer validate` `exit=0` (`./composer.json is valid`).
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط سند + تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
-1. مستندات رسمی زیبال و پنل: https://zibal.ir و https://help.zibal.ir — قرارداد endpointها با سورس مرجع `abbasudo/laravel-zibal` (github.com/abbasudo/laravel-zibal) و **تراکنش‌های واقعی T-001..T-003** سه‌سو‌گیری شده است.
+
+1. **منبعِ رسمیِ تأییدشده برای شکلِ پاسخِ زیبال:** افزونهٔ رسمیِ خودِ زیبال در WordPress.org — slug `zibal-payment-gateway-for-woocommerce` نسخهٔ `2.1`، نویسندهٔ `zibal` با `Author URI: https://zibal.ir`، از `download_link` با `sha256 = 6dce86abfaabf7dc3c3293493ad6974deb201a566f765f85ee9687f9d0d59e2a` (دو دانلودِ مستقل، یک هش). نقل‌قول‌ها با شمارهٔ خط در `docs/ZIBAL-RESEARCH.md` است. مستنداتِ متنیِ خودِ زیبال در همان تاریخ در دسترس نبود (`docs.zibal.ir` resolve نمی‌شود، `help.zibal.ir` خطای 504، وب‌آرشیو 429 — جدولِ نتایجِ منفی در همان سند). پیش از این، قراردادِ verify/callback با `abbasudo/laravel-zibal` (یک پکیجِ غیررسمی) سه‌سو‌گیری می‌شد؛ از این پس برای **شکلِ پاسخِ verify و callback** به آن تکیه نمی‌شود، چون `AGENTS.md` §1 منبعِ غیررسمی را برای تصمیمِ امنیتی/API مجاز نمی‌داند. **تراکنش‌های واقعی T-001..T-003** همچنان مبنای رفتارِ ثبت‌شدهٔ این مخزن‌اند.
 2. AGENTS.md v2.1.0 §2/§4 — معماری قفل‌شده و قواعد result/status.
 3. SECURITY.md — قواعد امنیتی الزامی.

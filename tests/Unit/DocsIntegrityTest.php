@@ -41,7 +41,7 @@ final class DocsIntegrityTest extends TestCase {
 	 * The core documents referenced by CONTRIBUTING.md must exist, or the
 	 * contributor instructions point at nothing.
 	 *
-	 * Input:    the five paths CONTRIBUTING.md names as required reading
+	 * Input:    the paths CONTRIBUTING.md names as required reading
 	 * Action:   stat each one from the repository root
 	 * Expected: every file exists and is non-empty
 	 * Actual:   see assertions below
@@ -56,6 +56,7 @@ final class DocsIntegrityTest extends TestCase {
 			'docs/RELEASE-GATES.md',
 			'docs/TEST-EVIDENCE.md',
 			'docs/WOO-TEMPLATES-RESEARCH.md',
+			'docs/ZIBAL-RESEARCH.md',
 			'docs/RUNBOOK.md',
 		);
 
@@ -545,6 +546,70 @@ final class DocsIntegrityTest extends TestCase {
 				"docs/$name exists but CONTRIBUTING.md's \"kept in sync\" table has no row for it - the table says how many documents there are, so a missing row miscounts them."
 			);
 		}
+	}
+
+	/**
+	 * The document count CONTRIBUTING.md opens its documentation section with
+	 * must equal the number of documents in docs/.
+	 *
+	 * Why this guard exists: that sentence said "Three documents" after
+	 * docs/RUNBOOK.md landed, and the table below it then had to be repaired
+	 * by hand too. The table is already covered by the guard above; this one
+	 * covers the prose count, which is the part a reader quotes when deciding
+	 * whether the set is complete. Adding docs/ZIBAL-RESEARCH.md in PR #40 is
+	 * the same change for the third time, so it stops being a thing a person
+	 * has to remember.
+	 *
+	 * Derived from the filesystem rather than from a number in this test: the
+	 * expected value is `count( glob( docs/*.md ) )` rendered as a word, so the
+	 * next document added to docs/ is covered without editing this test.
+	 *
+	 * Input:    the docs/ directory listing and CONTRIBUTING.md's count sentence
+	 * Action:   compare the word in the sentence with the directory count
+	 * Expected: equal, and the sentence still exists in the form this reads
+	 * Actual:   see assertions below
+	 */
+	public function test_contributing_document_count_matches_the_docs_directory(): void {
+		$documents = glob( self::$root . '/docs/*.md' );
+		$this->assertIsArray( $documents );
+		$this->assertNotEmpty( $documents, 'No docs/*.md found - the path this guard reads has changed.' );
+
+		$contributing = $this->read( 'CONTRIBUTING.md' );
+
+		$this->assertSame(
+			1,
+			preg_match( '/^([A-Za-z]+) documents are kept in sync with the code:/m', $contributing, $match ),
+			'CONTRIBUTING.md no longer opens its documentation section with "N documents are kept in sync with the code:" - either the sentence was reworded (re-derive this guard) or the count a contributor reads is gone.'
+		);
+
+		$words = array(
+			0  => 'zero',
+			1  => 'one',
+			2  => 'two',
+			3  => 'three',
+			4  => 'four',
+			5  => 'five',
+			6  => 'six',
+			7  => 'seven',
+			8  => 'eight',
+			9  => 'nine',
+			10 => 'ten',
+			11 => 'eleven',
+			12 => 'twelve',
+		);
+
+		$count    = count( $documents );
+		$expected = $words[ $count ] ?? (string) $count;
+
+		$this->assertSame(
+			$expected,
+			strtolower( $match[1] ),
+			sprintf(
+				'CONTRIBUTING.md says %s document(s) are kept in sync with the code, but docs/ holds %d - a count that does not match the directory is how a document becomes invisible to the next contributor.',
+				$match[1],
+				$count
+			)
+		);
 	}
 
 	/**
@@ -1322,6 +1387,211 @@ final class DocsIntegrityTest extends TestCase {
 			$backlog_marker,
 			$backlog,
 			'handle_callback() does not reconcile the settled amount, so docs/RELEASE-GATES.md must record it under *Requires owner decision* - it cannot be implemented without AGENTS.md §5 approval, and an unlisted blocker is invisible to the owner.'
+		);
+	}
+
+	/**
+	 * docs/ZIBAL-RESEARCH.md must record a source a reader can re-run, and
+	 * docs/TEST-EVIDENCE.md must record the same one.
+	 *
+	 * Why this guard exists: this repository's rule is that no operation is
+	 * performed unless it is proven repeatable against a credible reference
+	 * (`AGENTS.md` §1 and the standing rule behind T-023…T-031). A research
+	 * document that quotes a file nobody can download is a rumour with line
+	 * numbers, and two documents quoting *different* hashes of "the same"
+	 * artifact is the same defect one level up - one of them is quoting
+	 * something else.
+	 *
+	 * Derived from the documents, not from a blessed value: the hash is read
+	 * out of each file and compared, so bumping the plugin version in one
+	 * place and not the other fails here rather than silently documenting two
+	 * artifacts. The download URL is checked in both files for the same
+	 * reason.
+	 *
+	 * Input:    docs/ZIBAL-RESEARCH.md, docs/TEST-EVIDENCE.md's T-032 section
+	 * Action:   extract the single 64-hex digest and the download URL from each
+	 * Expected: exactly one digest each, and the two digests identical
+	 * Actual:   see assertions below
+	 */
+	public function test_zibal_research_records_the_same_reproducible_source_as_the_evidence_log(): void {
+		$download = 'https://downloads.wordpress.org/plugin/zibal-payment-gateway-for-woocommerce.2.1.zip';
+		$research = $this->read( 'docs/ZIBAL-RESEARCH.md' );
+		$evidence = $this->read( 'docs/TEST-EVIDENCE.md' );
+
+		$this->assertSame(
+			1,
+			preg_match( '/^## T-032\b.*?(?=^## |\z)/ms', $evidence, $section ),
+			'docs/TEST-EVIDENCE.md has no `## T-032` section any more - the evidence id this guard reads is the primary key of that record, so re-derive this guard rather than leaving it pointing at an id that is gone.'
+		);
+
+		$evidence_text = $section[0];
+
+		$this->assertStringContainsString(
+			$download,
+			$research,
+			'docs/ZIBAL-RESEARCH.md quotes an artifact but no longer names the URL it came from, so a reader cannot re-download it and check the quotes against the file.'
+		);
+
+		$this->assertSame(
+			1,
+			preg_match( '/\b[0-9a-f]{64}\b/', $research, $research_digest ),
+			'docs/ZIBAL-RESEARCH.md must record exactly one 64-hex artifact digest - zero means the provenance was dropped, two means the document is quoting more than one artifact without saying which is which.'
+		);
+
+		$this->assertSame(
+			1,
+			preg_match( '/\b[0-9a-f]{64}\b/', $evidence_text, $evidence_digest ),
+			'docs/TEST-EVIDENCE.md T-032 must record exactly one 64-hex artifact digest - the evidence log has to say what input it was executed against.'
+		);
+
+		$this->assertStringContainsString(
+			$download,
+			$evidence_text,
+			'docs/TEST-EVIDENCE.md T-032 no longer records the download URL its evidence was taken from - the evidence log has to say where the input came from.'
+		);
+
+		$this->assertSame(
+			$research_digest[0],
+			$evidence_digest[0],
+			'The research document and the evidence log record different digests for the artifact they both claim to quote - one of them is describing a different file, so at least one set of line numbers is wrong.'
+		);
+	}
+
+	/**
+	 * SECURITY.md's callback-`trackId` claim must track the vendored evidence
+	 * in docs/ZIBAL-RESEARCH.md, in both directions.
+	 *
+	 * Why this guard exists: that line read "Whether the Zibal callback URL
+	 * actually carries `trackId` is UNKNOWN pending a live sandbox return"
+	 * while Zibal's own official integration already answered it - the plugin
+	 * sends a `callbackUrl` containing only `wc_order` and `key` and then
+	 * reads `$_GET['trackId']` on return, so the parameter is appended by
+	 * Zibal's redirect. An `UNKNOWN` that has been answered is the same defect
+	 * as a stale pointer or a gap reported after it closed: it sends the next
+	 * reader off to rediscover something the repository already holds.
+	 *
+	 * Derived from the evidence document rather than from a date or an id: the
+	 * trigger is the two verbatim quotes being present there. While they are,
+	 * SECURITY.md must not still call the question unknown and must say where
+	 * the answer came from. The moment the quotes are removed from the research
+	 * document the claim becomes unsupported, so SECURITY.md must go back to
+	 * recording the `UNKNOWN` instead of asserting an answer with no source
+	 * behind it - a guard that only checked one direction would happily leave
+	 * an unsourced "answered" in the file a reviewer trusts most.
+	 *
+	 * Input:    docs/ZIBAL-RESEARCH.md's quotes, SECURITY.md's gap list
+	 * Action:   decide whether the evidence is present, compare with the claim
+	 * Expected: evidence present => answered + cited; absent => UNKNOWN restored
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_callback_trackid_claim_tracks_the_vendored_evidence(): void {
+		$research = $this->read( 'docs/ZIBAL-RESEARCH.md' );
+		$security = $this->read( 'SECURITY.md' );
+
+		$reads_track_id  = str_contains( $research, '$_GET[\'trackId\']' );
+		$sends_order_key = str_contains( $research, "'wc_order' => \$order_id" );
+
+		$evidence = $reads_track_id && $sends_order_key;
+		$stale    = 'Whether the Zibal callback URL actually carries';
+
+		if ( ! $evidence ) {
+			$this->assertStringContainsString(
+				$stale,
+				$security,
+				'docs/ZIBAL-RESEARCH.md no longer carries both verbatim quotes (the `$_GET[\'trackId\']` read and the `wc_order`-only callbackUrl), so nothing supports the claim that the callback carries `trackId` - SECURITY.md has to record the UNKNOWN again rather than leave an unsourced answer standing.'
+			);
+
+			return;
+		}
+
+		$this->assertStringNotContainsString(
+			$stale,
+			$security,
+			'docs/ZIBAL-RESEARCH.md still quotes Zibal\'s own `$_GET[\'trackId\']` read and its `wc_order`-only callbackUrl, so the callback-`trackId` question is answered - SECURITY.md must stop recording it as an UNKNOWN. An answered UNKNOWN left in the security file is a stale claim in the safe direction, and it costs the next reader the same rediscovery this repository already paid for.'
+		);
+		$this->assertStringContainsString(
+			'docs/ZIBAL-RESEARCH.md',
+			$security,
+			'SECURITY.md answers the callback-`trackId` question but does not point at docs/ZIBAL-RESEARCH.md, so the answer has no citation a reader can follow back to the quoted source.'
+		);
+	}
+
+	/**
+	 * SECURITY.md's and docs/RELEASE-GATES.md's verify-`amount` UNKNOWNs must
+	 * track the vendored evidence in docs/ZIBAL-RESEARCH.md, in both
+	 * directions.
+	 *
+	 * Why this guard exists: both files used to say it was unknown whether a
+	 * *successful* `/v1/verify` response carries an `amount` field at all. It
+	 * is not unknown any more - Zibal's official WooCommerce plugin completes a
+	 * payment only on `isset($result->result, $result->amount) && … &&
+	 * amounts_equal($result->amount, $Amount)` and reports a mismatch with
+	 * `isset($result->amount) ? … : 'نامشخص'`, which is quoted in the research
+	 * document. The *other* half stays unknown on purpose (this repository has
+	 * never captured a successful verify), and both files still say so.
+	 *
+	 * Derived from the quotes in the research document, both ways, exactly as
+	 * the guard above: while the quotes are there the two UNKNOWN sentences
+	 * must be gone and both files must cite the source; while they are not,
+	 * both UNKNOWN sentences must be back, because an answer with no evidence
+	 * behind it is worse than an honest gap. This is deliberately a separate
+	 * guard from the `trackId` one - they read different sentences in
+	 * different files, so a mutation against either has to fail on its own
+	 * message rather than being absorbed by a combined assertion.
+	 *
+	 * Input:    docs/ZIBAL-RESEARCH.md's quotes, SECURITY.md's gap list,
+	 *           docs/RELEASE-GATES.md's owner-decision section
+	 * Action:   decide whether the evidence is present, compare with both claims
+	 * Expected: evidence present => both answered + cited; absent => both UNKNOWNs
+	 * Actual:   see assertions below
+	 */
+	public function test_verify_amount_unknowns_track_the_vendored_evidence(): void {
+		$research = $this->read( 'docs/ZIBAL-RESEARCH.md' );
+		$security = $this->read( 'SECURITY.md' );
+		$backlog  = $this->read( 'docs/RELEASE-GATES.md' );
+
+		$requires_amount = str_contains( $research, 'isset($result->result, $result->amount)' );
+		$reports_amount  = str_contains( $research, 'amounts_equal($result->amount, $Amount)' );
+
+		$evidence = $requires_amount && $reports_amount;
+
+		$security_stale = 'response even carries';
+		$backlog_stale  = 'carries an `amount` field at all';
+
+		if ( ! $evidence ) {
+			$this->assertStringContainsString(
+				$security_stale,
+				$security,
+				'docs/ZIBAL-RESEARCH.md no longer carries both verbatim quotes (the `isset($result->result, $result->amount)` success condition and the `amounts_equal()` comparison), so nothing supports the answer - SECURITY.md must record the verify-`amount` UNKNOWN again instead of leaving an unsourced answer in the security file.'
+			);
+			$this->assertStringContainsString(
+				$backlog_stale,
+				$backlog,
+				'docs/RELEASE-GATES.md no longer has the verify-`amount` UNKNOWN either, but the evidence backing its removal is gone from docs/ZIBAL-RESEARCH.md - the owner decision it annotates would then rest on nothing.'
+			);
+
+			return;
+		}
+
+		$this->assertStringNotContainsString(
+			$security_stale,
+			$security,
+			'docs/ZIBAL-RESEARCH.md still quotes Zibal\'s own success condition requiring `amount`, so SECURITY.md must stop saying it is unknown whether a successful verify carries the field.'
+		);
+		$this->assertStringNotContainsString(
+			$backlog_stale,
+			$backlog,
+			'docs/RELEASE-GATES.md still records the verify-`amount` field as an UNKNOWN while docs/ZIBAL-RESEARCH.md quotes Zibal\'s own integration requiring it - a stale UNKNOWN in the owner-decision section misdirects the approval being asked for.'
+		);
+		$this->assertStringContainsString(
+			'docs/ZIBAL-RESEARCH.md',
+			$security,
+			'SECURITY.md answers the verify-`amount` question but does not point at docs/ZIBAL-RESEARCH.md, so the answer has no citation a reader can follow back to the quoted source.'
+		);
+		$this->assertStringContainsString(
+			'docs/ZIBAL-RESEARCH.md',
+			$backlog,
+			'docs/RELEASE-GATES.md answers the verify-`amount` question but does not point at docs/ZIBAL-RESEARCH.md, so the owner is asked to approve against an answer with no source.'
 		);
 	}
 

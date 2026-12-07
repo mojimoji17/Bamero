@@ -1401,6 +1401,68 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط تست.
 
+## T-036 — چهار ادعای شمارشیِ بدونِ گارد در اسنادِ راهنما
+
+**تاریخ:** 2026-12-07 · **PR:** #44 · **هیچ کدِ اجرایی تغییر نکرد** — فقط تست (+ چهار جملهٔ سند که شمارهٔ خودشان را درست می‌کردند).
+
+### a) مشکلِ ثبت‌شده
+
+همان شکلِ T-034 و T-035، این بار روی **ادعاهایِ شمارشی** — یعنی جمله‌هایی که یک عدد می‌گویند و هیچ‌چیز دوباره آن عدد را نمی‌شمرد:
+
+| ادعا | فایل : خط | درست بود؟ | گارد؟ |
+|---|---|---|---|
+| «It runs **four gates**» / «those **four** plus» / `composer check # = lint + phpcs + phpstan + phpunit` | `docs/RUNBOOK.md:86,87,83` | بله — `scripts.check` دقیقاً ۴ `@refs` | **ندارد** |
+| «`README.md`'s **four steps**» / «the **four** rollback steps» | `docs/RUNBOOK.md:116,306` | بله — `## Rollback` دقیقاً ۴ مرحلهٔ شماره‌دار | **ندارد** |
+| «**Two** guards exist» | `CONTRIBUTING.md:186` | بله — ۱ متد در `PluginBootstrapTest` + ۱ grep در `ci.yml` | **ندارد** |
+| یادداشتِ `[citation:N]` می‌گفت نشانگرها از `AGENTS.md` **§3** می‌آیند | `SECURITY.md:13` | **نادرست** — نشانگرهای همین فایل `2,14` (از §3) **و `3,9`** (از §4) است | **ندارد** |
+
+**اندازه‌گیری:** `composer.json → scripts.check` = `["@lint","@phpcs","@analyse","@test"]` (۴) · `awk` روی `README.md` بخش `## Rollback` → ۴ خطِ `^[0-9]+\. ` · `awk` روی `docs/RUNBOOK.md` بخش `## 4. Rollback` → ۴ · `grep -n '§' SECURITY.md` → نشانگرهای `3,9` در §4 و `2,14` در §3 · `grep -c '`PluginBootstrapTest::' CONTRIBUTING.md` → ۱.
+
+**نکتهٔ روشیِ گارد:** در `RUNBOOK` سه شماره دو ادعا نیست — یکی از آن‌ها کامنتِ خط ۸۳ است که ابزارها را نام می‌برد نه نامِ اسکریپت‌ها (`analyse` = phpstan، `test` = phpunit)، پس گارد فقط **تعدادش** را با تعداد `@refs` مقایسه می‌کند و نام‌ها را به گاردِ موجودِ `test_contributing_gate_block_matches_composer_scripts` واگذار می‌کند — دو گارد روی یک داده، هر کدام شکستِ متفاوتی دارند.
+
+### b) اندازه‌گیری (Input / Action / Expected / Actual / Evidence)
+
+**Input:** چهار فایلِ بالا + `composer.json` + `PluginBootstrapTest.php` + `.github/workflows/ci.yml`
+**Action:** پیش از هر ویرایشی روی `main` (`b3d023d`) شمرده شد؛ سپس چهار گاردِ نو نوشته شد
+**Expected:** شمارهٔ هر ادعا = شمارهٔ مشتق‌شده از خودِ مخزن
+**Actual:** چهار شمارش تأیید شد (۴/۴/۲/§3+§4)؛ گیتِ تکیِ هر گارد `OK`
+**Evidence:** `git status --porcelain` پیش از ویرایش خالی؛ خروجی مستقیم PHPUnit
+
+### c) اصلاح انجام‌شده
+
+چهار گاردِ نو در `tests/Unit/DocsIntegrityTest.php`:
+
+1. `test_runbook_composer_check_gate_claims_match_the_composer_script` — سه شمارهٔ `RUNBOOK` («four gates»، «the same four plus»، کامنتِ `# = …`) در برابرِ `count(scripts.check)`. هر سه با `self::fail()` صریح اگر جمله حذف شود.
+2. `test_runbook_rollback_step_claims_match_the_readme` — شمارهٔ مرحله‌های `## Rollback` در README (منبع) در برابرِ دو شمارهٔ `RUNBOOK` **و** در برابرِ شمارشِ واقعیِ `## 4. Rollback` در خودِ `RUNBOOK`.
+3. `test_contributing_false_green_guard_claims_match_the_repository` — نامِ متدِ نام‌برده در `CONTRIBUTING` باید در `PluginBootstrapTest` وجود داشته باشد؛ شکلِ `OK (N tests, N assertions)` باید طوری باشد که `grep -qE` خودِ `ci.yml` نمونه‌اش را بپذیرد (نمونه با `N=184` ساخته می‌شود)؛ و «Two» باید برابرِ جمعِ همان دو باشد.
+4. `test_security_md_citation_note_names_the_agents_sections_that_supply_its_markers` — هر `[citation:N]`ِ `SECURITY.md` در `AGENTS.md` پیدا و بخشِ (§) صاحبش استخراج می‌شود؛ یادداشت باید **دقیقاً** همان مجموعهٔ بخش‌ها را نام ببرد. دو جهت: بخشِ صاحبِ نشانگر که نام برده نشده، و بخشی که نام برده شده ولی نشانگری ندارد.
+
+**Input:** `php vendor/bin/phpunit --no-coverage` · **Action:** کل مجموعه روی درختِ اصلاح‌شده · **Expected:** سبز · **Actual:** `OK (188 tests, …)` پس از ثبتِ T-036 · **Evidence:** خروجی مستقیم PHPUnit.
+
+### d) هشت جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M41 در PR #43)
+
+| جهش | خروجی |
+|---|---|
+| M42 — `RUNBOOK`: «four gates» → «five gates» | `docs/RUNBOOK.md says `composer check` runs five gates, but composer.json scripts.check has 4 @-reference(s).` · `Failures: 1` |
+| M43 — `composer.json`: حذفِ `@test` از `scripts.check` | `… runs four gates, but composer.json scripts.check has 3 @-reference(s).` · `Failures: 1` |
+| M44 — `RUNBOOK`: «four steps» → «three steps» | `docs/RUNBOOK.md says the rollback has three step(s), but README.md `## Rollback` lists 4.` · `Failures: 1` |
+| M45 — `README.md`: حذفِ مرحلهٔ ۴ `## Rollback` | `… says the rollback has four step(s), but README.md `## Rollback` lists 3.` · `Failures: 1` |
+| M46 — `CONTRIBUTING`: «Two guards» → «Three guards» | `CONTRIBUTING.md says Three guard(s) exist against the ABSPATH-exit false green, but 2 could be verified.` · `Failures: 1` |
+| M47 — `PluginBootstrapTest`: تغییرِ نامِ متدِ گارد | `… names PluginBootstrapTest::test_autoloadable_includes_files_never_call_exit() … but … has no such method` · `Failures: 1` |
+| M48 — `ci.yml`: حذفِ خطِ `grep -qE '^OK \(' … phpunit.out` | `.github/workflows/ci.yml has no `grep -qE ... phpunit.out` false-green check, so CONTRIBUTING.md describes a guard that does not exist.` · `Failures: 1` |
+| M49 — `SECURITY.md`: بازگردانیِ یادداشت به «§3» به‌تنهایی | `SECURITY.md's citation note names AGENTS.md section(s) 3, but the markers it carries are defined in section(s) 3, 4.` · `Failures: 1` |
+
+خروجی کامل: `mut44.log`. هر هشت الگو (سه تایشان دارایِ backtick و `$`) از `mut44_patch.php` در بیرونِ مخزن اجرا شد و پیش از اجرا `substr_count = 1` گرفت.
+
+**دو شکستِ عملیاتی در همین اجرا، ثبت‌شده نه پنهان‌شده:**
+
+1. **M49 بارِ اول اصلاً اعمال نشد:** نخست در پَچر از `\u00a7` (بدونِ آکولاد) استفاده کردم که در PHP رشتهٔ تحتِ الفبا نیست، پس `needle count=0` گرفت و «NOT APPLIED» نوشت — درس: یک جهشِ اعمال‌نشده شواهد نیست؛ همان `substr_count` پیش از اجرا وادار به اعتراف کرد. با `\u{a7}` درست شد و شمارشِ `count=1` گرفت.
+2. **بازگردانیِ `git checkout -- SECURITY.md` یادداشتِ §3/§4 را هم پاک کرد** چون آن ویرایش **در HEAD نبود** (بخشی از همین PR بود). همین اتفاق برای `RUNBOOK` افتاد. هر سه ویرایش دوباره اعمال شدند و `git status` فقط چهار فایلِ مقصود را نشان داد. درسِ تازه‌تر از T-035: `git checkout --` برای فایلِ **بدونِ تغییرِ مقصود** امن است، برای فایلی که خودت همین حالا ویرایش‌اش کرده‌ای نه — یا اول `stash`، یا restore را به وضعیتِ پیش-جهش برگردان.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (188 tests, …)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایل → `lint_files=49 lint_fail=0` · `composer validate --strict --no-check-publish` `exit=0` · `git status --porcelain wp-content` خالی — **هیچ کدِ اجرایی تغییر نکرده.** بازاجرای کاملِ harness روی درختِ نهایی: ۸/۸ جهش قرمز شد.
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا تغییر نکرده** — فقط تست و چهار جملهٔ سند.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 

@@ -1145,11 +1145,11 @@ final class DocsIntegrityTest extends TestCase {
 	 * SECURITY.md's scope sentence says the file covers "the Bamero Zibal
 	 * payment plugin and theme". Its "Verified properties of this codebase"
 	 * section then claimed **No HTML output.** and told the reader that any
-	 * *future* code would be the first to print. The theme's five
+	 * *future* code would be the first to print. The theme's three
 	 * `patterns/*.php` files already print, today, in the half of the scope the
 	 * bullet quietly narrowed away from.
 	 *
-	 * The claim is not dangerous - every one of those five calls escapes per
+	 * The claim is not dangerous - all six of those escaping calls are per
 	 * context, and ThemeBootstrapTest asserts it - but an unqualified "no HTML
 	 * output" in a security document is a false statement about code that
 	 * exists, which is the same defect as L-05 in the other direction.
@@ -1655,6 +1655,233 @@ final class DocsIntegrityTest extends TestCase {
 			$claim,
 			$security,
 			'Nothing under wp-content reads $_POST or $_REQUEST, which is a security property of this codebase (no client-supplied price, discount or tax can reach a Zibal amount) - SECURITY.md must state it while it is true.'
+		);
+	}
+
+	/**
+	 * SECURITY.md's count of the pattern files that print must be the real one.
+	 *
+	 * The HTML-output bullet said the theme prints "in the five
+	 * `wp-content/themes/bamero/patterns/*.php` files" while that directory
+	 * holds three, and the guard that already audits this bullet
+	 * (`test_security_md_names_every_place_php_actually_prints`) only checks
+	 * that the *directory* is named - so the wrong inventory passed. A count
+	 * in a security document is an inventory of what prints: five files reads
+	 * as five output surfaces to audit, and the reader has no way to see that
+	 * one of them does not exist.
+	 *
+	 * The path is taken from SECURITY.md's own sentence rather than from a
+	 * blessed list, so the claim and the directory it points at cannot drift
+	 * apart either, and only files that actually print are counted - a fourth
+	 * pattern file with no `echo` in it would not falsify the sentence.
+	 *
+	 * Input:    SECURITY.md's HTML-output bullet, wp-content pattern files
+	 * Action:   read the count word and the path out of the claim, count printing files there
+	 * Expected: the word equals the number of printing files at that path
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_pattern_file_count_matches_the_filesystem(): void {
+		$security = $this->read( 'SECURITY.md' );
+
+		$found = preg_match(
+			'/in the (\w+) `(wp-content\/themes\/[\w-]+\/patterns\/\*\.php)` files/',
+			$security,
+			$claim
+		);
+
+		if ( 1 !== $found ) {
+			self::fail(
+				'SECURITY.md no longer states how many pattern files print HTML, in the form "in the N `path/*.php` files" - the countable part of the HTML-output bullet has moved, so nothing is checking the inventory of what prints.'
+			);
+		}
+
+		$words = array(
+			'zero'  => 0,
+			'one'   => 1,
+			'two'   => 2,
+			'three' => 3,
+			'four'  => 4,
+			'five'  => 5,
+			'six'   => 6,
+			'seven' => 7,
+			'eight' => 8,
+			'nine'  => 9,
+			'ten'   => 10,
+		);
+
+		$this->assertArrayHasKey(
+			$claim[1],
+			$words,
+			sprintf(
+				'SECURITY.md counts the printing pattern files with the word "%s", which this guard has no number for - add it to the map rather than leaving the count unchecked.',
+				$claim[1]
+			)
+		);
+
+		$paths = glob( self::$root . '/' . $claim[2] );
+		if ( false === $paths ) {
+			self::fail( 'glob() failed while reading the pattern directory SECURITY.md names - the filesystem this guard reads is unavailable.' );
+		}
+
+		$printing = 0;
+		foreach ( $paths as $path ) {
+			$contents = file_get_contents( $path );
+			$this->assertIsString( $contents );
+
+			if ( preg_match( '/\becho\s+[^(=]/', $contents ) ) {
+				++$printing;
+			}
+		}
+
+		$this->assertSame(
+			$words[ $claim[1] ],
+			$printing,
+			sprintf(
+				'SECURITY.md says the theme prints in the %s `%s` file(s), but %d file(s) there actually print - an inventory of output surfaces that is wrong in either direction misstates what has to be escaped.',
+				$claim[1],
+				$claim[2],
+				$printing
+			)
+		);
+	}
+
+	/**
+	 * SECURITY.md must name the function that actually reads the order total.
+	 *
+	 * The server-side pricing bullet said the charged amount was read "inside
+	 * `PaymentProcessor::start_payment()`", and the amount-not-reconciled gap
+	 * repeated it as "`$order->get_total()` in `start_payment()`". Neither is
+	 * where the call is: `$order->get_total()` appears exactly once under
+	 * `wp-content/`, in `WooOrderGatewayAdapter::get_order_summary()`, and
+	 * `PaymentProcessor::start_payment()` only ever sees `$order['amount']`
+	 * out of the summary that port returned. `docs/RELEASE-GATES.md` and the
+	 * T-029 evidence row both name the adapter, so SECURITY.md was the single
+	 * document sending a reader to the wrong function to audit.
+	 *
+	 * The property itself - server-side, never from a request - was true either
+	 * way, which is why the wrong call site survived: it is not a
+	 * client-trust hole, it is a security document that cannot be verified by
+	 * the reader it is written for. Both directions are checked against the
+	 * code: every `$order->get_total()` mention in SECURITY.md must be
+	 * followed by the class::method that contains the call, and the evidence
+	 * row for the transaction-amount source must name that same function.
+	 *
+	 * Input:    wp-content PHP, SECURITY.md, docs/TEST-EVIDENCE.md
+	 * Action:   resolve the one call site, then check both documents against it
+	 * Expected: every mention names the resolving function; the T-029 row matches
+	 * Actual:   see assertions below
+	 */
+	public function test_security_md_attributes_the_order_total_read_to_the_function_that_makes_it(): void {
+		$needle  = '$order->get_total()';
+		$readers = array();
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::$root . '/wp-content', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		/** @var \SplFileInfo $file */
+		foreach ( $iterator as $file ) {
+			if ( ! $file->isFile() || 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			$contents = file_get_contents( $file->getPathname() );
+			$this->assertIsString( $contents );
+
+			if ( str_contains( $contents, $needle ) ) {
+				$readers[ str_replace( self::$root . '/', '', $file->getPathname() ) ] = $contents;
+			}
+		}
+
+		$this->assertCount(
+			1,
+			$readers,
+			'The charged amount must be read from exactly one place under wp-content for SECURITY.md to name one call site. If a second reader appears, update SECURITY.md, docs/TEST-EVIDENCE.md and this guard together.'
+		);
+
+		$paths    = array_keys( $readers );
+		$texts    = array_values( $readers );
+		$path     = $paths[0] ?? '';
+		$contents = $texts[0] ?? '';
+
+		if ( '' === $path || '' === $contents ) {
+			self::fail( 'No file under wp-content contains the order-total read, so SECURITY.md has nothing real to name.' );
+		}
+
+		$call_at = strpos( $contents, $needle );
+		if ( false === $call_at ) {
+			self::fail( "Could not locate the order-total read in $path - the file changed under this guard." );
+		}
+
+		$class_found = preg_match(
+			'/(?:final\s+|abstract\s+)?class\s+([A-Za-z0-9_]+)/',
+			$contents,
+			$class_match
+		);
+
+		if ( 1 !== $class_found ) {
+			self::fail( "Could not read a class declaration out of $path - the file structure this guard reads has changed." );
+		}
+
+		$class = $class_match[1];
+
+		// The method the call sits in is the last one declared before it.
+		preg_match_all( '/function\s+([a-z0-9_]+)\s*\(/', substr( $contents, 0, $call_at ), $methods );
+		$last   = array_pop( $methods[1] );
+		$method = null === $last ? '' : $last;
+
+		if ( '' === $method ) {
+			self::fail( "Could not work out which method contains the order-total read in $path." );
+		}
+
+		$qualified = $class . '::' . $method . '()';
+
+		$security = $this->read( 'SECURITY.md' );
+		$offset   = 0;
+		$mentions = 0;
+
+		$at = strpos( $security, $needle, $offset );
+
+		while ( false !== $at ) {
+			++$mentions;
+
+			$this->assertStringContainsString(
+				$qualified,
+				substr( $security, $at, 220 ),
+				sprintf(
+					'SECURITY.md mentions `%s` here without naming `%s`, the only function under wp-content that contains the call - a reader following this document to audit where the charged amount comes from is sent to the wrong function. Name `%s` beside the call.',
+					$needle,
+					$qualified,
+					$qualified
+				)
+			);
+
+			$offset = $at + strlen( $needle );
+			$at     = strpos( $security, $needle, $offset );
+		}
+
+		$this->assertGreaterThan(
+			0,
+			$mentions,
+			'SECURITY.md no longer states where the charged amount is read from at all - the server-side pricing claim has moved or been deleted, and with it the only place this document tells a reader to audit.'
+		);
+
+		$evidence  = $this->read( 'docs/TEST-EVIDENCE.md' );
+		$row_found = preg_match( '/^\| منبعِ مبلغِ تراکنش \| `([^`]+)`/mu', $evidence, $row );
+
+		if ( 1 !== $row_found ) {
+			self::fail(
+				'docs/TEST-EVIDENCE.md no longer has the T-029 row naming the source of the transaction amount - the evidence SECURITY.md points at for this claim has moved.'
+			);
+		}
+
+		$this->assertSame(
+			$qualified,
+			$row[1],
+			sprintf(
+				'docs/TEST-EVIDENCE.md names `%s` as the source of the transaction amount while the code reads it in `%s` - SECURITY.md, the evidence log and the code must all name the same function.',
+				$row[1],
+				$qualified
+			)
 		);
 	}
 

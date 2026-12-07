@@ -1238,6 +1238,57 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط سند + تست.
 
+## T-033 — بازخوانیِ ادعاهای `SECURITY.md`: یک شمارهٔ نادرست + یک انتسابِ غلطِ فراخوانی
+
+**تاریخ:** 2026-12-07 · **PR:** #41 · **هیچ کدِ اجرایی (`wp-content/`) تغییر نکرد** — فقط سند + تست.
+
+### a) مشکلِ ثبت‌شده
+
+بازخوانیِ خط‌به‌خطِ `SECURITY.md` در برابرِ کد — خودِ سند ادعا می‌کند «Every claim in this file is now checked rather than remembered» — دو ادعای نادرست پیدا کرد:
+
+| # | ادعای ثبت‌شده در `SECURITY.md` | واقعیتِ اندازه‌گیری‌شده |
+|---|---|---|
+| 1 | «the theme … does print HTML, in the **five** `wp-content/themes/bamero/patterns/*.php` files» | آن دایرکتوری **۳** فایل دارد (`404.php`, `no-results.php`, `no-search-results.php`) و هر سه چاپ می‌کنند — مجموعاً ۶ فراخوانیِ `echo` (`esc_html__` ۴ بار، `esc_attr__` ۲ بار) |
+| 2 | «The charged amount is read from the order (`$order->get_total()`) **inside `PaymentProcessor::start_payment()`**» و دوباره «from `$order->get_total()` in **`start_payment()`**» | تنها جایی که `$order->get_total()` را دارد `WooOrderGatewayAdapter::get_order_summary()` است (خط ۴۶)؛ در کلِ `wp-content/` دقیقاً **۱** بار آمده. `PaymentProcessor::start_payment()` فقط `$order['amount']` را از خلاصه‌ای می‌خواند که همان port برگردانده |
+
+**چرا این دو تا الان پیدا نشده بودند:** گاردِ شماره ۱ فقط *دایرکتوریِ* چاپ‌کننده را در سند چک می‌کند (`test_security_md_names_every_place_php_actually_prints`) و هیچ‌جا تعداد فایل‌ها را نمی‌شمارد؛ و ادعای شماره ۲ هیچ گاردی نداشت. هر دو خواصِ امنیتی (فرارویِ سروری، هیچ‌وقت از request) به‌طورِ مستقل درست بودند — به همین دلیل انتسابِ غلط ماندگار شد و خطرناک هم نبود؛ ولی خواننده‌ای که بخواهد راستی‌آزمایی کند «مبلغِ شارژشده از کجا خوانده می‌شود؟» به تابعِ اشتباه می‌رفت.
+
+**نکتهٔ مهم:** `docs/RELEASE-GATES.md` و سطرِ T-029 در همین فایل درست می‌نویسند (`WooOrderGatewayAdapter::get_order_summary()` reads `$order->get_total()`) — یعنی `SECURITY.md` **تنها** سندِ نادرست بود و اصلاح، همسوسازی با بقیهٔ مخزن است نه تغییرِ رفتار.
+
+### b) اندازه‌گیری (Input / Action / Expected / Actual / Evidence)
+
+**Input:** `grep -rn 'get_total()' wp-content/` · `ls wp-content/themes/bamero/patterns/` · `grep -o 'echo [a-z_]*' …patterns/*.php`
+**Action:** اجرای هر سه روی همین درختِ `main` (قبل از هر ویرایشی)
+**Expected:** شمارش‌ها با ادعاهای سند برابر باشند
+**Actual:** `get_total_in_wpcontent=1` (فقط `WooOrderGatewayAdapter.php:46`) · `files=3` · `total=6` فراخوانیِ `echo`
+**Evidence:** خروجی مستقیم grep/ls؛ `git status --porcelain` قبل از ویرایش خالی بود (HEAD `59b065c`)
+
+### c) اصلاح انجام‌شده
+
+- `SECURITY.md`: انتسابِ مبلغ به `WooOrderGatewayAdapter::get_order_summary()` (و اینکه همان به `PaymentProcessor::start_payment()` به‌صورتِ `$order['amount']` می‌رسد) — در هر دو جایی که تکرار شده بود؛ و «five» → «three».
+- دو گاردِ **دوطرفهٔ** نو در `tests/Unit/DocsIntegrityTest.php`:
+  - `test_security_md_pattern_file_count_matches_the_filesystem` — شماره و مسیر را از **جملهٔ خودِ سند** می‌خواند و فقط فایل‌هایِ *چاپ‌کننده* را در همان مسیر می‌شمارد (یک فایلِ چهارمِ بی‌`echo` این گارد را قرمز نمی‌کند، چون جمله را نقض نمی‌کند).
+  - `test_security_md_attributes_the_order_total_read_to_the_function_that_makes_it` — تنها فایلِ حاویِ `$order->get_total()` را در `wp-content/` پیدا می‌کند، کلاس و متودِ همان فراخوانی را **از خودِ کد** استخراج می‌کند، و می‌خواهد (۱) هر دو ذکرِ `$order->get_total()` در `SECURITY.md` همان `Class::method()` را در ۲۲۰ کاراکترِ بعد بیاورد و (۲) سطرِ `منبعِ مبلغِ تراکنش` در T-029 همان را نام ببرد. یعنی کد، سندِ امنیتی و لاگِ شواهد باید هر سه یک تابع را نام ببرند.
+
+**Input:** `php vendor/bin/phpunit --no-coverage --filter 'test_security_md_pattern…|test_security_md_attributes…'` · **Action:** اجرای پایهٔ هر دو گارد روی درختِ اصلاح‌شده · **Expected:** سبز · **Actual:** `OK (2 tests, 38 assertions)` · **Evidence:** خروجی مستقیم PHPUnit.
+
+### d) شش جهش (هر کدام دقیقاً یک بار — الگو پیش از اجرا شمرده شد؛ ادامهٔ M25 در PR #40)
+
+| جهش | خروجی |
+|---|---|
+| M26 — در `SECURITY.md`: `in the three …patterns/*.php files` → `five` | `test_security_md_pattern_file_count_matches_the_filesystem` قرمز با پیامِ خودش: `says the theme prints in the five … but 3 file(s) there actually print` · `Failures: 1` |
+| M27 — روی سیستم‌فایل: ساختِ فایلِ چهارمِ چاپ‌کننده در `themes/bamero/patterns/` | همان گارد، جهتِ دوم: `says … in the three … but 4 file(s) there actually print` · `Failures: 1` |
+| M28 — در `SECURITY.md`: انتسابِ فراخوانیِ مبلغ در بولتِ قیمت‌گذاری → `inside PaymentProcessor::start_payment()` | `test_security_md_attributes_the_order_total_read_to_the_function_that_makes_it` قرمز با پیامِ خودش: `mentions $order->get_total() here without naming WooOrderGatewayAdapter::get_order_summary()` · `Failures: 1` |
+| M29 — در `docs/TEST-EVIDENCE.md`: سطرِ T-029 «منبعِ مبلغِ تراکنش» → `PaymentProcessor::start_payment()` | همان گارد، جهتِ دوم: `names PaymentProcessor::start_payment() as the source of the transaction amount while the code reads it in WooOrderGatewayAdapter::get_order_summary()` · `Failures: 1` |
+| M30 — در کد: `'amount' => $order->get_total()` → `$order->get_subtotal()` در `WooOrderGatewayAdapter.php` | همان گارد، جهتِ سوم (سمتِ کد): `must be read from exactly one place under wp-content …` · `Failures: 1` |
+| M31 — در `SECURITY.md`: دومین ذکرِ `$order->get_total()` (بخشِ عدمِ تطبیقِ مبلغ) → `in start_payment()` | همان گارد، اثباتِ اینکه **هر ذکر جداگانه** چک می‌شود نه فقط اولی: همان پیامِ `without naming …` · `Failures: 1` |
+
+خروجی کامل: `mut41.log`. هر شش الگو پیش از اجرا `count=1` شمرده شد (پنج‌تایِ دارایِ backtick از فایلِ `mut41_patch.php` در بیرونِ مخزن اجرا شدند — درسِ `php -r` داخلِ رشتهٔ نقلِقولِ دوگانه، همان T-030/T-032). پس از بازگردانی، `git status --porcelain` فقط `M SECURITY.md` و `M tests/Unit/DocsIntegrityTest.php` را نشان داد و فایلِ موقتِ `patterns/zz-mut41.php` حذف شد.
+
+**گیت‌های محلی، هر پنج مورد (با `exit` واقعی، پس از آخرین ویرایش):** `phpunit` `OK (182 tests, 1327 assertions)` · `phpcs` `exit=0` · `phpstan` `exit=0` (`[OK] No errors`) · `php -l` روی ۴۹ فایلِ `wp-content`+`tests`+`bin` → `lint_files=49 lint_fail=0` · `composer validate --strict --no-check-publish` `exit=0` (`./composer.json is valid`). `git status --porcelain wp-content` خالی است — **هیچ کدِ اجرایی تغییر نکرده.**
+
+**بازگردانی:** `git revert` روی squash این PR. **هیچ کدِ اجرا (`wp-content/`) تغییر نکرده** — فقط سند + تست.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 

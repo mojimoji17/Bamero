@@ -15,6 +15,12 @@ Reference: official OWASP ASVS v5.0.0 release,
 `5.0/en/0x15-V6-Authentication.md`, requirement V6.6.1:
 https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 
+> **Note on `[citation:N]` markers:** the remaining Zibal markers in this file
+> are carried over from `AGENTS.md` §4, the section that defines the same
+> payment-integration rule. The verifiable source captured for that rule is
+> `docs/ZIBAL-RESEARCH.md`, which records the official Zibal WordPress.org
+> plugin artifact, download URL, line references and sha256 hash.
+
 ## Scope of this document
 
 This file describes the **Bamero Zibal payment plugin and theme**, i.e. the
@@ -105,8 +111,9 @@ section). Every claim in this file is now checked rather than remembered.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
 - **`inquiry` outcome is determined ONLY by `status`** [citation:3][citation:9].
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,
-  **not** that the customer paid. This distinction is enforced by tests and
-  is a standing rule under AGENTS.md §4.
+  **not** that the customer paid. This distinction is enforced by tests,
+  is a standing rule under AGENTS.md §4, and is backed by the official-source
+  research record in `docs/ZIBAL-RESEARCH.md`.
 - **`trackId` is the callback authenticator.** `handle_callback()` compares
   the incoming `trackId` against the value stored on the order **before**
   considering the order's paid state, so a caller who knows only an order id

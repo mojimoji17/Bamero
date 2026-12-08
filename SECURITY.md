@@ -3,20 +3,17 @@
 ## Authentication: PENDING DECISION
 
 The SMS-only authentication design is NOT APPROVED.
-It conflicts with OWASP ASVS 5.0 V6.6.1 Level 2:
+It conflicts with OWASP ASVS 5.0.0 V6.6.1 Level 2:
 SMS OTP may be offered only when a stronger method (e.g., TOTP) is also offered
-and users are informed of the risks [citation:2][citation:14].
+and users are informed of the risks (official OWASP ASVS v5.0.0 release,
+V6.6.1).
 
 If project owner insists on SMS-only, this decision MUST be recorded in writing
 and the claim "follows current standards" MUST NOT be made.
 
-> **Note on `[citation:N]` markers:** these are carried over from `AGENTS.md`
-> §3 and §4 — the two sections of that file that carry the same markers, so a
-> reader of one file can find the sentence in the other. They do **not**
-> resolve to anything inside this repository — there is no bibliography or
-> reference list here. Their source document is **UNKNOWN**; treat them as
-> pointers to research held outside the repo, not as verifiable in-repo
-> references.
+Reference: official OWASP ASVS v5.0.0 release,
+`5.0/en/0x15-V6-Authentication.md`, requirement V6.6.1:
+https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 
 ## Scope of this document
 

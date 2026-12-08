@@ -1,6 +1,6 @@
 {
     "name": "mojimoji17/bamero",
-    "description": "Bamero (رنگ و چسب بامرو) — WordPress + WooCommerce store: custom Zibal payment gateway (REST v1), SMS OTP + TOTP authentication, RTL block theme.",
+    "description": "Bamero (رنگ و چسب بامرو) — WordPress + WooCommerce store: custom Zibal payment gateway (REST v1) and an RTL block theme. Authentication is DEFERRED (ADR-005) and intentionally not implemented here.",
     "type": "wordpress-project",
     "license": "proprietary",
     "require": {

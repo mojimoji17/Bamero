@@ -10,42 +10,49 @@
 				<defs>
 					<linearGradient id="bamero-blue" x1="110" y1="108" x2="520" y2="380" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#071f56"/><stop offset="0.45" stop-color="#065fc7"/><stop offset="1" stop-color="#03224f"/></linearGradient>
 					<linearGradient id="bamero-gold" x1="192" y1="330" x2="585" y2="548" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b86d0a"/><stop offset="0.35" stop-color="#f7bd2f"/><stop offset="0.63" stop-color="#fff08d"/><stop offset="1" stop-color="#b47208"/></linearGradient>
-					<linearGradient id="bamero-metal" x1="300" y1="198" x2="516" y2="336" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f7f7f4"/><stop offset="0.55" stop-color="#9b9b9b"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
-					<filter id="bamero-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="14" flood-color="#000000" flood-opacity="0.35"/></filter>
+					<clipPath id="bamero-clip"><rect width="640" height="640" rx="96"/></clipPath>
 				</defs>
-				<g filter="url(#bamero-shadow)">
-					<path d="M116 122h260c98 0 170 62 170 145 0 81-66 139-158 139H214V262h158c36 0 61-19 61-45 0-27-25-45-61-45H166v296h-50z" fill="url(#bamero-blue)" stroke="#78b8ff" stroke-width="5"/>
-					<path d="M198 318c63 14 118 32 168 58-42 45-85 78-143 103-24-42-39-96-25-161z" fill="#0557bd" stroke="#8bd2ff" stroke-width="3"/>
-					<path d="M224 323c34 13 71 32 116 58" fill="none" stroke="#c8eaff" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
-					<path d="M238 344c27 8 56 22 93 43" fill="none" stroke="#0b1f3f" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
-					<rect x="240" y="220" width="240" height="54" rx="25" fill="#f4f1ec" stroke="#d8d8d2" stroke-width="4"/>
-					<path d="M477 247h18c17 0 30 13 30 30v93" fill="none" stroke="url(#bamero-metal)" stroke-width="15" stroke-linecap="round"/>
-					<path d="M525 370c0 27-34 27-34 0v-88" fill="none" stroke="url(#bamero-metal)" stroke-width="15" stroke-linecap="round"/>
-					<rect x="474" y="361" width="42" height="78" rx="16" fill="url(#bamero-blue)" stroke="#7bc5ff" stroke-width="3"/>
-					<path d="M403 352h105c65 0 114 48 114 111 0 65-49 113-114 113H329c-29 0-47-22-47-50 0-29 18-50 47-50h162c17 0 29-11 29-27s-12-27-29-27H403z" fill="url(#bamero-gold)" stroke="#ffe38a" stroke-width="5"/>
-					<circle cx="225" cy="482" r="96" fill="url(#bamero-gold)" stroke="#ffd56a" stroke-width="5"/>
-					<circle cx="225" cy="482" r="49" fill="#10151d" stroke="#f0f0ed" stroke-width="8"/>
-					<circle cx="225" cy="482" r="32" fill="#020407" stroke="#4b5563" stroke-width="4"/>
-					<path d="M288 546c38 22 72 23 116-3-18 43-47 64-92 67z" fill="url(#bamero-gold)" stroke="#ffe38a" stroke-width="4"/>
+				<g clip-path="url(#bamero-clip)">
+					<rect width="640" height="640" fill="#fff"/>
+					<path d="M108 90 C108 90 108 320 108 395 C108 468 160 530 240 530 C304 530 352 492 368 442 C384 492 432 530 496 530 C576 530 532 468 532 395 L532 90 Z" fill="url(#bamero-blue)"/>
+					<ellipse cx="320" cy="455" rx="80" ry="28" fill="#c65a1e" opacity="0.18"/>
+					<rect x="290" y="370" width="60" height="100" rx="8" fill="url(#bamero-gold)"/>
+					<ellipse cx="320" cy="365" rx="42" ry="14" fill="url(#bamero-gold)"/>
+					<rect x="260" y="345" width="120" height="28" rx="8" fill="url(#bamero-gold)" opacity="0.7"/>
 				</g>
 			</svg>
-			<span class="bamero-brand-text">بامرو</span>
-			<span class="bamero-brand-kicker">رنگ، چسب و ملزومات اجرا</span>
+			<span class="bamero-brand-text">
+				<span class="bamero-brand-name">بامرو</span>
+				<span class="bamero-brand-tagline">رنگ و چسب</span>
+			</span>
 		</a>
 		<!-- /wp:html -->
 
-		<!-- wp:navigation {"layout":{"type":"flex","justifyContent":"left"},"overlayMenu":"mobile","className":"bamero-primary-nav"} /-->
-
-		<!-- wp:group {"className":"bamero-header-actions","layout":{"type":"flex","justifyContent":"left","flexWrap":"wrap","verticalAlignment":"center"}} -->
-		<div class="wp-block-group bamero-header-actions">
-			<!-- wp:woocommerce/mini-cart {"miniCartIcon":"bag","hasHiddenPrice":false,"priceColor":{"color":"#1a1f26","name":"Contrast","slug":"contrast","class":"has-contrast-product-count-color"},"iconColor":{"color":"#143a52","name":"Primary","slug":"primary","class":"has-primary-product-count-color"}} /-->
-			<!-- wp:buttons -->
-			<div class="wp-block-buttons"><!-- wp:button {"className":"bamero-header-cta"} -->
-				<div class="wp-block-button bamero-header-cta"><a class="wp-block-button__link wp-element-button" href="/shop/">مشاهده محصولات</a></div>
-				<!-- /wp:button --></div>
-			<!-- /wp:buttons -->
+		<!-- wp:group {"className":"bamero-header-nav","layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
+		<div class="wp-block-group bamero-header-nav">
+			<!-- wp:navigation {"overlayMenu":"mobile","layout":{"type":"flex","justifyContent":"right"},"style":{"typography":{"fontWeight":"500"}}} /-->
 		</div>
 		<!-- /wp:group -->
+
+		<!-- wp:group {"className":"bamero-header-actions","layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
+		<div class="wp-block-group bamero-header-actions">
+
+			<!-- wp:search {"label":"جستجوی محصول","showLabel":false,"placeholder":"جستجو در محصولات…","width":220,"widthUnit":"px","buttonText":"جستجو","buttonUseIcon":true,"query":{"post_type":"product"},"className":"bamero-product-search"} /-->
+
+			<!-- wp:woocommerce/mini-cart {"hasHiddenLabel":false,"label":"سبد","style":{"typography":{"fontSize":"0.875rem"}}} /-->
+
+			<!-- wp:html -->
+			<a href="/my-account" class="bamero-account-link" aria-label="حساب کاربری">
+				<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+					<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+					<circle cx="12" cy="7" r="4"/>
+				</svg>
+			</a>
+			<!-- /wp:html -->
+
+		</div>
+		<!-- /wp:group -->
+
 	</div>
 	<!-- /wp:group -->
 </header>

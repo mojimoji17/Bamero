@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace Bamero\Tests\Unit;
 
 use Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType;
+use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 use Bamero\Tests\Support\BlocksPaymentMethodStub;
+use Bamero\Tests\Support\BlocksRegistryStub;
 use Bamero\Tests\Support\WpStubs;
 use Bamero\Zibal\ZibalBlocks;
 use Bamero\Zibal\ZibalGateway;
@@ -20,6 +22,7 @@ final class ZibalBlocksTest extends TestCase {
 
 	public static function setUpBeforeClass(): void {
 		class_alias( BlocksPaymentMethodStub::class, AbstractPaymentMethodType::class );
+		class_alias( BlocksRegistryStub::class, PaymentMethodRegistry::class );
 	}
 
 	protected function setUp(): void {
@@ -35,6 +38,27 @@ final class ZibalBlocksTest extends TestCase {
 			new ZibalGateway(),
 			dirname( __DIR__, 2 ) . '/wp-content/plugins/bamero-zibal/bamero-zibal.php'
 		);
+	}
+
+
+	public function test_blocks_hook_registers_adapter_only_when_gateway_exists(): void {
+		require dirname( __DIR__, 2 ) . '/wp-content/plugins/bamero-zibal/bamero-zibal.php';
+		$registry = new PaymentMethodRegistry();
+
+		$this->assertSame( 1, WpStubs::fire_action( 'woocommerce_blocks_payment_method_type_registration', $registry ) );
+		$this->assertSame( array(), WpStubs::$blocks_integrations );
+
+		WpStubs::$option_overrides             = array(
+			'enabled' => 'yes',
+			'title'   => 'Registered gateway',
+		);
+		WpStubs::$gateways[ ZibalGateway::ID ] = new ZibalGateway();
+		$this->assertSame( 1, WpStubs::fire_action( 'woocommerce_blocks_payment_method_type_registration', $registry ) );
+		$this->assertCount( 1, WpStubs::$blocks_integrations );
+		$adapter = WpStubs::registered_block_integrations()[0];
+		$this->assertInstanceOf( ZibalBlocks::class, $adapter );
+		$this->assertSame( ZibalGateway::ID, $adapter->get_name() );
+		$this->assertSame( 'Registered gateway', $adapter->get_payment_method_data()['title'] );
 	}
 
 	public function test_checkout_blocks_obey_the_gateway_availability_policy(): void {

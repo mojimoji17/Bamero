@@ -27,6 +27,12 @@ final class WpStubs {
 	/** @var array<string, array{string|false, string[], string|bool|null, array<string, mixed>|bool}> */
 	public static array $registered_scripts = array();
 
+	/** @var array<string, \WC_Payment_Gateway> Synthetic gateways returned by WooCommerce. */
+	public static array $gateways = array();
+
+	/** @var list<object> Adapters registered by the Blocks hook. */
+	public static array $blocks_integrations = array();
+
 	/**
 	 * The callbacks add_action() received, keyed by hook name.
 	 *
@@ -235,10 +241,21 @@ final class WpStubs {
 		return self::$redirects[0] ?? null;
 	}
 
+	/**
+	 * Return adapters observed by the registry double.
+	 *
+	 * @return list<object>
+	 */
+	public static function registered_block_integrations(): array {
+		return self::$blocks_integrations;
+	}
+
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
 		self::$registered_scripts         = array();
+		self::$gateways                   = array();
+		self::$blocks_integrations        = array();
 		self::$actions                    = array();
 		self::$action_callbacks           = array();
 		self::$action_priorities          = array();

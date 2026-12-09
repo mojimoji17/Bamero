@@ -757,3 +757,20 @@ function wp_strip_all_tags( $text, $remove_breaks = false ) {
 	$text = strip_tags( $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- This is the test double for wp_strip_all_tags().
 	return trim( $remove_breaks ? (string) preg_replace( '/[\r\n\t ]+/', ' ', $text ) : $text );
 }
+
+/**
+ * WooCommerce facade used by the Blocks registry hook.
+ *
+ * @return object
+ */
+function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Mirrors WooCommerce's WC() function.
+	return new class() {
+		public function payment_gateways() {
+			return new class() {
+				public function payment_gateways() {
+					return WpStubs::$gateways;
+				}
+			};
+		}
+	};
+}

@@ -252,5 +252,4 @@ final class PhaseStorefrontTest extends TestCase {
 			'Product filters must remain available on mobile viewports.'
 		);
 	}
-
 }

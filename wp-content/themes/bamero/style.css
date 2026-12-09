@@ -364,16 +364,8 @@ html {
 	scroll-padding-top: 1.5rem;
 }
 
-body {
-	overflow-wrap: anywhere;
-}
-
 :where(.wp-site-blocks) {
 	min-height: 100vh;
-}
-
-:where(.wp-site-blocks) > main {
-	padding-inline: var(--bamero-content-gutter);
 }
 
 :where(h1, h2, h3, h4) {
@@ -619,10 +611,6 @@ textarea) {
 }
 
 @media (max-width: 781px) {
-	:where(.wp-site-blocks) > main {
-		padding-inline: 1rem;
-	}
-
 	.bamero-hero {
 		border-radius: 0 0 var(--bamero-radius-md) var(--bamero-radius-md);
 	}

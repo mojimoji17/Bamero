@@ -178,4 +178,31 @@ final class ThemeDesignSystemTest extends TestCase {
 			);
 		}
 	}
+
+	public function test_visual_polish_layer_preserves_rtl_and_reduced_motion_preferences(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertStringContainsString( 'BAMERO UX polish layer', $css );
+		$this->assertStringContainsString( 'direction: rtl;', $css );
+		$this->assertStringContainsString( '@media (prefers-reduced-motion: reduce)', $css );
+		$this->assertStringContainsString( 'scroll-behavior: auto !important;', $css );
+	}
+
+	public function test_visual_polish_layer_covers_existing_commerce_surfaces_responsively(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		foreach (
+			array(
+				'.bamero-product-card',
+				'.wc-block-cart__sidebar',
+				'.wc-block-checkout__sidebar',
+				'.woocommerce-account .woocommerce-MyAccount-navigation',
+				'.wc-block-components-notice-banner',
+				'@media (max-width: 781px)',
+				'@media (max-width: 480px)',
+			) as $required_rule
+		) {
+			$this->assertStringContainsString( $required_rule, $css, "Visual polish layer is missing $required_rule." );
+		}
+	}
 }

@@ -97,10 +97,12 @@ jobs:
           unzip -Z1 "$child_zip" | grep -qx 'bamero-child/theme.json'
           unzip -Z1 "$child_zip" | grep -qx 'bamero-child/functions.php'
 
-          if unzip -Z1 "$parent_zip" "$child_zip" | grep -Eq '(^|/)(\.git|tests|vendor|node_modules)(/|$)'; then
-            echo 'A package contains a development-only path.' >&2
-            exit 1
-          fi
+          for package in "$parent_zip" "$child_zip"; do
+            if unzip -Z1 "$package" | grep -Eq '(^|/)(\.git|tests|vendor|node_modules)(/|$)'; then
+              echo "$package contains a development-only path." >&2
+              exit 1
+            fi
+          done
 
           (
             cd dist

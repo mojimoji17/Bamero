@@ -341,3 +341,335 @@ textarea:focus-visible {
 		grid-template-columns: repeat(2, 1fr);
 	}
 }
+
+
+/* =========================================================================
+   BAMERO UX polish layer — visual-only, additive and reversible
+   Scope: existing Block Theme and WooCommerce block surfaces.
+   ========================================================================= */
+
+:root {
+	--bamero-radius-sm: 0.625rem;
+	--bamero-radius-md: 1rem;
+	--bamero-radius-lg: 1.5rem;
+	--bamero-radius-pill: 999px;
+	--bamero-border: rgba(20, 58, 82, 0.12);
+	--bamero-border-strong: rgba(20, 58, 82, 0.2);
+	--bamero-shadow-soft: 0 0.5rem 1.75rem rgba(20, 58, 82, 0.07);
+	--bamero-shadow-raised: 0 1rem 2.75rem rgba(20, 58, 82, 0.12);
+	--bamero-content-gutter: clamp(1rem, 3.2vw, 2rem);
+}
+
+html {
+	scroll-padding-top: 1.5rem;
+}
+
+body {
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-site-blocks) {
+	min-height: 100vh;
+}
+
+:where(.wp-site-blocks) > main {
+	padding-inline: var(--bamero-content-gutter);
+}
+
+:where(h1, h2, h3, h4) {
+	text-wrap: pretty;
+}
+
+:where(p, li) {
+	text-wrap: pretty;
+}
+
+:where(a, button, input, select, textarea) {
+	-webkit-tap-highlight-color: transparent;
+}
+
+:where(button, .wp-element-button, input[type="submit"], input[type="button"]) {
+	min-height: 2.75rem;
+	transition:
+		background-color 160ms ease,
+		border-color 160ms ease,
+		box-shadow 160ms ease,
+		color 160ms ease,
+		transform 160ms ease;
+}
+
+:where(.wp-element-button, .wp-block-button__link, input[type="submit"]) {
+	border-radius: var(--bamero-radius-pill);
+	font-weight: 750;
+}
+
+:where(input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"]),
+select,
+textarea) {
+	background-color: #fff;
+	border: 1px solid var(--bamero-border-strong);
+	border-radius: var(--bamero-radius-sm);
+	box-sizing: border-box;
+	color: var(--wp--preset--color--contrast);
+	font: inherit;
+	min-height: 2.875rem;
+	max-width: 100%;
+	padding: 0.7rem 0.9rem;
+}
+
+:where(input, select, textarea)::placeholder {
+	color: #687681;
+	opacity: 1;
+}
+
+:where(input, select, textarea):focus-visible {
+	border-color: var(--wp--preset--color--primary);
+	box-shadow: 0 0 0 3px rgba(20, 58, 82, 0.14);
+}
+
+:where(.wp-block-separator) {
+	border-color: var(--bamero-border);
+}
+
+:where(.wp-block-post-title a, .wp-block-query a, .wp-block-woocommerce-product-collection a) {
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+.bamero-site-header {
+	border-bottom-color: var(--bamero-border);
+	box-shadow: 0 0.35rem 1.5rem rgba(20, 58, 82, 0.055);
+}
+
+.bamero-primary-nav a {
+	transition: background-color 160ms ease, color 160ms ease;
+}
+
+.bamero-primary-nav a:focus-visible,
+.bamero-header-actions :focus-visible {
+	border-radius: var(--bamero-radius-sm);
+}
+
+.bamero-hero {
+	border-radius: 0 0 var(--bamero-radius-lg) var(--bamero-radius-lg);
+	overflow: hidden;
+	position: relative;
+}
+
+.bamero-hero :where(h1, p) {
+	max-width: 52rem;
+	margin-inline: auto;
+}
+
+.bamero-product-card {
+	background: #fff;
+	border-color: var(--bamero-border);
+	border-radius: var(--bamero-radius-md);
+	box-shadow: 0 0.15rem 0.75rem rgba(20, 58, 82, 0.035);
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.bamero-product-card:hover {
+	box-shadow: var(--bamero-shadow-raised);
+	transform: translateY(-3px);
+}
+
+.bamero-product-card .wp-block-woocommerce-product-image img {
+	background: var(--wp--preset--color--surface);
+	border-radius: var(--bamero-radius-md) var(--bamero-radius-md) 0 0;
+	object-fit: contain;
+	padding: clamp(0.5rem, 1.5vw, 1rem);
+}
+
+.bamero-product-card .wp-block-post-title,
+.bamero-product-card .wp-block-post-title a {
+	line-height: 1.65;
+	text-decoration: none;
+}
+
+.bamero-product-card .wp-block-woocommerce-product-price {
+	font-variant-numeric: tabular-nums;
+}
+
+.bamero-product-card .wp-block-woocommerce-product-button .wp-element-button {
+	width: 100%;
+}
+
+.bamero-featured-products,
+.wc-block-product-template {
+	align-items: stretch;
+}
+
+.wc-block-components-notice-banner {
+	border-radius: var(--bamero-radius-md);
+	border-inline-start-width: 4px;
+	box-shadow: var(--bamero-shadow-soft);
+	direction: rtl;
+	text-align: right;
+}
+
+.wc-block-components-notice-banner > .wc-block-components-notice-banner__content {
+	line-height: 1.8;
+}
+
+.wc-block-components-button:not(.is-link) {
+	border-radius: var(--bamero-radius-pill);
+	font-weight: 750;
+	min-height: 2.875rem;
+}
+
+.wc-block-components-totals-wrapper,
+.wc-block-cart-items,
+.wc-block-checkout__order-summary,
+.wc-block-checkout__payment-method,
+.wc-block-components-address-form {
+	border-color: var(--bamero-border);
+}
+
+.wc-block-cart__main,
+.wc-block-checkout__main {
+	min-width: 0;
+}
+
+.wc-block-cart__sidebar,
+.wc-block-checkout__sidebar {
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-lg);
+	padding: clamp(1rem, 2.2vw, 1.5rem);
+}
+
+.wc-block-components-order-summary,
+.wc-block-components-totals-wrapper {
+	font-variant-numeric: tabular-nums;
+}
+
+.wc-block-components-text-input input,
+.wc-block-components-combobox .components-combobox-control__input,
+.wc-block-components-select .wc-block-components-select__select {
+	border-radius: var(--bamero-radius-sm);
+	min-height: 3rem;
+}
+
+.woocommerce-account .woocommerce-MyAccount-navigation,
+.woocommerce-account .woocommerce-MyAccount-content {
+	min-width: 0;
+}
+
+.woocommerce-account .woocommerce-MyAccount-navigation ul {
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-md);
+	list-style: none;
+	margin: 0;
+	padding: 0.5rem;
+}
+
+.woocommerce-account .woocommerce-MyAccount-navigation li a {
+	border-radius: var(--bamero-radius-sm);
+	display: block;
+	padding: 0.7rem 0.85rem;
+	text-decoration: none;
+}
+
+.woocommerce-account .woocommerce-MyAccount-navigation li.is-active a,
+.woocommerce-account .woocommerce-MyAccount-navigation li a:hover {
+	background: var(--wp--preset--color--surface);
+	color: var(--wp--preset--color--primary);
+}
+
+.woocommerce-account table,
+.woocommerce table.shop_table {
+	border-collapse: collapse;
+	border-color: var(--bamero-border);
+	border-radius: var(--bamero-radius-md);
+	overflow: hidden;
+}
+
+.woocommerce table.shop_table th,
+.woocommerce table.shop_table td {
+	padding: 0.85rem;
+}
+
+:where(.wp-block-query, .wp-block-post-template) .wp-block-post {
+	min-width: 0;
+}
+
+:where(.wp-block-query-pagination) {
+	gap: 0.5rem;
+}
+
+:where(.wp-block-query-pagination a, .wp-block-query-pagination .page-numbers) {
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-pill);
+	min-width: 2.75rem;
+	padding: 0.55rem 0.85rem;
+	text-align: center;
+	text-decoration: none;
+}
+
+.bamero-site-footer {
+	margin-block-start: clamp(3rem, 7vw, 6rem);
+}
+
+.bamero-site-footer a:focus-visible {
+	border-radius: 0.25rem;
+	outline-color: #fff;
+}
+
+@media (max-width: 781px) {
+	:where(.wp-site-blocks) > main {
+		padding-inline: 1rem;
+	}
+
+	.bamero-hero {
+		border-radius: 0 0 var(--bamero-radius-md) var(--bamero-radius-md);
+	}
+
+	.wc-block-cart__sidebar,
+	.wc-block-checkout__sidebar {
+		border-radius: var(--bamero-radius-md);
+		margin-block-start: 1.25rem;
+	}
+
+	.woocommerce-account .woocommerce-MyAccount-navigation {
+		margin-block-end: 1.25rem;
+	}
+
+	.woocommerce-account .woocommerce-MyAccount-navigation ul {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.25rem;
+	}
+}
+
+@media (max-width: 480px) {
+	:where(.wp-block-button, .wp-block-buttons) {
+		max-width: 100%;
+	}
+
+	:where(.wp-block-button__link, .wp-element-button) {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+
+	.wc-block-cart__submit-container .wc-block-components-button,
+	.wc-block-checkout__actions .wc-block-components-button {
+		width: 100%;
+	}
+
+	.woocommerce table.shop_table th,
+	.woocommerce table.shop_table td {
+		padding: 0.6rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(*, *::before, *::after) {
+		scroll-behavior: auto !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}

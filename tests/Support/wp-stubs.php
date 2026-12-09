@@ -719,3 +719,58 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		}
 	}
 }
+
+/**
+ * Return a synthetic plugin asset URL for the Blocks registration test.
+ *
+ * @param string $path Asset path.
+ * @param string $plugin Plugin entrypoint.
+ * @return string
+ */
+function plugins_url( $path = '', $plugin = '' ) {
+	return 'https://example.test/plugins/' . basename( dirname( $plugin ) ) . '/' . $path;
+}
+
+/**
+ * Capture WordPress script registrations without enqueuing assets.
+ *
+ * @param string               $handle Script handle.
+ * @param string|false         $src Script URL.
+ * @param string[]             $deps Dependency handles.
+ * @param string|bool|null      $ver Cache version.
+ * @param array<string, mixed>|bool $args Script options.
+ * @return bool
+ */
+function wp_register_script( $handle, $src, $deps = array(), $ver = false, $args = array() ) {
+	WpStubs::$registered_scripts[ $handle ] = array( $src, $deps, $ver, $args );
+	return true;
+}
+
+/**
+ * Remove HTML from a payment description.
+ *
+ * @param string $text Input text.
+ * @param bool   $remove_breaks Whether to collapse whitespace.
+ * @return string
+ */
+function wp_strip_all_tags( $text, $remove_breaks = false ) {
+	$text = strip_tags( $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- This is the test double for wp_strip_all_tags().
+	return trim( $remove_breaks ? (string) preg_replace( '/[\r\n\t ]+/', ' ', $text ) : $text );
+}
+
+/**
+ * WooCommerce facade used by the Blocks registry hook.
+ *
+ * @return object
+ */
+function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Mirrors WooCommerce's WC() function.
+	return new class() {
+		public function payment_gateways() {
+			return new class() {
+				public function payment_gateways() {
+					return WpStubs::$gateways;
+				}
+			};
+		}
+	};
+}

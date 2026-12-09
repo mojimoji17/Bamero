@@ -966,6 +966,27 @@ final class DocsIntegrityTest extends TestCase {
 		);
 	}
 
+
+	/**
+	 * The audit citation must resolve to an existing evidence entry separately
+	 * from the latest evidence pointer checked above.
+	 */
+	public function test_release_gate_audit_reference_exists(): void {
+		$gates    = $this->read( 'docs/RELEASE-GATES.md' );
+		$evidence = $this->read( 'docs/TEST-EVIDENCE.md' );
+
+		$this->assertMatchesRegularExpression(
+			'/latest documented re-audit is[^\n]*?(T-\d{3})/i',
+			$gates
+		);
+		preg_match( '/latest documented re-audit is[^\n]*?(T-\d{3})/i', $gates, $match );
+		$this->assertMatchesRegularExpression(
+			'/^## ' . preg_quote( $match[1], '/' ) . '\b/m',
+			$evidence,
+			'The cited audit must exist in the evidence log.'
+		);
+	}
+
 	/**
 	 * CHANGELOG.md must actually be ordered the way it says it is.
 	 *

@@ -1,7 +1,13 @@
 # BAMERO — Release Engineering & Gate 0 Project Definition
 
 Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to `main` (exit criteria NOT yet met) · Gate 4 DEFERRED (ADR-005) · Gate 5 not started · Gate 6 partially started — the Runbook deliverable landed in PR #28, exit criteria NOT met · Gate 7 not started · Release NOT approved**  
-Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the most recent pass is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9192694eba08600da8ad9863a0c5d4a5957f43bcbdcdcba992a72931965dfe91 -->
+
+Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-039** (2026-12-09), a checkout and sandbox verification.
+
+<!-- /coderabbit-ai-generated:v1 -->
 Authority: `AGENTS.md` (v2.1.0), `SECURITY.md`
 
 ---

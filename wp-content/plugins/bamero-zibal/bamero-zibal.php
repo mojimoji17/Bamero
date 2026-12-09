@@ -16,7 +16,10 @@
 
 declare(strict_types=1);
 
+use Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType;
+use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
+use Bamero\Zibal\ZibalBlocks;
 use Bamero\Zibal\ZibalGateway;
 
 defined( 'ABSPATH' ) || exit;
@@ -75,5 +78,22 @@ add_action(
 				return $gateways;
 			}
 		);
+	}
+);
+
+add_action(
+	'woocommerce_blocks_payment_method_type_registration',
+	static function ( PaymentMethodRegistry $registry ): void {
+		if ( ! class_exists( AbstractPaymentMethodType::class ) ) {
+			return;
+		}
+
+		$gateway = WC()->payment_gateways()->payment_gateways()[ ZibalGateway::ID ] ?? null;
+		if ( ! $gateway instanceof ZibalGateway ) {
+			return;
+		}
+
+		require_once __DIR__ . '/includes/ZibalBlocks.php';
+		$registry->register( new ZibalBlocks( $gateway, __FILE__ ) );
 	}
 );

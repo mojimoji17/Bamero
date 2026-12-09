@@ -239,4 +239,18 @@ final class PhaseStorefrontTest extends TestCase {
 			}
 		}
 	}
+
+	/**
+	 * Mobile catalogue filters must remain reachable without a hidden desktop-only sidebar.
+	 */
+	public function test_mobile_product_filters_are_not_hidden(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertDoesNotMatchRegularExpression(
+			'/\.bamero-filter-sidebar\\s*\\{\\s*display:\\s*none\\s*;/',
+			$css,
+			'Product filters must remain available on mobile viewports.'
+		);
+	}
+
 }

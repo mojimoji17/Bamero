@@ -178,6 +178,7 @@ final class ThemeDesignSystemTest extends TestCase {
 			);
 		}
 	}
+
 	public function test_visual_polish_layer_preserves_rtl_and_reduced_motion_preferences(): void {
 		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
 

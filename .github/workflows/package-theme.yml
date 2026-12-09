@@ -1,0 +1,119 @@
+name: Package Bamero themes
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'theme-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-theme-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Build installable theme ZIP files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate theme sources
+        run: |
+          set -euo pipefail
+
+          parent='wp-content/themes/bamero'
+          child='wp-content/themes/bamero-child'
+
+          test -f "$parent/style.css"
+          test -f "$parent/theme.json"
+          test -f "$parent/functions.php"
+          test -d "$parent/templates"
+          test -d "$parent/parts"
+          test -f "$child/style.css"
+          test -f "$child/theme.json"
+          test -f "$child/functions.php"
+
+          grep -q '^Theme Name: Bamero$' "$parent/style.css"
+          grep -q '^Text Domain: bamero$' "$parent/style.css"
+          grep -q '^Theme Name: Bamero Child$' "$child/style.css"
+          grep -q '^Template: bamero$' "$child/style.css"
+          grep -q '^Text Domain: bamero-child$' "$child/style.css"
+
+      - name: Build deterministic installable ZIP files
+        run: |
+          set -euo pipefail
+          export TZ=UTC
+
+          rm -rf build dist
+          mkdir -p build dist
+          cp -a wp-content/themes/bamero build/bamero
+          cp -a wp-content/themes/bamero-child build/bamero-child
+
+          find build -type f -exec touch -d '@0' {} +
+          find build -type d -exec touch -d '@0' {} +
+
+          parent_version=$(sed -n 's/^Version:[[:space:]]*//p' build/bamero/style.css | head -n 1)
+          child_version=$(sed -n 's/^Version:[[:space:]]*//p' build/bamero-child/style.css | head -n 1)
+          test -n "$parent_version"
+          test -n "$child_version"
+
+          (
+            cd build
+            LC_ALL=C find bamero -type f -print | LC_ALL=C sort | zip -X -q "../dist/bamero-${parent_version}.zip" -@
+            LC_ALL=C find bamero-child -type f -print | LC_ALL=C sort | zip -X -q "../dist/bamero-child-${child_version}.zip" -@
+          )
+
+          (
+            cd dist
+            sha256sum ./*.zip > SHA256SUMS
+          )
+
+      - name: Validate package contents
+        run: |
+          set -euo pipefail
+
+          parent_zip=$(find dist -maxdepth 1 -type f -name 'bamero-*.zip' ! -name 'bamero-child-*' -print -quit)
+          child_zip=$(find dist -maxdepth 1 -type f -name 'bamero-child-*.zip' -print -quit)
+          test -n "$parent_zip"
+          test -n "$child_zip"
+
+          unzip -tqq "$parent_zip"
+          unzip -tqq "$child_zip"
+
+          unzip -Z1 "$parent_zip" | grep -qx 'bamero/style.css'
+          unzip -Z1 "$parent_zip" | grep -qx 'bamero/theme.json'
+          unzip -Z1 "$parent_zip" | grep -qx 'bamero/functions.php'
+          unzip -Z1 "$parent_zip" | grep -q '^bamero/templates/'
+          unzip -Z1 "$parent_zip" | grep -q '^bamero/parts/'
+          unzip -Z1 "$child_zip" | grep -qx 'bamero-child/style.css'
+          unzip -Z1 "$child_zip" | grep -qx 'bamero-child/theme.json'
+          unzip -Z1 "$child_zip" | grep -qx 'bamero-child/functions.php'
+
+          if unzip -Z1 "$parent_zip" "$child_zip" | grep -Eq '(^|/)(\.git|tests|vendor|node_modules)(/|$)'; then
+            echo 'A package contains a development-only path.' >&2
+            exit 1
+          fi
+
+          (
+            cd dist
+            sha256sum --check SHA256SUMS
+          )
+
+      - name: Upload theme packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bamero-theme-packages-${{ github.sha }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

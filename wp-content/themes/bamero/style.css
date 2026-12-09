@@ -331,8 +331,10 @@ textarea:focus-visible {
 		width: 100%;
 	}
 
+	/* Keep catalogue filters reachable on touch-sized viewports. */
 	.bamero-filter-sidebar {
-		display: none;
+		padding-inline: 0;
+		width: 100%;
 	}
 }
 

@@ -14,12 +14,14 @@ defined( 'ABSPATH' ) || exit;
 /**
  * WooCommerce payment gateway adapter for the Zibal REST v1 API.
  *
- * This is the only WordPress-coupled class in the plugin: it owns the
+ * This class owns the
  * settings form, the customer redirect, and the wc-api callback. Everything
  * that decides an outcome lives in PaymentProcessor and ZibalClient, which
  * are WordPress-free and unit-tested.
  */
 final class ZibalGateway extends \WC_Payment_Gateway {
+
+	public const ID = 'bamero_zibal';
 
 	/**
 	 * Zibal merchant code; 'zibal' is the sandbox merchant.
@@ -86,7 +88,7 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 		?HttpTransport $transport = null,
 		?RateLimiter $rate_limiter = null,
 	) {
-		$this->id                 = 'bamero_zibal';
+		$this->id                 = self::ID;
 		$this->method_title       = __( 'Zibal (Bamero)', 'bamero-zibal' );
 		$this->method_description = __( 'Custom Zibal REST v1 payment gateway (HPOS compatible).', 'bamero-zibal' );
 		$this->has_fields         = false;

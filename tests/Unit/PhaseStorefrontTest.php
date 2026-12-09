@@ -127,15 +127,15 @@ final class PhaseStorefrontTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
-	// T-P2-04  page-cart uses woocommerce/cart block
+	// T-P2-04  page-cart renders configured WooCommerce page content
 	// -------------------------------------------------------------------------
-	public function test_page_cart_uses_woocommerce_cart_block(): void {
+	public function test_page_cart_renders_configured_page_content(): void {
 		$content = self::tpl( 'page-cart.html' );
 
 		$this->assertStringContainsString(
-			'wp:woocommerce/cart',
+			'wp:post-content',
 			$content,
-			'page-cart.html must use the wp:woocommerce/cart block (block checkout stack).'
+			'page-cart.html must render the page content configured in WooCommerce.'
 		);
 
 		$this->assertStringContainsString(
@@ -146,15 +146,15 @@ final class PhaseStorefrontTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
-	// T-P2-05  page-checkout uses woocommerce/checkout block
+	// T-P2-05  page-checkout renders configured WooCommerce page content
 	// -------------------------------------------------------------------------
-	public function test_page_checkout_uses_woocommerce_checkout_block(): void {
+	public function test_page_checkout_renders_configured_page_content(): void {
 		$content = self::tpl( 'page-checkout.html' );
 
 		$this->assertStringContainsString(
-			'wp:woocommerce/checkout',
+			'wp:post-content',
 			$content,
-			'page-checkout.html must use the wp:woocommerce/checkout block (block checkout stack).'
+			'page-checkout.html must render the page content configured in WooCommerce.'
 		);
 
 		$this->assertStringContainsString(
@@ -181,6 +181,12 @@ final class PhaseStorefrontTest extends TestCase {
 			'woocommerce/page-content-wrapper',
 			$content,
 			'page-my-account.html must include page-content-wrapper.'
+		);
+
+		$this->assertStringContainsString(
+			'wp:post-content',
+			$content,
+			'page-my-account.html must render the configured WooCommerce account form and endpoints.'
 		);
 	}
 

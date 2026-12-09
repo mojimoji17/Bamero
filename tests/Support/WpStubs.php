@@ -24,6 +24,9 @@ final class WpStubs {
 	/** @var list<string> "hook" strings passed to add_action(). */
 	public static array $actions = array();
 
+	/** @var array<string, array{string|false, string[], string|bool|null, array<string, mixed>|bool}> */
+	public static array $registered_scripts = array();
+
 	/**
 	 * The callbacks add_action() received, keyed by hook name.
 	 *
@@ -235,6 +238,7 @@ final class WpStubs {
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
+		self::$registered_scripts         = array();
 		self::$actions                    = array();
 		self::$action_callbacks           = array();
 		self::$action_priorities          = array();

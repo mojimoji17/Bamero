@@ -58,7 +58,7 @@ final class PluginEntrypointRuntimeTest extends TestCase {
 	 *
 	 * Input:    the entrypoint required, no hook fired
 	 * Action:   read what the stubs recorded
-	 * Expected: two actions registered, no filters, no compatibility declaration
+	 * Expected: deferred actions registered, no filters, no compatibility declaration
 	 * Actual:   see assertions below
 	 */
 	public function test_the_entrypoint_defers_all_loading_until_hooks_fire(): void {
@@ -172,7 +172,7 @@ final class PluginEntrypointRuntimeTest extends TestCase {
 	 * and the hook-free contract above.
 	 */
 	public function test_the_commerce_entrypoint_is_an_idempotent_hook_free_include(): void {
-		// Clears the two actions setUp() registered by requiring bamero-zibal.php.
+		// Clears the actions setUp() registered by requiring bamero-zibal.php.
 		WpStubs::reset();
 
 		require dirname( __DIR__, 2 ) . '/' . self::COMMERCE;
@@ -197,7 +197,7 @@ final class PluginEntrypointRuntimeTest extends TestCase {
 	}
 
 	/**
-	 * Every `__DIR__ . '<relative>'` path the zibal entrypoint lists, resolved
+	 * Every unconditional `__DIR__ . '<relative>'` path under plugins_loaded, resolved
 	 * to the absolute path PHP will put in get_included_files().
 	 *
 	 * @return list<string>
@@ -206,6 +206,8 @@ final class PluginEntrypointRuntimeTest extends TestCase {
 		$root = dirname( __DIR__, 2 );
 		$code = (string) file_get_contents( $root . '/' . self::ENTRYPOINT );
 
+		// The Checkout Blocks adapter loads on its own WooCommerce registry hook.
+		$code = explode( "'woocommerce_blocks_payment_method_type_registration'", $code, 2 )[0];
 		$hits = preg_match_all( "#__DIR__ \\. '([^']+)'#", $code, $matches );
 		$this->assertNotFalse( $hits );
 		$this->assertNotEmpty( $matches[1], 'bamero-zibal.php must declare its includes with __DIR__ concatenation.' );

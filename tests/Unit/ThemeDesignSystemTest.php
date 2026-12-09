@@ -205,5 +205,4 @@ final class ThemeDesignSystemTest extends TestCase {
 			$this->assertStringContainsString( $required_rule, $css, "Visual polish layer is missing $required_rule." );
 		}
 	}
-
 }

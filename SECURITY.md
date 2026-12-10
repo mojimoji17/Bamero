@@ -24,6 +24,8 @@ SMS-only is an explicit owner-approved product choice. It does **not** satisfy O
 - Do not describe the SMS-only design as phishing-resistant or equivalent to a stronger factor.
 - Continue to apply all other applicable ASVS, OWASP, WordPress, and privacy/security requirements; document this exception in the security assessment and risk register.
 
+Decision record: [docs/ADR-005-AUTHENTICATION.md](docs/ADR-005-AUTHENTICATION.md).
+
 Reference: official OWASP ASVS v5.0.0, requirement V6.6.1:
 https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 

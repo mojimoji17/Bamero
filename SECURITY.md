@@ -1,18 +1,32 @@
 # Security Policy
 
-## Authentication: PENDING DECISION
+## Authentication: OWNER-APPROVED SMS-ONLY DECISION; IMPLEMENTATION NOT BUILT
 
-The SMS-only authentication design is NOT APPROVED.
-It conflicts with OWASP ASVS 5.0.0 V6.6.1 Level 2:
-SMS OTP may be offered only when a stronger method (e.g., TOTP) is also offered
-and users are informed of the risks (official OWASP ASVS v5.0.0 release,
-V6.6.1).
+**Decision:** Customer authentication will use only one-time passwords delivered by **Melipayamak (ملی پیامک)**. TOTP, authenticator apps, email OTP, passkeys, and alternate OTP channels are excluded.
 
-If project owner insists on SMS-only, this decision MUST be recorded in writing
-and the claim "follows current standards" MUST NOT be made.
+This is an approved product decision, not a claim that the implementation exists or is production-ready. The provider API contract, sender line, credentials, delivery receipts, and staging account remain UNKNOWN until verified from Melipayamak's official documentation and an authorized staging account.
 
-Reference: official OWASP ASVS v5.0.0 release,
-`5.0/en/0x15-V6-Authentication.md`, requirement V6.6.1:
+### Mandatory implementation controls
+- Verify phone ownership before account creation/linking and before changing a phone number.
+- Generate OTPs with a cryptographically secure random generator; use a short validity window, single-use semantics, secure-hash storage, and atomic consume/compare to prevent replay and parallel-use races.
+- Apply layered throttling to send and verify operations by phone, IP, account, and global service; include resend cooldowns, attempt ceilings, abuse monitoring, and safe provider outage handling.
+- Avoid account/phone enumeration through response content and timing.
+- Keep provider credentials in server-side deployment secrets; never expose them to browsers, source control, logs, or client-side code.
+- Use HTTPS to call the provider; validate responses and treat ambiguous delivery/verification outcomes as failures requiring a safe retry path, not as successful authentication.
+- Never log OTP values; mask phone numbers in operational logs and restrict access to authentication audit events.
+- Use secure session cookies (Secure, HttpOnly, SameSite), rotate session identifiers after login, invalidate sessions on logout, protect state-changing requests against CSRF, and require re-authentication before sensitive account changes.
+- Warn users that SMS is vulnerable to SIM swap, number recycling, handset compromise, and telecom interception. Define a support-assisted account recovery process with identity checks and audit trail; do not add an unapproved alternate authentication factor.
+- Test OTP expiry, replay, brute force, resend abuse, parallel requests, provider timeout/failure, enumeration, session fixation, CSRF, phone change, and recovery.
+
+### Standards deviation
+SMS-only is an explicit owner-approved product choice. It does **not** satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2's expectation that SMS OTP be accompanied by a stronger authentication method. Therefore:
+- Do not claim authentication conformance to ASVS V6.6.1 or ASVS Level 2.
+- Do not describe the SMS-only design as phishing-resistant or equivalent to a stronger factor.
+- Continue to apply all other applicable ASVS, OWASP, WordPress, and privacy/security requirements; document this exception in the security assessment and risk register.
+
+Decision record: [docs/ADR-005-AUTHENTICATION.md](docs/ADR-005-AUTHENTICATION.md).
+
+Reference: official OWASP ASVS v5.0.0, requirement V6.6.1:
 https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 
 > **Note on `[citation:N]` markers:** the remaining Zibal markers in this file

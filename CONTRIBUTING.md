@@ -252,10 +252,11 @@ a green build proves them.
 
 ## Documentation
 
-Six documents are kept in sync with the code:
+Seven documents are kept in sync with the code:
 
 | File | What it holds |
 |---|---|
+| `docs/ADR-005-AUTHENTICATION.md` | Owner-approved Melipayamak SMS-only authentication decision, security deviation, mandatory controls and Gate 4 acceptance evidence. |
 | `docs/RELEASE-GATES.md` | The authoritative backlog and gate status. Every item carries an ID (`H-01`, `M-04`, `C-08`, …) and, once closed, the PR that closed it. |
 | `docs/TEST-EVIDENCE.md` | Executed evidence in the `Input/Action/Expected/Actual` format, numbered `T-001`, `T-002`, … |
 | `docs/RUNBOOK.md` | Day-to-day operations, incident response and rollback. **Partial**: its `UNKNOWN` register lists everything that still needs a runtime. Added in PR #28. |

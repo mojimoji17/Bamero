@@ -1,5 +1,5 @@
 # BAMERO Agent Operating Rules
-Version: 2.1.0
+Version: 2.2.0
 Project Type: WordPress + WooCommerce + PHP
 Project: Bamero (رنگ و چسب)
 
@@ -20,14 +20,26 @@ The following are LOCKED. Agent MUST NOT propose changes:
 - Theme: Block theme + child theme
 - PHP version: 8.2+
 
-## 3. Auth Decision Status: DEFERRED
-Authentication method is NOT YET APPROVED. Current working assumption:
-- SMS OTP as primary + TOTP as mandatory fallback is the proposed path.
-- This design has NOT been confirmed by project owner.
-- Agent MUST NOT claim the auth design is "standards-compliant" or "production-ready" until owner confirms TOTP fallback acceptance.
+## 3. Auth Decision: APPROVED SMS-ONLY (OWNER DECISION)
+The project owner has explicitly selected **SMS OTP delivered through Melipayamak (ملی پیامک) only**.
+- TOTP, authenticator applications, email OTP, passkeys, and alternate OTP delivery channels are OUT OF SCOPE.
+- Authentication implementation is NOT YET BUILT or production-ready; this section records the approved product decision, not implementation evidence.
+- Phone-number ownership MUST be verified by a one-time SMS challenge before an account is created, linked, or its phone number is changed.
+- OTPs MUST be cryptographically unpredictable, single-use, short-lived, stored only as a secure hash, and consumed atomically.
+- Enforce per-phone, per-IP, per-account and global send/verify limits; resend cooldown; attempt ceilings; abuse monitoring; and provider failure handling.
+- Do not reveal whether a phone number/account exists; responses and timing should avoid account enumeration.
+- Never log OTP values, provider secrets, or full phone numbers. Keep Melipayamak credentials server-side in deployment secrets.
+- Use HTTPS for provider API calls; validate provider responses; fail closed on delivery/verification errors.
+- Protect authenticated sessions with Secure, HttpOnly, SameSite cookies, session rotation after authentication, logout invalidation, CSRF protection, and re-authentication before sensitive phone-number changes.
+- Present a clear warning that SMS can be exposed through SIM swap, number recycling, device compromise, and telecom interception. Provide a documented support-based recovery process; do not silently fall back to another authentication factor.
 
-Reference standard (for when decision is made):
-- OWASP ASVS 5.0 V6.6.1: SMS OTP only allowed if phone validated, stronger method offered, and risk notice shown [citation:2][citation:14].
+Security exception / standards status:
+- SMS-only is an explicit owner-approved product decision, but it does **not** satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2's stronger-method offering expectation. Do not claim ASVS V6.6.1 / Level 2 conformance for authentication.
+- Apply compensating controls and verify the flow against the applicable remaining ASVS requirements. A standards deviation is not a waiver of secure implementation.
+- Melipayamak is the selected provider; API contract, sender line, account credentials, delivery receipts, and staging credentials remain UNKNOWN until supplied and verified.
+
+Reference: OWASP ASVS 5.0.0 V6.6.1:
+https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 
 ## 4. Zibal Integration Rules (Custom REST)
 - Use `result` field exclusively for verify outcome (100 or 201 = success)

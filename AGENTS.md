@@ -38,6 +38,8 @@ Security exception / standards status:
 - Apply compensating controls and verify the flow against the applicable remaining ASVS requirements. A standards deviation is not a waiver of secure implementation.
 - Melipayamak is the selected provider; API contract, sender line, account credentials, delivery receipts, and staging credentials remain UNKNOWN until supplied and verified.
 
+Decision record: [docs/ADR-005-AUTHENTICATION.md](docs/ADR-005-AUTHENTICATION.md).
+
 Reference: OWASP ASVS 5.0.0 V6.6.1:
 https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 

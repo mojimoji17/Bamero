@@ -8,7 +8,7 @@ Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to
 Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-039** (2026-12-09), a checkout and sandbox verification.
 
 <!-- /coderabbit-ai-generated:v1 -->
-Authority: `AGENTS.md` (v2.1.0), `SECURITY.md`
+Authority: `AGENTS.md` (v2.2.0), `SECURITY.md`
 
 ---
 

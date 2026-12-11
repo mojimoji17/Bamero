@@ -115,7 +115,8 @@ textarea:focus-visible {
 }
 
 .bamero-site-footer {
-	background: linear-gradient(135deg, var(--wp--preset--color--primary), #071f2f 70%);
+	background: var(--wp--preset--color--primary);
+	border-top: 3px solid var(--wp--preset--color--accent);
 	color: var(--wp--preset--color--base);
 	margin-block-start: var(--wp--preset--spacing--60);
 }
@@ -312,7 +313,7 @@ textarea:focus-visible {
 }
 
 .bamero-hero {
-	background: linear-gradient(135deg, var(--wp--preset--color--primary) 0%, #071f2f 100%);
+	background: var(--wp--preset--color--primary);
 }
 
 .wc-block-cart,
@@ -332,7 +333,8 @@ textarea:focus-visible {
 	}
 
 	.bamero-filter-sidebar {
-		display: none;
+		margin-block-end: var(--wp--preset--spacing--40);
+		padding-left: 0;
 	}
 }
 
@@ -650,6 +652,34 @@ textarea) {
 	.woocommerce table.shop_table th,
 	.woocommerce table.shop_table td {
 		padding: 0.6rem;
+	}
+}
+
+/* WCAG 2.2 remediation + mobile refinements. Evidence: MARKETING-UIUX-2026-12-11 audit (axe 4.10.2). */
+
+/* Closed mini-cart drawer is aria-hidden; its focusable contents must also leave the tab order. */
+.wc-block-mini-cart__drawer[aria-hidden="true"] {
+	visibility: hidden;
+}
+
+@media (max-width: 781px) {
+	/* WooCommerce product grid bleeds -8px inline; inside full-width cart/checkout it clips off-screen in RTL and breaks 320px reflow. */
+	.wc-block-grid__products {
+		margin-inline: 0;
+	}
+
+	.wc-block-cart__main,
+	.wc-block-checkout__main {
+		padding-inline: var(--bamero-content-gutter);
+	}
+
+	.bamero-brand {
+		grid-template-columns: 44px auto;
+	}
+
+	.bamero-brand-mark {
+		height: 44px;
+		width: 44px;
 	}
 }
 

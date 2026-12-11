@@ -101,12 +101,12 @@ final class ThemeDesignSystemTest extends TestCase {
 				'surface'  => '#f4f1ec',
 				'contrast' => '#1a1f26',
 				'primary'  => '#143a52',
-				'accent'   => '#c65a1e',
+				'accent'   => '#ba551c',
 				'success'  => '#1e7a4c',
 				'error'    => '#b42318',
 			),
 			self::palette(),
-			'M1 must keep the owner-approved Bamero palette exactly; changing it requires a new approval.'
+			'M1 palette is owner-approved; accent was darkened under the 2026-12-11 execution directive because white-on-accent failed WCAG AA (4.30 < 4.5). Any further change requires new approval.'
 		);
 	}
 
@@ -116,6 +116,7 @@ final class ThemeDesignSystemTest extends TestCase {
 		$pairs = array(
 			'contrast text on base' => array( $palette['contrast'], $palette['base'] ),
 			'primary button text'   => array( $palette['base'], $palette['primary'] ),
+			'accent button text'    => array( $palette['base'], $palette['accent'] ),
 			'success text on base'  => array( $palette['success'], $palette['base'] ),
 			'error text on base'    => array( $palette['error'], $palette['base'] ),
 		);

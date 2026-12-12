@@ -219,7 +219,10 @@ textarea:focus-visible {
 
 .bamero-product-search .wp-block-search__inside-wrapper {
 	background: #fff;
-	border: 1px solid rgba(20, 58, 82, 0.2);
+	/* WCAG 2.2 SC 1.4.11: this pill is the only boundary identifying the search
+	   field against the white header, so it must clear 3:1. 0.55 alpha of the
+	   primary hue composites to #7e93a0 = 3.20:1 on base, 3.10:1 on surface. */
+	border: 1px solid rgba(20, 58, 82, 0.55);
 	border-radius: 999px;
 	overflow: hidden;
 }
@@ -355,8 +358,14 @@ textarea:focus-visible {
 	--bamero-radius-md: 1rem;
 	--bamero-radius-lg: 1.5rem;
 	--bamero-radius-pill: 999px;
+	/* Border tokens. --bamero-border is decorative grouping (separators, card
+	   outlines, sidebar panels) and is exempt from WCAG 2.2 SC 1.4.11.
+	   --bamero-border-strong draws the boundary of interactive controls
+	   (input, select, textarea) on the base and surface backgrounds, so it is
+	   held to the 3:1 non-text minimum: 0.55 alpha composites to #7e93a0 on
+	   base (3.20:1) and #798c97 on surface (3.10:1). */
 	--bamero-border: rgba(20, 58, 82, 0.12);
-	--bamero-border-strong: rgba(20, 58, 82, 0.2);
+	--bamero-border-strong: rgba(20, 58, 82, 0.55);
 	--bamero-shadow-soft: 0 0.5rem 1.75rem rgba(20, 58, 82, 0.07);
 	--bamero-shadow-raised: 0 1rem 2.75rem rgba(20, 58, 82, 0.12);
 	--bamero-content-gutter: clamp(1rem, 3.2vw, 2rem);

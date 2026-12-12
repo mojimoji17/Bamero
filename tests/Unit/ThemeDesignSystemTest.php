@@ -66,9 +66,9 @@ final class ThemeDesignSystemTest extends TestCase {
 		$hex = ltrim( $hex, '#' );
 
 		return array(
-			hexdec( substr( $hex, 0, 2 ) ),
-			hexdec( substr( $hex, 2, 2 ) ),
-			hexdec( substr( $hex, 4, 2 ) ),
+			(int) hexdec( substr( $hex, 0, 2 ) ),
+			(int) hexdec( substr( $hex, 2, 2 ) ),
+			(int) hexdec( substr( $hex, 4, 2 ) ),
 		);
 	}
 
@@ -137,6 +137,135 @@ final class ThemeDesignSystemTest extends TestCase {
 			3.0,
 			self::contrast_ratio( $palette['accent'], $palette['base'] ),
 			'Accent is used as a focus indicator, so it must meet WCAG non-text contrast against the base surface.'
+		);
+	}
+
+	/**
+	 * Parse #rrggbb or rgba(r, g, b, a) into separate channels plus alpha.
+	 *
+	 * @return array{r: int, g: int, b: int, a: float}
+	 */
+	private static function parse_colour( string $value ): array {
+		$value = trim( $value );
+
+		if ( str_starts_with( $value, '#' ) ) {
+			[ $red, $green, $blue ] = self::rgb( $value );
+
+			return array(
+				'r' => $red,
+				'g' => $green,
+				'b' => $blue,
+				'a' => 1.0,
+			);
+		}
+
+		if ( preg_match( '/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/', $value, $matches ) ) {
+			return array(
+				'r' => (int) round( (float) $matches[1] ),
+				'g' => (int) round( (float) $matches[2] ),
+				'b' => (int) round( (float) $matches[3] ),
+				'a' => isset( $matches[4] ) ? (float) $matches[4] : 1.0,
+			);
+		}
+
+		throw new \InvalidArgumentException( "Unsupported colour literal: $value" );
+	}
+
+	/**
+	 * Flatten a possibly translucent foreground onto an opaque hex surface.
+	 */
+	private static function composite( string $foreground, string $background ): string {
+		$fg    = self::parse_colour( $foreground );
+		$bg    = self::rgb( $background );
+		$alpha = $fg['a'];
+
+		return sprintf(
+			'#%02x%02x%02x',
+			(int) round( ( $fg['r'] * $alpha ) + ( $bg[0] * ( 1 - $alpha ) ) ),
+			(int) round( ( $fg['g'] * $alpha ) + ( $bg[1] * ( 1 - $alpha ) ) ),
+			(int) round( ( $fg['b'] * $alpha ) + ( $bg[2] * ( 1 - $alpha ) ) )
+		);
+	}
+
+	/**
+	 * WCAG 2.2 SC 1.4.11 requires a 3:1 boundary for anything that identifies a
+	 * control. Two surfaces carry control borders in this theme: the neutral
+	 * `base` page and the warm `surface` sidebar. Both must be satisfied.
+	 */
+	public function test_control_borders_meet_wcag_non_text_contrast(): void {
+		$css     = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+		$palette = self::palette();
+
+		preg_match( '/--bamero-border-strong:\s*([^;]+);/', $css, $token_match );
+		$token = trim( (string) ( $token_match[1] ?? '' ) );
+
+		preg_match(
+			'/\.bamero-product-search \.wp-block-search__inside-wrapper\s*\{([^}]*)\}/',
+			$css,
+			$search_match
+		);
+		preg_match( '/border:\s*1px solid ([^;]+);/', (string) ( $search_match[1] ?? '' ), $border_match );
+		$search = trim( (string) ( $border_match[1] ?? '' ) );
+
+		$this->assertNotSame( '', $token, 'style.css must declare --bamero-border-strong.' );
+		$this->assertNotSame( '', $search, 'The product search wrapper must declare its own boundary colour.' );
+
+		$boundaries = array(
+			'token --bamero-border-strong (inputs, select, textarea)' => $token,
+			'.bamero-product-search .wp-block-search__inside-wrapper'   => $search,
+		);
+
+		foreach ( array( 'base', 'surface' ) as $slug ) {
+			$surface = $palette[ $slug ];
+
+			foreach ( $boundaries as $label => $literal ) {
+				$composite = self::composite( $literal, $surface );
+				$ratio     = self::contrast_ratio( $composite, $surface );
+
+				$this->assertGreaterThanOrEqual(
+					3.0,
+					$ratio,
+					sprintf(
+						'%s is %s composited over %s = %.2f:1; WCAG 2.2 SC 1.4.11 needs 3:1 to identify a control boundary.',
+						$label,
+						$composite,
+						$surface,
+						$ratio
+					)
+				);
+			}
+		}
+	}
+
+	/**
+	 * WCAG 2.2 SC 1.4.11 covers only the visual information *required* to
+	 * identify a component. The header CTA keeps a 1px rgba(255,255,255,0.18)
+	 * inner highlight that composites to 1.72:1 on the primary fill, but that
+	 * border is decorative: the button is already identified by its primary
+	 * fill against the near-white header, plus its pill radius and drop shadow.
+	 * This test pins that exemption to a measured number so a future palette
+	 * change cannot silently invalidate the reasoning.
+	 */
+	public function test_header_cta_fill_identifies_the_control_without_its_border(): void {
+		$palette = self::palette();
+		$css     = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/\.bamero-header-cta \.wp-block-button__link\s*\{[^}]*background:\s*var\(--wp--preset--color--primary\)/s',
+			$css,
+			'The header CTA must keep the primary fill, which is what identifies it as a control.'
+		);
+
+		$this->assertGreaterThanOrEqual(
+			3.0,
+			self::contrast_ratio( $palette['primary'], $palette['base'] ),
+			'Header CTA fill must clear 3:1 against the header surface so SC 1.4.11 is met by the fill rather than the decorative border.'
+		);
+
+		$this->assertStringContainsString(
+			'border: 1px solid rgba(255, 255, 255, 0.18)',
+			$css,
+			'The CTA inner highlight is decorative and intentionally left below 3:1; if it changes, re-run the storefront audit before merging.'
 		);
 	}
 

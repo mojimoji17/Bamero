@@ -5,7 +5,7 @@ Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to
 
 <!-- coderabbit-ai-generated-section:v1:9192694eba08600da8ad9863a0c5d4a5957f43bcbdcdcba992a72931965dfe91 -->
 
-Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-039** (2026-12-09), a checkout and sandbox verification.
+Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-040** (2026-12-12), a WCAG 2.2 SC 1.4.11 non-text contrast audit of the storefront controls.
 
 <!-- /coderabbit-ai-generated:v1 -->
 Authority: `AGENTS.md` (v2.1.0), `SECURITY.md`

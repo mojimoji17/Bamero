@@ -168,6 +168,40 @@
     </rule>
 
     <!--
+      cURL and json_encode() are discouraged in favour of wp_remote_get() and
+      wp_json_encode(). Neither wrapper exists in this suite: the PHPUnit
+      process has no WordPress loaded - only the doubles in
+      tests/Support/wp-stubs.php - and the integration tests talk HTTP to a
+      separately booted instance precisely because booting WordPress in-process
+      would attach to the staging database. Same reasoning, and the same
+      tests/ scope, as the file_system_operations_* exclusions above.
+
+      wp-content/ keeps the sniff: that code runs inside WordPress and must
+      call the wrappers.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_error">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_exec">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_getinfo">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_init">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_setopt">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.curl_curl_setopt_array">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions.json_encode_json_encode">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+
+    <!--
       WordPress-Docs pulls in Squiz.Commenting and Generic.Commenting, which
       require a short description plus a full @param/@return/@throws block on
       EVERY function - 265 violations, essentially all of them on test methods.

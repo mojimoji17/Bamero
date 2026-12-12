@@ -1566,6 +1566,47 @@ jobِ جدید فقط **وابستگی‌های Composer** را پوشش می‌
 
 **نکتهٔ ثبت‌شده (بدونِ حکمِ WCAG):** `span.bamero-brand-kicker` با `rgba(26, 31, 38, 0.7)` روی سفید = ۶٫۱۱:۱ پاس می‌شود، اما فونتش **۹٫۲px** است — کوچک‌تر از presetِ `small` برابر ۱۴px. کوچک‌ترین فونت‌های دیگر ۱۰٫۴px و ۱۱٫۳px‌اند. این مقدارِ اندازه‌گیری‌شده است، حکمِ نقض نیست.
 
+## T-041 — ابزارهای ممیزی رنگِ T-040 به مخزن منتقل شدند تا قابلِ اجرایِ مجدد باشند
+
+**ورودی:** شاخهٔ `fix/uiux-wcag22-quality` روی پایهٔ `ed5c34b`؛ نسخهٔ خط‌فرمانِ `wcag-contrast.php` که در `/usr/tmp/opencode` نشسته بود و مسیرِ `theme.json` را به‌صورتِ مطلقِ نوشته‌شده روی ماشینِ مؤلف در خود داشت؛ **اسکریپتِ مرورگرِ T-040 که هرگز فایل نبود** — همان پروبِ درون‌خطیِ ابزارِ مکالمه، بدونِ راننده و بدونِ رکوردِ اجرا؛ PHP 8.5.13، Node v26.13.1 (دارای `WebSocket` سراسری). **پیش‌نیازِ محیطیِ یافت‌نشده:** هیچ مرورگری در این ماشین نیست — نه بندرتِ CDP روی `9222`، نه `chrome`/`chromium`/`firefox`، نه `playwright`؛ فقط `websocket` پایتون. بنابراین نیمی از این ابزار باید **بدونِ مرورگر هم صادقانه شکست بخورد**.
+
+- **اقدام:** `bin/wcag-contrast.php` (بدونِ وابستگی، `namespace Bamero\Tools`، نگهبانِ `PHP_SAPI === 'cli'`، مسیرِ پالت از `dirname( __DIR__ )` مشتق می‌شود) ساخته شد و در برابرِ جفت‌هایِ مرجعِ WCAG آزموده شد. اسکریپتِ مرورگر به سه فایلِ `tests/wcag/` تقسیم شد: `probe.js` (پروبِ اندازه‌گیری، **خودکفا** تا `Function.prototype.toString()` چیزی از ماژولِ راننده حمل نکند)، `browser-audit.mjs` (رانندهٔ CDP با `node:` builtins و **صفر** `npm install`) و `pages.t040.json` (شش صفحهٔ T-040). راننده برایِ هر صفحه جداگانه ثبت می‌کند که **بارگذاری شده** و **اندازه‌گیری شده** است؛ صفحهٔ ناندازه‌گیری‌شده هرگز `PASS` نمی‌شود و اجرا را به `EXIT=2` می‌اندازد. دو فایلِ تستِ نگبانِ `tests/Unit/WcagContrastToolTest.php` (۱۶ تست / ۵۵ assertion) و `tests/Unit/WcagBrowserProbeTest.php` (۵ تست / ۶۰ assertion) اضافه شد؛ `DocsIntegrityTest.php` و T-037 دست‌نخورده ماندند.
+- **انتظار:** (۱) خروجیِ ابزارِ ۱ با اعدادِ ثبت‌شدهٔ T-040 یکسان باشد و `exit` غیرصفر بدهد چون یک جفت واقعاً زیرِ حد است؛ (۲) ابزارِ ۲ بدونِ مرورگر `exit=2` بدهد و **هیچ** ادعایِ پاس نکند؛ (۳) پروبِ اصلاح‌شده همان `16.56` محصولِ T-040 را بازتولید کند و نسخهٔ خراب‌شده قرمز شود؛ (۴) خروجی از **Clone تازه** هم یکسان باشد و هیچ فایلِ خارج از مخزن خوانده نشود؛ (۵) گیت‌ها سبز بمانند.
+- **نتیجه:** هر پنج مورد برآورده شد. ابزارِ ۱ در پالتِ `theme.json`: **`EXIT=1` با ۱۵ PASS و ۱ FAIL** — `accent text on surface` برابرِ `4.23` (همان یافتهٔ T-040) — و جفت‌هایِ مرجع `#ffffff/#000000 = 21.00`، `#767676` روی سفید `4.54` PASS، `#777777` روی سفید `4.48` FAIL. ابزارِ ۲ بدونِ مرورگر: **`EXIT=2`** با پیامِ `No pass is claimed: zero pages were measured.` و **شمارِ ادعایِ پاس = ۰**؛ `--help` → `0`، نبودِ `--base-url` → `2`، فایلِ صفحهٔ ناموجود → `2`، آرگومانِ ناشناخته → `2`. پروب در DOMِ حداقلی `EXIT=0` و `ratio = 16.56` برایِ `#1a1f26` روی سفید (همان عددِ صفحهٔ محصولِ T-040)؛ با حذفِ چهار ثابتِ داخلی (بازگردانِ دقیقِ نقصِ اولیه) نسخهٔ خراب `EXIT=1` با `ReferenceError: LARGE_SIZE_PX is not defined`.
+- **شواهد:** `php -l bin/wcag-contrast.php` → `No syntax errors`؛ `php bin/wcag-contrast.php` → `EXIT=1` (۱۵/۱)؛ `node --check tests/wcag/browser-audit.mjs` → `EXIT=0`؛ `node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901` → `EXIT=2` و `PASS-claim count: 0`. **Clone تازه:** `git worktree add --detach <tmp> ed5c34b` + فقط شش فایلِ بالا + `vendor` symlink (اعلام‌شده، چون `composer install` آفلاین تکرارپذیر نیست) → خروجیِ ابزارِ ۱ **بایت‌به‌بایت یکسان** با مخزنِ اصلی (`diff` خالی)، `--filter Wcag` → `EXIT=0` با `OK (22 tests, 125 assertions)`، ابزارِ ۲ → `EXIT=2` بدونِ پاس. **کنترل منفیِ assertion:** همان دو بررسیِ منبع روی ابزارِ قدیمی `RED` شد (`derivation present: NO` و `machine abs path: FOUND`) و روی ابزارِ جدید `GREEN` — یعنی گارد برایِ همان نقصِ اصلی دندان دارد. **وابستگی:** `grep` روی هر شش فایل هیچ اشاره‌ای به `/usr/tmp` یا مسیرِ مطلقِ ماشین نداد (تنها مورد، خودِ assertionِ رد کردنِ آن است)؛ `package.json` وجود ندارد و `composer.json` تغییری نکرده. گیت‌های نهایی: unit `EXIT=0` با `OK (248 tests, 1976 assertions)`؛ integration `EXIT=0` با `OK (10 tests, 66 assertions)`؛ PHPCS `EXIT=0` بدونِ خطا و بدونِ Warning؛ PHPStan L6 `EXIT=0` با `No errors`؛ `composer audit` → `EXIT=0` با `No security vulnerability advisories found.` (L7 همچنان فقط ۳۰ خطایِ `DocsIntegrityTest.php`، دست‌نخورده).
+- **سه نقصِ پیدا‌و‌رفع‌شده در همین انتقال (هر سه با کنترل منفی اثبات شد):** (۱) پروب به `AA_NORMAL_TEXT` / `AA_LARGE_TEXT` / `LARGE_SIZE_PX` / `LARGE_BOLD_PX` اشاره می‌کرد که **در ماژولِ راننده** تعریف شده بودند؛ چون `toString()` فقط منبعِ خودِ تابع را حمل می‌کند، پروب در هر صفحه با `ReferenceError` می‌مرد و ابزار هرگز چیزی را نمی‌سنجید — یعنی دقیقاً همان «پاسِ دروغین» که این فایل وجودش را رد می‌کند. ثابتها به درونِ پروب منتقل شد و تستِ `test_the_guard_has_teeth_by_breaking_the_probe_on_purpose` با کپیِ عمدتاً خراب‌شده قرمز بودنِ گارد را اثبات می‌کند. (۲) assertionِ `assertStringNotContainsString( '/usr/tmp/', $path )` به **موقعیتِ checkout** گره خورده بود و یک cloneِ مشروعِ زیرِ `/usr/tmp` را قرمز می‌کرد؛ با `realpath`-گیریِ محتوایِ داخلِ مخزن + دو بررسیِ منبعِ مستقلِ مکان (اشتقالِ `dirname( __DIR__ )` و ممنوعیتِ مسیرِ مطلقِ ماشین) جایگزین شد. (۳) آرگومانِ بدونِ گیومهٔ `#ffffff` در `exec` کامنتِ پوسته می‌شد، ابزار **بدونِ آرگومان** اجرا می‌شد و به‌جایِ جفتِ موردِ انتظار، پالتِ `EXIT=1` برمی‌گرداند؛ با `escapeshellarg` اصلاح شد. یک خطایِ نحویِ `tool''s` (نقلِ قولِ درونِ رشتهٔ تک‌گیومه‌ای) نیز پیش از هر اجرایی با `php -l` گرفته شد.
+- **اثر و بازگردانی:** شش فایلِ **جدید** اضافه شد (`bin/wcag-contrast.php`، `tests/wcag/probe.js`، `tests/wcag/browser-audit.mjs`، `tests/wcag/pages.t040.json`، `tests/Unit/WcagContrastToolTest.php`، `tests/Unit/WcagBrowserProbeTest.php`) به‌علاوهٔ سه سند (`docs/TEST-EVIDENCE.md` همین بخش، `docs/RUNBOOK.md` §8.1، `docs/RELEASE-GATES.md` اشاره‌گر). **هیچ** فایلِ تولیدی، پرداخت، احراز هویت یا WooCommerce تغییر نکرد؛ `phpcs.xml.dist` / `phpunit.xml.dist` / `phpstan.neon` در این تغییر دست‌نخورده ماندند. فایلِ `audit_shot.py` **عمداً منتقل نشد** چون توکنِ زندهٔ CDP (`e9135c…`) در آن است — انتقالش نقضِ «بدونِ دادهٔ محرمانه» بود. برایِ بازگردانی: `git rm --cached` نمی‌خواهد؛ `rm -rf bin/wcag-contrast.php tests/wcag tests/Unit/WcagContrastToolTest.php tests/Unit/WcagBrowserProbeTest.php` و بازگردانِ سه سند با `git checkout -- docs/`، یا پس از مرج `git revert <squash-commit>`.
+
+**فرمانِ دقیقِ اجرای مجدد (از ریشهٔ مخزن):**
+
+```sh
+# ابزار ۱ — محاسبه‌گر کنتراست (بدونِ پیش‌نیاز جز PHP)
+php bin/wcag-contrast.php                                  # پالت theme.json → انتظار EXIT=1 با «accent text on surface»
+php bin/wcag-contrast.php '#ffffff' '#000000'              # → EXIT=0 و 21.00
+php bin/wcag-contrast.php '#777777' '#ffffff'              # → EXIT=1 و FAIL
+php bin/wcag-contrast.php --json - <<< '[{"fg":"#ffffff","bg":"#000000","label":"x"}]'
+
+# ابزار ۲ — ممیزی شش صفحه (نیازمند Node ≥22 و یک Chromium، یا --cdp)
+node tests/wcag/browser-audit.mjs --help                    # → EXIT=0
+node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901   # بدون مرورگر → EXIT=2، بدون هیچ پاسی
+node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901 --json
+node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901 \
+     --pages=tests/wcag/pages.t040.json --cdp=ws://127.0.0.1:9222/devtools/browser/<id>
+
+# تست‌های نگبان (پیش‌نیاز: node روی PATH، وگرنه شکست صریح نه skip)
+php vendor/bin/phpunit --filter WcagContrastToolTest
+php vendor/bin/phpunit --filter WcagBrowserProbeTest
+
+# گیت‌ها
+php vendor/bin/phpunit --testsuite unit --colors=never
+php vendor/bin/phpunit --testsuite integration --colors=never
+php vendor/bin/phpcs --standard=phpcs.xml.dist --report=summary
+php vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+php /data/user/0/ai.antigem/files/home/.local/bin/composer audit --no-interaction
+```
+
+**نکتهٔ محیطی (UNKNOWN برای این ماشین):** `UNKNOWN: مرورگری برای مسیر مثبت ابزار ۲ در این محیط نصب نیست` — بنابراین اجرایِ «همهٔ صفحات اندازه‌گیری شد و نقضی نیست» (`EXIT=0`) این‌جا قابلِ تولید نیست و هیچ ادعایِ پاسی ثبت نشده است. پیش‌نیازِ راه‌اندازی: یک Chromium از طریقِ `CHROME_PATH`، یا یک مرورگرِ در حالِ اجرا با `--cdp`، کنارِ همان instance وردپرسیِ `http://127.0.0.1:8901/`. شناسهٔ صفحه‌ها در `tests/wcag/pages.t040.json` وابسته به سایت است و با `wp post list --post_type=page --fields=ID,post_name` رویِ همان instance بازاستخراج می‌شود.
+
 ## منابع معتبر (برای تصمیم‌های API/امنیت)
 
 <!-- /coderabbit-ai-generated:v1 -->

@@ -1,6 +1,6 @@
-# BAMERO — Release Engineering & Gate 0 Project Definition
+# BAMERO — Release Readiness & Acceptance Criteria
 
-Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to `main` (exit criteria NOT yet met) · Gate 4 design approved (ADR-005); implementation and exit criteria NOT met · Gate 5 not started · Gate 6 partially started — the Runbook deliverable landed in PR #28, exit criteria NOT met · Gate 7 not started · Release NOT approved**
+Status: **Core architecture decisions recorded · CI baseline present · staging/runtime verification partly UNKNOWN · SMS authentication implementation pending · operations readiness incomplete · production release NOT approved**
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:9192694eba08600da8ad9863a0c5d4a5957f43bcbdcdcba992a72931965dfe91 -->
@@ -12,25 +12,34 @@ Authority: `AGENTS.md` (v2.4.0); security-reporting policy: `SECURITY.md`.
 
 ---
 
-## 1. Gate 0 — Architecture Decision Records (ADRs)
+## 1. Architecture decisions (ADRs)
 
-| ID | Decision | Status | Basis / Contract | Isolated Impact |
-|---|---|---|---|---|
-| **ADR-001** | Order storage uses WooCommerce HPOS native tables exclusively; all order mutations via WooCommerce CRUD (`$order->update_status()`, `$order->payment_complete()`), no direct SQL against order/posts tables, plugin declares `FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true)` | **ACCEPTED (Locked)** | `AGENTS.md` §1, §2, §4, §7 | Applies to Gate 2, Gate 3 |
-| **ADR-002** | Custom Zibal REST v1 integration (no third-party gateway plugin); `verify` decided strictly by `result` (`100` or `201`), `inquiry` decided strictly by `status` (`1`), `result: 100` from `inquiry` never treated as payment success; initial verification uses `merchant="zibal"` | **ACCEPTED (Locked)** | `AGENTS.md` §1, §2, §4; `docs/TEST-EVIDENCE.md` | Applies to Gate 3 |
-| **ADR-003** | Theme architecture uses a WordPress Block Theme + Child Theme (RTL) | **ACCEPTED (Locked)** | `AGENTS.md` §2 | Applies to Gate 2 |
-| **ADR-004** | Runtime & static baseline: PHP `8.2+`, PHPStan level 6 with WP/WC stubs, PHPUnit `11.x` | **ACCEPTED (Locked)** | `AGENTS.md` §2; `composer.json`, `phpstan.neon`, `phpunit.xml.dist` | Applies to Gate 1–5 |
-| **ADR-005** | Customer authentication (`bamero-auth`): SMS OTP delivered only through Melipayamak (ملی پیامک); no TOTP or alternate OTP channel; compensating controls and explicit ASVS deviation documented | **ACCEPTED (Owner Decision; implementation pending)** | `AGENTS.md` §3; `SECURITY.md`; OWASP ASVS 5.0.0 V6.6.1 deviation | **Isolated to Gate 4**; implementation, provider verification, security tests and Auth/UAT remain required |
+| ADR | Decision | Status | Binding reference |
+|---|---|---|---|
+| **ADR-001** | HPOS is authoritative for orders; use WooCommerce CRUD for order mutations; no direct SQL against order storage; declare HPOS compatibility | **ACCEPTED / LOCKED** | `AGENTS.md`, WooCommerce HPOS docs |
+| **ADR-002** | Custom Zibal REST v1 integration; verify outcome uses `result`; inquiry payment state uses `status`; inquiry `result: 100` is not payment success | **ACCEPTED / LOCKED** | `AGENTS.md`, `docs/ZIBAL-RESEARCH.md` |
+| **ADR-003** | WordPress block theme + child theme with RTL requirements | **ACCEPTED / LOCKED** | `AGENTS.md` |
+| **ADR-004** | PHP >= 8.2, PHPStan level 6, PHPUnit 11.x and current CI toolchain | **ACCEPTED / LOCKED** | `AGENTS.md`, `composer.json`, CI |
+| **ADR-005** | Customer authentication uses SMS OTP via Melipayamak only; alternate delivery factors excluded; security deviation is explicit | **OWNER-APPROVED; IMPLEMENTATION PENDING** | `docs/ADR-005-AUTHENTICATION.md`, `SECURITY.md` |
+
+An ADR is changed only through an explicit owner-approved decision. Release
+readiness is evaluated against the features in the candidate, not by requiring
+every future product capability to exist in every release.
 
 ---
 
-## 2. Dependency & Blocker Isolation Matrix
+## 2. Current blockers and scope isolation
 
-| Unresolved / Unknown Item | Directly Blocks | Does NOT Block |
+| Unknown / pending item | Blocks | Does not block |
 |---|---|---|
-| ADR-005 implementation inputs: Melipayamak official API contract, sender line, staging credentials, delivery-status behavior, and approved account-recovery operations | Gate 4 (`bamero-auth`), Gate 5 Auth/UAT, Gate 7 | Gate 0 ADRs (ADR-001..004), Gate 1 CI, Gate 2 theme/catalog prep, Gate 3 Zibal gateway |
-| `UNKNOWN`: Staging WP/WC environment & DB credentials | Gate 2/3 runtime integration & `tests/Integration`, Gate 5 load/UAT, Gate 6 | Gate 1 CI baseline (`lint`, `phpstan`, `phpunit` unit, `zibal-sandbox-smoke`) |
-| `UNKNOWN`: Commerce rules (tax, shipping zones, inventory policy, currency conversion) | Gate 2 WooCommerce store configuration | Gate 1 CI baseline, Gate 3 pure gateway contract tests |
+| Melipayamak API contract, sender line, staging credentials, delivery-status behavior and approved recovery process | Building and validating SMS authentication; any release that includes customer authentication | Unrelated storefront, catalog and payment work |
+| Staging WordPress/WooCommerce URL and access | Live checkout, HPOS runtime, browser/UAT and staging deployment verification | Repository CI and isolated unit tests |
+| Tax, shipping, inventory and currency rules | Final commerce configuration and end-to-end checkout acceptance | Static analysis and code-level tests |
+| Production deployment mechanism and host configuration | Executing a production deployment and validating host controls | Preparing and reviewing repository changes |
+| Monitoring, alerting and verified backup/restore process | Operational production-readiness approval | Documentation-only changes and local CI |
+
+Unknowns block only the action that depends on them. They must not be converted
+into assumptions or used to block independent, unrelated work.
 
 ---
 
@@ -83,6 +92,8 @@ is required only where the actual risk, access model or hosting policy demands i
 ---
 
 ## 4. Known gaps (repository audit, 2026-12-01, tip `df64413`)
+
+> Historical note: older audit entries below refer to the former Gate 0–7 plan. Those labels are retained only to preserve the context of prior work; the active release policy is the risk-based matrix in §3.
 
 Audit scope per AGENTS.md §1/§6: source, tests, CI, docs, TODO/FIXME, PHPCS annotations, open issues/PRs/branches, stubs, mocks, runtime/integration/deployment gaps.
 **Backlog is not empty — Project Completion is NOT declared.**

@@ -55,12 +55,12 @@ An item that cannot be ticked from this repository is not ticked.
       (no staging access). CI runs a `Zibal sandbox smoke (request → verify → inquiry)`
       job on every run against `merchant="zibal"`; that proves **Zibal's API contract**,
       not a store checkout. Do not read it as the latter.
-- [ ] **SMS OTP consumption race test** — **blocked**: Gate 4 / ADR-005 is
-      `DEFERRED`, and `wp-content/plugins/bamero-auth` does not exist.
+- [ ] **SMS OTP consumption race test** — required only if the future
+      `bamero-auth` plugin is included; currently not applicable because the
+      plugin is not implemented in this repository.
 - [ ] **HPOS sync status = "No pending orders"** — `wp wc hpos count_unmigrated`
       (expect `There are 0 orders to be synced.`; full overview:
       `wp wc hpos status`) — needs a WP runtime: `UNKNOWN` from this machine.
-- [ ] **TOTP fallback visible on login page** — same blocker as the OTP race.
 - [ ] **`DISALLOW_FILE_EDIT = true` in `wp-config.php`** — server-side, not in this
       repository, therefore **not verifiable from a green CI run**.
 - [ ] **PHP execution blocked in `/wp-content/uploads/`** — server-side (`.htaccess`
@@ -282,6 +282,52 @@ wp wc hpos count_unmigrated       # HPOS: expect "There are 0 orders to be synce
 wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ```
 
+### 8.1 WCAG contrast audit tools
+
+Two tools carry the colour arithmetic behind `docs/TEST-EVIDENCE.md` T-040 and
+T-041. Both live in this repository, take no dependency outside it, and neither
+prints a pass it did not measure.
+
+**`bin/wcag-contrast.php` — WCAG 1.4.3 / 1.4.11 calculator**
+
+| | |
+|---|---|
+| Prerequisites | PHP >= 8.2 CLI. Nothing to install. |
+| Dependencies | none (bundled `json`, `pcre` only); no Composer package, no network, no WordPress load |
+| Path | palette default `wp-content/themes/bamero/theme.json` resolved from the script's own location; override with `BAMERO_THEME_JSON` |
+| Input | no arguments (whole palette) · two colours (one pair) · `--json <file>` or `--json -` (rows) |
+| Output | table on stdout, or JSON with `--json`; usage/read errors on stderr |
+| Exit | `0` all measured pairs pass · `1` a pair is below threshold · `2` nothing measured (usage/unreadable input) |
+
+```sh
+php bin/wcag-contrast.php                     # audit theme.json palette pairs
+php bin/wcag-contrast.php '#ffffff' '#000000' # one pair
+php bin/wcag-contrast.php --json pairs.json    # rows from a file
+php vendor/bin/phpunit --filter WcagContrastToolTest
+```
+
+**`tests/wcag/browser-audit.mjs` — six-page storefront contrast audit over CDP**
+
+| | |
+|---|---|
+| Prerequisites | Node >= 22 (global `WebSocket`) **and** a Chromium binary on `PATH`/`CHROME_PATH`, or a running browser via `--cdp` |
+| Dependencies | none — `node:` builtins plus `tests/wcag/probe.js`; no `package.json`, no `npm install` |
+| Path | page list `tests/wcag/pages.t040.json` (six T-040 pages), overridable with `--pages` |
+| Input | `--base-url` (required) · `--pages` · `--cdp` · `--viewport` · `--json` · `--keep-profile` |
+| Output | per-page `MEASURED` / `NOT MEASURED` table plus violations; `--json` for machine-readable |
+| Exit | `0` every requested page loaded **and** measured **and** clean · `1` all measured, ≥1 breach · `2` measurement incomplete — never a pass |
+
+```sh
+node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901
+node tests/wcag/browser-audit.mjs --base-url=http://127.0.0.1:8901 --json
+node tests/wcag/browser-audit.mjs --help
+php vendor/bin/phpunit --filter WcagBrowserProbeTest
+```
+
+A page is counted only when it loaded and the probe returned something to
+measure; an unmeasured page is reported as `NOT MEASURED` and forces exit `2`,
+so a partial run cannot be read as a pass.
+
 ---
 
 ## 9. Escalation and authority
@@ -302,7 +348,7 @@ wp plugin deactivate bamero-zibal # §5.1 equivalent from WP-CLI
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-039).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-041).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

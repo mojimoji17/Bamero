@@ -283,6 +283,17 @@ if ( ! function_exists( 'wc_get_checkout_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'get_woocommerce_currency' ) ) {
+	/**
+	 * Store currency code, mirroring WooCommerce's own function so the theme's
+	 * price-format branch can be exercised offline. Defaults to IRR, the
+	 * currency this store is configured with.
+	 */
+	function get_woocommerce_currency(): string {
+		return WpStubs::$woocommerce_currency;
+	}
+}
+
 if ( ! function_exists( 'wc_add_notice' ) ) {
 	function wc_add_notice( string $message, string $type = 'success' ): void {
 		WpStubs::$notices[] = $type . '|' . $message;

@@ -46,10 +46,11 @@ final class ZibalBlocks extends AbstractPaymentMethodType {
 	 */
 	public function get_payment_method_script_handles(): array {
 		$handle = 'bamero-zibal-blocks';
+		$src    = plugins_url( 'assets/checkout-blocks.js', $this->plugin_file );
 
 		wp_register_script(
 			$handle,
-			plugins_url( 'assets/checkout-blocks.js', $this->plugin_file ),
+			'' === $src ? false : $src,
 			array( 'wc-blocks-registry', 'wc-settings', 'wp-element' ),
 			(string) filemtime( dirname( $this->plugin_file ) . '/assets/checkout-blocks.js' ),
 			true

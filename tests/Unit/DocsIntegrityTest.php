@@ -2550,6 +2550,29 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * The production checklist must follow the owner-approved SMS-only ADR.
+	 *
+	 * Input:    README.md, docs/RUNBOOK.md, and docs/ADR-005-AUTHENTICATION.md
+	 * Action:   check the active deployment checklists against the approved
+	 *           authentication decision and current implementation state
+	 * Expected: no TOTP fallback gate; SMS race evidence is required only if
+	 *           the future auth plugin is part of the release
+	 * Actual:   see assertions below
+	 */
+	public function test_auth_deployment_checklists_match_the_sms_only_adr(): void {
+		$readme  = $this->read( 'README.md' );
+		$runbook = $this->read( 'docs/RUNBOOK.md' );
+		$adr     = $this->read( 'docs/ADR-005-AUTHENTICATION.md' );
+
+		$this->assertStringContainsString( 'OWNER-APPROVED SMS-ONLY DECISION', $readme );
+		$this->assertStringContainsString( 'If future `bamero-auth` is included', $readme );
+		$this->assertStringContainsString( 'required only if the future', $runbook );
+		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $readme );
+		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $runbook );
+		$this->assertStringContainsString( 'Use one-time passwords delivered by Melipayamak SMS as the sole customer authentication factor.', $adr );
+	}
+
+	/**
 	 * CONTRIBUTING.md's count of false-green guards must match the guards that
 	 * actually exist.
 	 *

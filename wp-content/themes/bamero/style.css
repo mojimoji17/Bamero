@@ -115,7 +115,8 @@ textarea:focus-visible {
 }
 
 .bamero-site-footer {
-	background: linear-gradient(135deg, var(--wp--preset--color--primary), #071f2f 70%);
+	background: var(--wp--preset--color--primary);
+	border-top: 3px solid var(--wp--preset--color--accent);
 	color: var(--wp--preset--color--base);
 	margin-block-start: var(--wp--preset--spacing--60);
 }
@@ -144,6 +145,42 @@ textarea:focus-visible {
 
 .bamero-footer-links li + li {
 	margin-top: 0.55rem;
+}
+
+/* SC 2.5.8 (AA, 24x24 minimum): these anchors measured 19px tall on mobile
+   and 21px on desktop, so all eight failed. 44px is the target size this
+   project's design decision commits to; the label keeps its own size and is
+   centred inside the taller hit area. */
+.bamero-footer-links a {
+	align-items: center;
+	display: inline-flex;
+	min-height: 44px;
+}
+
+/* SC 2.4.1 / 2.5.8: core clips .screen-reader-text to 1x1 and ships no
+   :focus reveal for it, so the skip link stayed a 1x1 invisible target even
+   while focused. Id specificity beats the core class rule. */
+#wp-skip-link:focus {
+	align-items: center;
+	background: var(--wp--preset--color--base);
+	border-radius: 14px;
+	box-shadow: 0 12px 28px rgba(7, 31, 86, 0.35);
+	clip: auto;
+	clip-path: none;
+	color: var(--wp--preset--color--primary);
+	display: inline-flex;
+	height: auto;
+	inset-inline-start: 1rem;
+	min-height: 44px;
+	padding: 0.7rem 1.2rem;
+	/* Core declares .screen-reader-text { position: absolute !important },
+	   so a non-important fixed position loses the cascade and the link would
+	   scroll away with the document instead of staying visible. */
+	position: fixed !important;
+	text-decoration: none;
+	top: 1rem;
+	width: auto;
+	z-index: 100000;
 }
 
 .bamero-footer-note {
@@ -189,7 +226,10 @@ textarea:focus-visible {
 	}
 
 	.bamero-brand-kicker {
-		font-size: 0.72rem;
+		/* 0.72rem resolved to 11.52px at the 16px root and failed the 12px
+		   floor the viewport audit measures (C4); max() keeps the ratio on
+		   large roots and the floor on small ones. */
+		font-size: max(12px, 0.72rem);
 	}
 
 	.bamero-header-actions {
@@ -218,7 +258,10 @@ textarea:focus-visible {
 
 .bamero-product-search .wp-block-search__inside-wrapper {
 	background: #fff;
-	border: 1px solid rgba(20, 58, 82, 0.2);
+	/* WCAG 2.2 SC 1.4.11: this pill is the only boundary identifying the search
+	   field against the white header, so it must clear 3:1. 0.55 alpha of the
+	   primary hue composites to #7e93a0 = 3.20:1 on base, 3.10:1 on surface. */
+	border: 1px solid rgba(20, 58, 82, 0.55);
 	border-radius: 999px;
 	overflow: hidden;
 }
@@ -312,7 +355,7 @@ textarea:focus-visible {
 }
 
 .bamero-hero {
-	background: linear-gradient(135deg, var(--wp--preset--color--primary) 0%, #071f2f 100%);
+	background: var(--wp--preset--color--primary);
 }
 
 .wc-block-cart,
@@ -333,6 +376,7 @@ textarea:focus-visible {
 
 	/* Keep catalogue filters reachable on touch-sized viewports. */
 	.bamero-filter-sidebar {
+		margin-block-end: var(--wp--preset--spacing--40);
 		padding-inline: 0;
 		width: 100%;
 	}
@@ -355,8 +399,14 @@ textarea:focus-visible {
 	--bamero-radius-md: 1rem;
 	--bamero-radius-lg: 1.5rem;
 	--bamero-radius-pill: 999px;
+	/* Border tokens. --bamero-border is decorative grouping (separators, card
+	   outlines, sidebar panels) and is exempt from WCAG 2.2 SC 1.4.11.
+	   --bamero-border-strong draws the boundary of interactive controls
+	   (input, select, textarea) on the base and surface backgrounds, so it is
+	   held to the 3:1 non-text minimum: 0.55 alpha composites to #7e93a0 on
+	   base (3.20:1) and #798c97 on surface (3.10:1). */
 	--bamero-border: rgba(20, 58, 82, 0.12);
-	--bamero-border-strong: rgba(20, 58, 82, 0.2);
+	--bamero-border-strong: rgba(20, 58, 82, 0.55);
 	--bamero-shadow-soft: 0 0.5rem 1.75rem rgba(20, 58, 82, 0.07);
 	--bamero-shadow-raised: 0 1rem 2.75rem rgba(20, 58, 82, 0.12);
 	--bamero-content-gutter: clamp(1rem, 3.2vw, 2rem);
@@ -655,6 +705,45 @@ textarea) {
 	}
 }
 
+/* WCAG 2.2 remediation + mobile refinements. Evidence: MARKETING-UIUX-2026-12-11 audit (axe 4.10.2). */
+
+/* Closed mini-cart drawer is aria-hidden; its focusable contents must also leave the tab order. */
+.wc-block-mini-cart__drawer[aria-hidden="true"] {
+	visibility: hidden;
+}
+
+/* WooCommerce wraps every price in <bdi>, and Chromium resolves that element to
+   direction: ltr even inside a direction: rtl document. Measured on the live
+   shop: the <bdi> computed ltr while its <span class="woocommerce-Price-amount">
+   parent computed rtl, so the amount sat left of the unit and a Persian reader,
+   who reads right to left, met the unit first. Forcing the isolated run to rtl
+   puts the amount on the right and the unit on its left - the order Persian
+   reads - while the markup still reads "150,000 ریال". */
+.woocommerce-Price-amount bdi {
+	direction: rtl;
+}
+
+@media (max-width: 781px) {
+	/* WooCommerce product grid bleeds -8px inline; inside full-width cart/checkout it clips off-screen in RTL and breaks 320px reflow. */
+	.wc-block-grid__products {
+		margin-inline: 0;
+	}
+
+	.wc-block-cart__main,
+	.wc-block-checkout__main {
+		padding-inline: var(--bamero-content-gutter);
+	}
+
+	.bamero-brand {
+		grid-template-columns: 44px auto;
+	}
+
+	.bamero-brand-mark {
+		height: 44px;
+		width: 44px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:where(*, *::before, *::after) {
 		scroll-behavior: auto !important;
@@ -662,4 +751,199 @@ textarea) {
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 	}
+}
+
+/* =========================================================================
+   Reference layout pass (owner reference image, 2026-12-13)
+   - Mobile header: brand + mini-cart + menu button on row 1, product search
+     on row 2. Measured before this pass at 231-238px over four stacked rows
+     (brand block, menu button, full-width search, full-width CTA), which is
+     what the viewport audit recorded on every viewport <= 781px.
+   - The header CTA is hidden on mobile only: its destination (/shop/) stays
+     reachable from the primary navigation, the hero button and the footer,
+     so hiding it removes no path, it removes a duplicated full-width row.
+   - Hero: light surface ground with primary ink, per the reference; the
+     gradient bar on top uses palette endpoints only.
+   - Category cards and the trust bar use palette colours exclusively; white
+     text on every card endpoint clears 4.5:1 (primary 11.95, accent 4.77,
+     success 5.33, measured with bin/wcag-contrast.php), and a gradient blend
+     of two endpoints cannot fall below the lighter endpoint's ratio.
+   ========================================================================= */
+
+.bamero-primary-nav a {
+	padding: 0.5rem 0.65rem;
+}
+
+.bamero-primary-nav .wp-block-navigation__container {
+	flex-wrap: wrap;
+}
+
+@media (max-width: 1439px) {
+	/* Eight Persian nav labels + brand + search + cart + CTA exceed a laptop
+	   row; the navigation drops to its own centred row instead of wrapping
+	   mid-label or pushing the actions off-canvas. */
+	.bamero-primary-nav {
+		flex: 1 1 100%;
+		order: 3;
+	}
+
+	.bamero-primary-nav .wp-block-navigation__container {
+		justify-content: center;
+		width: 100%;
+	}
+}
+
+@media (max-width: 781px) {
+	.bamero-header-inner {
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		min-height: 0;
+	}
+
+	.bamero-brand {
+		order: 1;
+		width: auto;
+	}
+
+	.bamero-brand-kicker {
+		display: none;
+	}
+
+	/* display:contents dissolves the actions group into the header flex row,
+	   so the mini-cart can share row 1 with the brand instead of forcing the
+	   whole actions block onto its own full-width row. The group carries no
+	   semantics of its own, so nothing accessible is lost. */
+	.bamero-header-actions {
+		display: contents;
+	}
+
+	.bamero-header-actions .wp-block-woocommerce-mini-cart {
+		order: 2;
+	}
+
+	.bamero-primary-nav {
+		margin-inline-start: auto;
+		order: 3;
+	}
+
+	.bamero-product-search {
+		flex: 1 1 100%;
+		order: 4;
+		width: 100%;
+	}
+
+	.bamero-header-cta {
+		display: none;
+	}
+}
+
+.bamero-hero {
+	background: var(--wp--preset--color--surface);
+	background-image: linear-gradient(90deg, var(--wp--preset--color--primary), var(--wp--preset--color--accent));
+	background-position: top;
+	background-repeat: no-repeat;
+	background-size: 100% 0.5rem;
+}
+
+/* The polish layer centres hero copy with auto inline margins; the reference
+   layout anchors it to the inline-start edge, so the heading, subheading and
+   button share one right edge in RTL. */
+.bamero-hero :where(h1, p) {
+	margin-inline: 0;
+}
+
+.bamero-category-grid {
+	gap: 1.25rem;
+}
+
+.bamero-category-card {
+	align-items: center;
+	border-radius: var(--bamero-radius-lg);
+	box-sizing: border-box;
+	color: #fff;
+	display: flex;
+	font-size: 1.35rem;
+	font-weight: 800;
+	justify-content: space-between;
+	min-height: 9rem;
+	padding: 1.5rem;
+	text-decoration: none;
+	transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.bamero-category-card:hover {
+	box-shadow: var(--bamero-shadow-raised);
+	transform: translateY(-3px);
+}
+
+.bamero-category-card--adhesive {
+	background: linear-gradient(135deg, var(--wp--preset--color--primary), var(--wp--preset--color--accent));
+}
+
+.bamero-category-card--paint {
+	background: linear-gradient(135deg, var(--wp--preset--color--accent), var(--wp--preset--color--primary));
+}
+
+.bamero-category-card--coating {
+	background: linear-gradient(135deg, var(--wp--preset--color--success), var(--wp--preset--color--primary));
+}
+
+.bamero-category-card__arrow {
+	align-items: center;
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	border-radius: 50%;
+	display: inline-flex;
+	flex: 0 0 auto;
+	height: 2.75rem;
+	justify-content: center;
+	width: 2.75rem;
+}
+
+.bamero-trust-inner {
+	background: #fff;
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-lg);
+	box-shadow: var(--bamero-shadow-soft);
+	box-sizing: border-box;
+	gap: 1.5rem;
+	padding: 1.5rem;
+}
+
+.bamero-trust-item {
+	align-items: center;
+	display: flex;
+	flex: 1 1 13rem;
+	gap: 0.85rem;
+}
+
+.bamero-trust-item svg {
+	color: var(--wp--preset--color--primary);
+	flex: 0 0 auto;
+	height: 2.5rem;
+	width: 2.5rem;
+}
+
+.bamero-trust-item strong {
+	color: var(--wp--preset--color--primary);
+	display: block;
+	font-size: 1rem;
+	line-height: 1.7;
+}
+
+.bamero-trust-item span {
+	color: rgba(26, 31, 38, 0.72);
+	display: block;
+	font-size: 0.875rem;
+	line-height: 1.7;
+}
+
+/* The card's inline-template padding-bottom lands outside the box under
+   content-box, which let padded cards overflow their grid cell on narrow
+   columns; border-box keeps width/padding inside the track the grid sized. */
+.bamero-product-card {
+	box-sizing: border-box;
+}
+
+.bamero-product-card .wp-block-woocommerce-product-image img {
+	box-sizing: border-box;
 }

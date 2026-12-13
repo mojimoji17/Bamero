@@ -28,7 +28,7 @@ repository does not hold.
 | Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
 | Monitoring & alerting stack — **none configured in this repository** | Gate 6 |
 | Backup & restore drill — **never executed** | Gate 6 |
-| Source of the `[citation:N]` markers in `AGENTS.md` | nothing operational; `AGENTS.md` is deliberately untouched |
+| Exact production deployment mechanism | deploy procedure; no deployment pipeline is present in this repository |
 
 ---
 

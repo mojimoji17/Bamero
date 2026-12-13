@@ -288,6 +288,44 @@ JS;
 	}
 
 	/**
+	 * Input:    tests/wcag/browser-audit.mjs
+	 * Action:   read the CDP plumbing
+	 * Expected: every page-scoped command carries the flat-session id from
+	 *           Target.attachToTarget, as a top-level sessionId field and not
+	 *           as a Runtime contextId
+	 * Actual:   see assertions
+	 *
+	 * The driver used to accept sessionId and then drop it, so Page.enable was
+	 * sent to the browser target and came back as -32601 'Page.enable' wasn't
+	 * found: zero pages measured, exit 2. This pins the fix to the shape that
+	 * produced the failure.
+	 */
+	public function test_the_driver_routes_page_commands_through_the_attached_session(): void {
+		$driver = (string) file_get_contents( self::path( self::DRIVER ) );
+
+		$this->assertStringContainsString(
+			'send(method, params = {}, sessionId)',
+			$driver,
+			'send() no longer accepts a session id, so page commands would go to the browser target again.'
+		);
+		$this->assertStringContainsString(
+			'payload.sessionId = sessionId',
+			$driver,
+			'The session id must ride at the top level of the CDP message, not inside params.'
+		);
+		$this->assertStringContainsString(
+			"cdp.send('Page.navigate', { url }, sessionId)",
+			$driver,
+			'Navigation without the session id fails on the browser target with -32601.'
+		);
+		$this->assertStringNotContainsString(
+			'contextId: sessionId',
+			$driver,
+			'A session id is not an execution context id; Runtime.evaluate rejects it with "Cannot find context with specified id".'
+		);
+	}
+
+	/**
 	 * Input:    tests/wcag/pages.t040.json
 	 * Action:   decode it
 	 * Expected: a viewport plus at least one named page with a path

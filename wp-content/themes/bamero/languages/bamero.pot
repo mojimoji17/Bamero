@@ -8,12 +8,16 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Bamero 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mojimoji17/Bamero/issues\n"
-"POT-Creation-Date: 2026-12-02 00:29:26 +0000\n"
+"POT-Creation-Date: 2026-12-13 07:39:56 +0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Bamero bin/make-pot.php\n"
 "Language: \n"
+
+#: wp-content/themes/bamero/functions.php:75
+msgid "ریال"
+msgstr ""
 
 #: wp-content/themes/bamero/patterns/404.php:16
 msgid "صفحه پیدا نشد"

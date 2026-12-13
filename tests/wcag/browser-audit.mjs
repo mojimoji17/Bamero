@@ -338,11 +338,20 @@ class Cdp {
     });
   }
 
-  send(method, params = {}) {
+  /**
+   * sessionId is the flat-session id from Target.attachToTarget. Page and
+   * Runtime domains do not exist on the browser target, so a command sent
+   * without it comes back as -32601 "'Page.enable' wasn't found" and the
+   * audit measures nothing. It must ride at the top level of the message,
+   * not inside params.
+   */
+  send(method, params = {}, sessionId) {
     const id = ++this.id;
     return new Promise((resolvePromise, reject) => {
       this.pending.set(id, { resolve: resolvePromise, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const payload = { id, method, params };
+      if (sessionId !== undefined) payload.sessionId = sessionId;
+      this.ws.send(JSON.stringify(payload));
     });
   }
 
@@ -380,7 +389,7 @@ async function auditPage(cdp, sessionId, url, name, settleMs) {
 
   let loaded = false;
   try {
-    await cdp.send('Page.navigate', { url });
+    await cdp.send('Page.navigate', { url }, sessionId);
     const deadline = Date.now() + NAV_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (cdp.events.some((e) => e.method === 'Page.loadEventFired')) {
@@ -433,12 +442,18 @@ async function auditPage(cdp, sessionId, url, name, settleMs) {
 }
 
 async function evaluate(cdp, sessionId, expression) {
-  const res = await cdp.send('Runtime.evaluate', {
-    expression,
-    returnByValue: true,
-    awaitPromise: true,
-    contextId: sessionId,
-  });
+  // The session id routes the command to the page's execution context; it is
+  // not a contextId, and passing it as one makes Runtime.evaluate report
+  // "Cannot find context with specified id".
+  const res = await cdp.send(
+    'Runtime.evaluate',
+    {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    },
+    sessionId
+  );
   if (res.exceptionDetails) {
     throw new Error(
       res.exceptionDetails.exception?.description ||

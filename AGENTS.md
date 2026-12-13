@@ -1,5 +1,5 @@
 # BAMERO Agent Operating Rules
-Version: 2.2.0
+Version: 2.3.0
 Project Type: WordPress + WooCommerce + PHP
 Project: Bamero (رنگ و چسب)
 
@@ -26,8 +26,8 @@ The project owner has explicitly selected **SMS OTP delivered through Melipayama
 - Authentication implementation is NOT YET BUILT or production-ready; this section records the approved product decision, not implementation evidence.
 - Phone-number ownership MUST be verified by a one-time SMS challenge before an account is created, linked, or its phone number is changed.
 - OTPs MUST be cryptographically unpredictable, single-use, short-lived, stored only as a secure hash, and consumed atomically.
-- Enforce per-phone, per-IP, per-account and global send/verify limits; resend cooldown; attempt ceilings; abuse monitoring; and provider failure handling.
-- Do not reveal whether a phone number/account exists; responses and timing should avoid account enumeration.
+- Limit sends by phone and IP; enforce resend cooldown and attempt limits. Fail safely when the provider is unavailable.
+- Use the same outward response for existing and new phone numbers to prevent account enumeration.
 - Never log OTP values, provider secrets, or full phone numbers. Keep Melipayamak credentials server-side in deployment secrets.
 - Use HTTPS for provider API calls; validate provider responses; fail closed on delivery/verification errors.
 - Protect authenticated sessions with Secure, HttpOnly, SameSite cookies, session rotation after authentication, logout invalidation, CSRF protection, and re-authentication before sensitive phone-number changes.
@@ -53,24 +53,17 @@ https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.
 - No direct SQL against order tables
 
 ## 5. Change Gate
-Every change MUST pass:
-1. Problem statement
-2. Evidence (logs, test output)
-3. Impact assessment
-4. Test executed with real input/output
-5. Rollback command
+For a code change, state the defect or requested behavior and run the relevant checks. Record commands and outcomes.
+
+For changes that affect production configuration, data, payments, or authentication, also describe impact and a tested rollback. Do not add a rollback plan for documentation-only edits.
 
 Human approval REQUIRED for:
 - Database schema changes
 - Auth flow changes
 - Payment integration changes
 
-## 6. Testing Evidence Format (Mandatory)
-Input: [exact request/values]
-Action: [what was executed]
-Expected: [pre-defined outcome]
-Actual: [observed outcome]
-Evidence: [log path or command output]
+## 6. Test Evidence
+For bug fixes and features, report the checks that were actually run and whether they passed. Use Input / Action / Expected / Actual / Evidence when documenting a live integration or release verification; ordinary code changes do not need a separate evidence form.
 
 ## 7. Security Non-Negotiables
 - All output escaped per context: `esc_html()`, `esc_attr()`, `esc_url()`
@@ -82,9 +75,8 @@ Evidence: [log path or command output]
   `FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true)` [citation:4][citation:10]
 
 ## 8. Communication
-If information is missing: STOP. State "UNKNOWN: [what]" and await instruction.
-Never guess. Never approximate.
+If an environment value or external result is missing, label it UNKNOWN and do not invent it. Continue independent work; ask only when the missing information blocks the next required action.
 
 ## 9. Final Authority
 Production deployment decision belongs to the project owner.
-Agent provides evidence; human decides.
+The agent reports verified results and blockers. The owner decides when to deploy to production.

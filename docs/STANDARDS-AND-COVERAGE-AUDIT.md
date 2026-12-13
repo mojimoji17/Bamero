@@ -1,8 +1,8 @@
 # Bamero UI/UX and Security Standards Audit
 
-Audit date: 2026-12-10  
-Repository: `mojimoji17/Bamero`  
-Audited baseline: `411c2038b45abc28456481be58caf069e12dec38` (main)  
+Audit date: 2026-12-14
+Repository: `mojimoji17/Bamero`
+Audited baseline: `304c9e0c314fb791abe76b2dc5a93a9668e15390` (main)
 Scope: tracked repository source, theme templates, plugin code, CI configuration, project rules, release gates, and recorded test evidence.
 
 > This is a source/configuration audit, not a penetration test, legal certification, or proof of production security. Runtime-dependent controls remain UNKNOWN until a controlled staging environment is available and the relevant evidence is captured.
@@ -11,7 +11,7 @@ Scope: tracked repository source, theme templates, plugin code, CI configuration
 
 | Area | Reference baseline | How it applies to Bamero |
 |---|---|---|
-| Application security verification | OWASP ASVS 5.0.0; use Level 2 as the proposed target for a customer-facing commerce application, subject to owner acceptance and a documented applicability review | Convert applicable requirements into verifiable controls and tests; mark requirements N/A only with a reason |
+| Application security verification | OWASP ASVS 5.0.0 as a security reference for selecting relevant checks; no blanket Level 2 certification target | Convert applicable requirements into verifiable controls and tests; mark requirements N/A only with a reason |
 | Common web risks | OWASP Top 10:2025 | Use as risk taxonomy, not as a substitute for ASVS verification |
 | Accessibility | WCAG 2.2 Level AA | Keyboard operation, focus visibility, contrast, semantics, labels, errors, target size, reflow, zoom, reduced motion |
 | WordPress security | WordPress Common APIs Security Handbook | Validate/sanitize input, escape output at the point of output, capability checks, nonce verification for state-changing requests, use core APIs |
@@ -43,7 +43,7 @@ The inspected Git tree contains 132 entries and the following storefront templat
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Vazirmatn variable font, a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. The source does not contain a customer authentication implementation; ADR-005 is explicitly deferred.
+The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Vazirmatn variable font, a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. Customer authentication is still not implemented.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 
@@ -69,7 +69,7 @@ The tracked templates cover the page types listed above at source level. This do
 - Reduced-motion CSS and visible focus styling exist.
 - Existing tests cover template structure and several WooCommerce block contracts.
 
-## 4. Confirmed defect addressed in PR #57
+## 4. Confirmed defect fixed in PR #57
 
 The mobile media query hid `.bamero-filter-sidebar` with `display:none` at widths up to 781px. As a result, price and stock filters were unavailable to mobile shoppers on product catalogue and product search pages.
 
@@ -77,7 +77,7 @@ A minimal reversible fix removes the hiding rule and keeps the existing native W
 
 PR: https://github.com/mojimoji17/Bamero/pull/57
 
-Status at audit time: draft PR, not merged; GitHub Actions had not yet reported a run for its head commit. Browser confirmation remains outstanding.
+Status: merged as `304c9e0`; all six CI checks passed on the PR head and main push. Browser confirmation on a live WordPress staging site remains unavailable.
 
 ## 5. Security gaps and release blockers
 
@@ -85,7 +85,7 @@ The following are not to be silently changed because they touch owner decisions,
 
 | ID / area | Current evidence | Required action | Status |
 |---|---|---|---|
-| ADR-005 authentication | SMS OTP + TOTP fallback is proposed but explicitly deferred; no auth plugin exists | Owner must approve an authentication architecture and SMS provider before implementation. Then threat-model account recovery, OTP expiry/replay, atomic single-use, brute-force limits, session lifecycle, MFA enrollment/recovery, and abuse monitoring | BLOCKED: owner decision |
+| ADR-005 authentication | SMS-only through Melipayamak is approved; no auth plugin exists | Implement the approved phone OTP flow and verify it on staging. Provider account, sender/pattern, and staging credentials are still needed for live sends | BLOCKED: implementation and provider setup |
 | M-06 payment reconciliation | Inquiry code exists but no scheduled reconciliation job is wired | Requires an approved payment-state transition policy, duplicate/concurrency handling, HPOS runtime tests, operational alerting, and owner approval because it changes payment/order behavior | BLOCKED: owner approval |
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |
@@ -133,6 +133,8 @@ Every new check must fail on a real violation. Do not weaken existing tests or a
 ## 8. Scope and release decision
 
 - No production site, database, payment configuration, authentication flow, or infrastructure setting was changed by this audit.
-- PR #57 is isolated, reversible, and pending CI/browser verification.
-- Existing CI success on baseline commit `411c2038b45abc28456481be58caf069e12dec38` is evidence for the existing static/unit pipeline only. It is not proof of runtime security, accessibility conformance, or deployment readiness.
-- Release remains NOT APPROVED until the outstanding owner decisions and runtime gates are satisfied.
+- PR #57 is merged and its six CI checks passed. This confirms repository checks, not a live-site visual or accessibility pass.
+- A source scan found no project-owned SEO meta description, canonical, Open Graph, or JSON-LD implementation under `wp-content/`; WordPress/WooCommerce core or a site plugin may add these at runtime, so the live page output is UNKNOWN.
+- GEO: Google Search Central currently says there is no special markup required for generative search; clear useful product content and ordinary search accessibility remain the practical baseline. Source reference: https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
+- SEO still needs live checks for unique titles/descriptions, indexability, canonical URLs, sitemap, robots directives, product structured data, and Search Console. Reference: https://developers.google.com/search/docs/fundamentals/seo-starter-guide
+- Current repository checks pass. Live deployment readiness, actual SEO/GEO output, staging checkout, auth delivery, host hardening and restore remain unverified because no staging URL or host access is configured here.

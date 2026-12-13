@@ -3,7 +3,7 @@
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
-- Decision: if customer OTP authentication is included later, use Melipayamak SMS OTP only; TOTP and alternate OTP channels are excluded.
+- Decision: customer login and registration will use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
 - Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
 - See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Gate 4 implementation and verification remain open.

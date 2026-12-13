@@ -34,20 +34,51 @@ Authority: `AGENTS.md` (v2.4.0); security-reporting policy: `SECURITY.md`.
 
 ---
 
-## 3. 8-Gate Delivery Plan & Exit Criteria
+## 3. Release gates — risk-based acceptance
 
-Every Gate transition requires verifiable evidence (`AGENTS.md` §6: Input / Action / Expected / Actual / Evidence) and a tested rollback path (`AGENTS.md` §5).
+A gate is a release decision, not a project-management ceremony. Apply only the
+gates relevant to the features and risks included in the candidate. A gate is
+PASS only when its evidence exists for the exact candidate/environment; missing
+runtime evidence is UNKNOWN, not PASS. The project owner makes the release
+decision.
 
-| Gate | Goal | Required Deliverables | Acceptance / Exit Criteria | Rollback | Owner |
-|---|---|---|---|---|---|
-| **Gate 0 — Project Definition** | Lock architecture, isolate unknowns, resolve doc conflicts | `AGENTS.md`, `SECURITY.md`, aligned `README.md`, `docs/RELEASE-GATES.md` (ADRs) | Locked ADRs recorded; `README.md` aligned with `AGENTS.md` §3; unknowns isolated | `git revert` | Owner (`@mojimoji17`) / Principal Eng |
-| **Gate 1 — Foundation** | Reproducible build, lint, static analysis, unit CI | `.github/workflows/ci.yml` on `main`, `composer.json`, `phpstan.neon`, `phpunit.xml.dist`, `.github/CODEOWNERS` | `php -l`, `phpstan` (level 6), `phpunit --testsuite unit`, and `zibal-sandbox-smoke` green on `main` | `git revert` | Release Eng |
-| **Gate 2 — Core Commerce** | WooCommerce + HPOS + Block/Child theme baseline | `wp-content/themes/` (Block + Child RTL), WC product/stock/tax/shipping config, HPOS active | `wp wc hpos count_unmigrated` reports 0 pending orders; checkout P95 & error targets measurable on staging | Restore pre-change DB snapshot + `git revert` | WP/WC Eng |
-| **Gate 3 — Payment** | Custom Zibal WooCommerce gateway + REST callback | `bamero-zibal.php` (HPOS compat), `WC_Payment_Gateway`, idempotent callback, CRUD order updates, audit log | Real `merchant="zibal"` staging flow (pay, fail, cancel, duplicate concurrent callback, inquiry) passes with evidence | Disable gateway in WC + `git revert` + reconcile pending orders via `inquiry()` `status` | Payment Eng + Owner approval (`AGENTS.md` §5) |
-| **Gate 4 — Identity** | Melipayamak SMS-only authentication (`bamero-auth`) | `wp-content/plugins/bamero-auth/` implementing ADR-005; secure OTP generation/hash/atomic consume; layered rate limits; provider secret isolation; non-`__return_true` REST permissions; secure sessions; documented ASVS V6.6.1 deviation | Provider contract verified; parallel OTP race test (exactly one success); expiry/replay/brute-force/resend/provider-failure tests; enumeration checks; session/nonce/capability review; security review and owner UAT | Disable `bamero-auth` + `git revert` | Security/Backend Eng + Owner approval (`AGENTS.md` §5) |
-| **Gate 5 — Quality** | End-to-end verification & performance/security gates | `tests/Integration/` **plus re-adding the `integration` testsuite to `phpunit.xml.dist`** (deliberately removed — the directory did not exist), UAT sign-off, load test (`Checkout P95 < 3s`, `Add-to-cart error < 0.5%`), security audit | Zero critical/high security findings; P95/error targets met on staging; UAT signed off | Hold release; fix & re-verify before Gate 6 | QA / Security / Principal Eng |
-| **Gate 6 — Production Readiness** | Operational safety before traffic | Verified backup & **tested restore**, monitoring & alerting, Zibal IP-restricted token, `DISALLOW_FILE_EDIT=true`, uploads PHP block, Runbook | Executed restore drill succeeds; alerts fire in test; all `README.md` Deployment Gate items verified | Keep production in maintenance; do not cut over | DevOps / Release Eng |
-| **Gate 7 — Go-Live** | Controlled cutover & hypercare | Change freeze, tagged release, production smoke test, hypercare monitoring | Post-deploy smoke test passes; HPOS sync clean; P95 & error metrics stable through hypercare | Maintenance mode -> restore pre-deploy DB -> `git` revert tag -> `wp wc hpos status` -> smoke test | Release Manager + Owner (`AGENTS.md` §9) |
+| Gate | Applies when | Minimum acceptance evidence | Recovery approach |
+|---|---|---|---|
+| Architecture & scope | Every release/change | Applicable ADRs respected; scope and known blockers identified | Revert the code/documentation change; do not alter locked decisions without owner approval |
+| Build & code quality | Every code change | CI green on exact commit: syntax, PHPCS, PHPStan, PHPUnit, Composer validation/audit, coverage and false-green guard | Revert the change or fix forward; preserve evidence |
+| Commerce & data | Product, catalog, checkout, order or HPOS changes | Relevant WooCommerce runtime checks; HPOS status where order storage is affected; representative customer flow | Disable the affected feature/setting or revert code; preserve orders created since deployment |
+| Payment | Gateway, callback, reconciliation or payment-state changes | Zibal sandbox/appropriate staging scenarios; verify/inquiry fields interpreted correctly; amount/order binding, idempotency, duplicate and failure paths; owner approval | Stop/disable new gateway transactions, inspect audit trail, reconcile provider transactions before changing order state; never restore an old DB snapshot as the default |
+| Identity & access | Authentication, sessions, permissions or account changes | Approved ADR; provider/runtime contract; abuse, expiry, replay, enumeration, session and permission checks appropriate to the flow; owner approval for product/auth changes | Disable affected auth feature or revert code; preserve account and audit data; use documented recovery |
+| UX, accessibility & performance | UI or performance-sensitive changes | Relevant WCAG checks and representative flows/viewports; performance measurements only where a reproducible workload and measurement method exist | Revert the affected UI/configuration or fix forward |
+| Operations & release | Production release | Verified backup/restore capability, monitoring appropriate to service criticality, secrets/configuration checks, deployment and recovery procedure, production smoke test | Use the incident-specific recovery plan; protect new orders, payments and customer data; owner authorizes production action |
+
+### Performance criteria
+
+The former targets `Checkout P95 < 3s` and `Add-to-cart error < 0.5%` are
+not universal release gates. They become enforceable only after the project
+defines the environment, representative workload, traffic/sample size,
+measurement window, instrumentation, exclusions and pass threshold, and stores
+repeatable results. Until then they remain product/observability goals and
+must be reported as UNKNOWN where not measured. Do not claim a performance
+PASS from unit tests or a single manual page load.
+
+### Recovery and rollback policy
+
+Recovery is specific to the failure mode. For documentation-only changes,
+revert the document if needed; no database rollback is relevant. For code or
+configuration changes, prefer disabling/reverting the affected component and
+preserving live data. Database restoration is a last-resort, owner-authorized
+recovery action after assessing data loss and reconciling orders/payments created
+after the snapshot. Never prescribe restoring a pre-deploy database as the
+default rollback for an e-commerce deployment.
+
+### Ownership
+
+The project owner approves product/architecture/security exceptions and the
+production release. A single maintainer may perform engineering, QA and release
+tasks; role titles such as Principal Engineer, Release Engineer or Release
+Manager are not required organizational prerequisites. Separation of duties
+is required only where the actual risk, access model or hosting policy demands it.
 
 ---
 

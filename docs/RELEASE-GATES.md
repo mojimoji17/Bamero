@@ -1,6 +1,6 @@
-# BAMERO — Release Engineering & Gate 0 Project Definition
+# BAMERO — Release Readiness & Acceptance Criteria
 
-Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to `main` (exit criteria NOT yet met) · Gate 4 design approved (ADR-005); implementation and exit criteria NOT met · Gate 5 not started · Gate 6 partially started — the Runbook deliverable landed in PR #28, exit criteria NOT met · Gate 7 not started · Release NOT approved**
+Status: **Core architecture decisions recorded · CI baseline present · staging/runtime verification partly UNKNOWN · SMS authentication implementation pending · operations readiness incomplete · production release NOT approved**
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:9192694eba08600da8ad9863a0c5d4a5957f43bcbdcdcba992a72931965dfe91 -->
@@ -8,50 +8,92 @@ Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to
 Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-041** (2026-12-12), which moved both colour-audit tools of T-040 into the repository so the WCAG figures above are re-runnable from a fresh clone (§8.1 of the Runbook documents prerequisites, input, output and exit codes).
 
 <!-- /coderabbit-ai-generated:v1 -->
-Authority: `AGENTS.md` (v2.2.0), `SECURITY.md`
+Authority: `AGENTS.md` (v2.4.0); security-reporting policy: `SECURITY.md`.
 
 ---
 
-## 1. Gate 0 — Architecture Decision Records (ADRs)
+## 1. Architecture decisions (ADRs)
 
-| ID | Decision | Status | Basis / Contract | Isolated Impact |
-|---|---|---|---|---|
-| **ADR-001** | Order storage uses WooCommerce HPOS native tables exclusively; all order mutations via WooCommerce CRUD (`$order->update_status()`, `$order->payment_complete()`), no direct SQL against order/posts tables, plugin declares `FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true)` | **ACCEPTED (Locked)** | `AGENTS.md` §1, §2, §4, §7 | Applies to Gate 2, Gate 3 |
-| **ADR-002** | Custom Zibal REST v1 integration (no third-party gateway plugin); `verify` decided strictly by `result` (`100` or `201`), `inquiry` decided strictly by `status` (`1`), `result: 100` from `inquiry` never treated as payment success; initial verification uses `merchant="zibal"` | **ACCEPTED (Locked)** | `AGENTS.md` §1, §2, §4; `docs/TEST-EVIDENCE.md` | Applies to Gate 3 |
-| **ADR-003** | Theme architecture uses a WordPress Block Theme + Child Theme (RTL) | **ACCEPTED (Locked)** | `AGENTS.md` §2 | Applies to Gate 2 |
-| **ADR-004** | Runtime & static baseline: PHP `8.2+`, PHPStan level 6 with WP/WC stubs, PHPUnit `11.x` | **ACCEPTED (Locked)** | `AGENTS.md` §2; `composer.json`, `phpstan.neon`, `phpunit.xml.dist` | Applies to Gate 1–5 |
-| **ADR-005** | Customer authentication (`bamero-auth`): SMS OTP delivered only through Melipayamak (ملی پیامک); no TOTP or alternate OTP channel; compensating controls and explicit ASVS deviation documented | **ACCEPTED (Owner Decision; implementation pending)** | `AGENTS.md` §3; `SECURITY.md`; OWASP ASVS 5.0.0 V6.6.1 deviation | **Isolated to Gate 4**; implementation, provider verification, security tests and Auth/UAT remain required |
+| ADR | Decision | Status | Binding reference |
+|---|---|---|---|
+| **ADR-001** | HPOS is authoritative for orders; use WooCommerce CRUD for order mutations; no direct SQL against order storage; declare HPOS compatibility | **ACCEPTED / LOCKED** | `AGENTS.md`, WooCommerce HPOS docs |
+| **ADR-002** | Custom Zibal REST v1 integration; verify outcome uses `result`; inquiry payment state uses `status`; inquiry `result: 100` is not payment success | **ACCEPTED / LOCKED** | `AGENTS.md`, `docs/ZIBAL-RESEARCH.md` |
+| **ADR-003** | WordPress block theme + child theme with RTL requirements | **ACCEPTED / LOCKED** | `AGENTS.md` |
+| **ADR-004** | PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11.x | **ACCEPTED / LOCKED** | `AGENTS.md`, `composer.json`, `phpstan.neon`, `phpunit.xml.dist` |
+| **ADR-005** | Customer authentication uses SMS OTP via Melipayamak only; alternate delivery factors excluded; security deviation is explicit | **OWNER-APPROVED; IMPLEMENTATION PENDING** | `docs/ADR-005-AUTHENTICATION.md`, `SECURITY.md` |
+
+An ADR is changed only through an explicit owner-approved decision. Release
+readiness is evaluated against the features in the candidate, not by requiring
+every future product capability to exist in every release.
 
 ---
 
-## 2. Dependency & Blocker Isolation Matrix
+## 2. Current blockers and scope isolation
 
-| Unresolved / Unknown Item | Directly Blocks | Does NOT Block |
+| Unknown / pending item | Blocks | Does not block |
 |---|---|---|
-| ADR-005 implementation inputs: Melipayamak official API contract, sender line, staging credentials, delivery-status behavior, and approved account-recovery operations | Gate 4 (`bamero-auth`), Gate 5 Auth/UAT, Gate 7 | Gate 0 ADRs (ADR-001..004), Gate 1 CI, Gate 2 theme/catalog prep, Gate 3 Zibal gateway |
-| `UNKNOWN`: Staging WP/WC environment & DB credentials | Gate 2/3 runtime integration & `tests/Integration`, Gate 5 load/UAT, Gate 6 | Gate 1 CI baseline (`lint`, `phpstan`, `phpunit` unit, `zibal-sandbox-smoke`) |
-| `UNKNOWN`: Commerce rules (tax, shipping zones, inventory policy, currency conversion) | Gate 2 WooCommerce store configuration | Gate 1 CI baseline, Gate 3 pure gateway contract tests |
+| Melipayamak API contract, sender line, staging credentials, delivery-status behavior and approved recovery process | Building and validating SMS authentication; any release that includes customer authentication | Unrelated storefront, catalog and payment work |
+| Staging WordPress/WooCommerce URL and access | Live checkout, HPOS runtime, browser/UAT and staging deployment verification | Repository CI and isolated unit tests |
+| Tax, shipping, inventory and currency rules | Final commerce configuration and end-to-end checkout acceptance | Static analysis and code-level tests |
+| Production deployment mechanism and host configuration | Executing a production deployment and validating host controls | Preparing and reviewing repository changes |
+| Monitoring, alerting and verified backup/restore process | Operational production-readiness approval | Documentation-only changes and local CI |
+
+Unknowns block only the action that depends on them. They must not be converted
+into assumptions or used to block independent, unrelated work.
 
 ---
 
-## 3. 8-Gate Delivery Plan & Exit Criteria
+## 3. Release gates — risk-based acceptance
 
-Every Gate transition requires verifiable evidence (`AGENTS.md` §6: Input / Action / Expected / Actual / Evidence) and a tested rollback path (`AGENTS.md` §5).
+A gate is a release decision, not a project-management ceremony. Apply only the
+gates relevant to the features and risks included in the candidate. A gate is
+PASS only when its evidence exists for the exact candidate/environment; missing
+runtime evidence is UNKNOWN, not PASS. The project owner makes the release
+decision.
 
-| Gate | Goal | Required Deliverables | Acceptance / Exit Criteria | Rollback | Owner |
-|---|---|---|---|---|---|
-| **Gate 0 — Project Definition** | Lock architecture, isolate unknowns, resolve doc conflicts | `AGENTS.md`, `SECURITY.md`, aligned `README.md`, `docs/RELEASE-GATES.md` (ADRs) | Locked ADRs recorded; `README.md` aligned with `AGENTS.md` §3; unknowns isolated | `git revert` | Owner (`@mojimoji17`) / Principal Eng |
-| **Gate 1 — Foundation** | Reproducible build, lint, static analysis, unit CI | `.github/workflows/ci.yml` on `main`, `composer.json`, `phpstan.neon`, `phpunit.xml.dist`, `.github/CODEOWNERS` | `php -l`, `phpstan` (level 6), `phpunit --testsuite unit`, and `zibal-sandbox-smoke` green on `main` | `git revert` | Release Eng |
-| **Gate 2 — Core Commerce** | WooCommerce + HPOS + Block/Child theme baseline | `wp-content/themes/` (Block + Child RTL), WC product/stock/tax/shipping config, HPOS active | `wp wc hpos count_unmigrated` reports 0 pending orders; checkout P95 & error targets measurable on staging | Restore pre-change DB snapshot + `git revert` | WP/WC Eng |
-| **Gate 3 — Payment** | Custom Zibal WooCommerce gateway + REST callback | `bamero-zibal.php` (HPOS compat), `WC_Payment_Gateway`, idempotent callback, CRUD order updates, audit log | Real `merchant="zibal"` staging flow (pay, fail, cancel, duplicate concurrent callback, inquiry) passes with evidence | Disable gateway in WC + `git revert` + reconcile pending orders via `inquiry()` `status` | Payment Eng + Owner approval (`AGENTS.md` §5) |
-| **Gate 4 — Identity** | Melipayamak SMS-only authentication (`bamero-auth`) | `wp-content/plugins/bamero-auth/` implementing ADR-005; secure OTP generation/hash/atomic consume; layered rate limits; provider secret isolation; non-`__return_true` REST permissions; secure sessions; documented ASVS V6.6.1 deviation | Provider contract verified; parallel OTP race test (exactly one success); expiry/replay/brute-force/resend/provider-failure tests; enumeration checks; session/nonce/capability review; security review and owner UAT | Disable `bamero-auth` + `git revert` | Security/Backend Eng + Owner approval (`AGENTS.md` §5) |
-| **Gate 5 — Quality** | End-to-end verification & performance/security gates | `tests/Integration/` **plus re-adding the `integration` testsuite to `phpunit.xml.dist`** (deliberately removed — the directory did not exist), UAT sign-off, load test (`Checkout P95 < 3s`, `Add-to-cart error < 0.5%`), security audit | Zero critical/high security findings; P95/error targets met on staging; UAT signed off | Hold release; fix & re-verify before Gate 6 | QA / Security / Principal Eng |
-| **Gate 6 — Production Readiness** | Operational safety before traffic | Verified backup & **tested restore**, monitoring & alerting, Zibal IP-restricted token, `DISALLOW_FILE_EDIT=true`, uploads PHP block, Runbook | Executed restore drill succeeds; alerts fire in test; all `README.md` Deployment Gate items verified | Keep production in maintenance; do not cut over | DevOps / Release Eng |
-| **Gate 7 — Go-Live** | Controlled cutover & hypercare | Change freeze, tagged release, production smoke test, hypercare monitoring | Post-deploy smoke test passes; HPOS sync clean; P95 & error metrics stable through hypercare | Maintenance mode -> restore pre-deploy DB -> `git` revert tag -> `wp wc hpos status` -> smoke test | Release Manager + Owner (`AGENTS.md` §9) |
+| Gate | Applies when | Minimum acceptance evidence | Recovery approach |
+|---|---|---|---|
+| Architecture & scope | Every release/change | Applicable ADRs respected; scope and known blockers identified | Revert the code/documentation change; do not alter locked decisions without owner approval |
+| Build & code quality | Every code change | CI green on exact commit: syntax, PHPCS, PHPStan, PHPUnit, Composer validation/audit, coverage and false-green guard | Revert the change or fix forward; preserve evidence |
+| Commerce & data | Product, catalog, checkout, order or HPOS changes | Relevant WooCommerce runtime checks; HPOS status where order storage is affected; representative customer flow | Disable the affected feature/setting or revert code; preserve orders created since deployment |
+| Payment | Gateway, callback, reconciliation or payment-state changes | Zibal sandbox/appropriate staging scenarios; verify/inquiry fields interpreted correctly; amount/order binding, idempotency, duplicate and failure paths; owner approval | Stop/disable new gateway transactions, inspect audit trail, reconcile provider transactions before changing order state; never restore an old DB snapshot as the default |
+| Identity & access | Authentication, sessions, permissions or account changes | Approved ADR; provider/runtime contract; abuse, expiry, replay, enumeration, session and permission checks appropriate to the flow; owner approval for product/auth changes | Disable affected auth feature or revert code; preserve account and audit data; use documented recovery |
+| UX, accessibility & performance | UI or performance-sensitive changes | Relevant WCAG checks and representative flows/viewports; performance measurements only where a reproducible workload and measurement method exist | Revert the affected UI/configuration or fix forward |
+| Operations & release | Production release | Verified backup/restore capability, monitoring appropriate to service criticality, secrets/configuration checks, deployment and recovery procedure, production smoke test | Use the incident-specific recovery plan; protect new orders, payments and customer data; owner authorizes production action |
+
+### Performance criteria
+
+The former targets `Checkout P95 < 3s` and `Add-to-cart error < 0.5%` are
+not universal release gates. They become enforceable only after the project
+defines the environment, representative workload, traffic/sample size,
+measurement window, instrumentation, exclusions and pass threshold, and stores
+repeatable results. Until then they remain product/observability goals and
+must be reported as UNKNOWN where not measured. Do not claim a performance
+PASS from unit tests or a single manual page load.
+
+### Recovery and rollback policy
+
+Recovery is specific to the failure mode. For documentation-only changes,
+revert the document if needed; no database rollback is relevant. For code or
+configuration changes, prefer disabling/reverting the affected component and
+preserving live data. Database restoration is a last-resort, owner-authorized
+recovery action after assessing data loss and reconciling orders/payments created
+after the snapshot. Never prescribe restoring a pre-deploy database as the
+default rollback for an e-commerce deployment.
+
+### Ownership
+
+The project owner approves product/architecture/security exceptions and the
+production release. A single maintainer may perform engineering, QA and release
+tasks; role titles such as Principal Engineer, Release Engineer or Release
+Manager are not required organizational prerequisites. Separation of duties
+is required only where the actual risk, access model or hosting policy demands it.
 
 ---
 
 ## 4. Known gaps (repository audit, 2026-12-01, tip `df64413`)
+
+> Historical note: older audit entries below refer to the former Gate 0–7 plan. Those labels are retained only to preserve the context of prior work; the active release policy is the risk-based matrix in §3.
 
 Audit scope per AGENTS.md §1/§6: source, tests, CI, docs, TODO/FIXME, PHPCS annotations, open issues/PRs/branches, stubs, mocks, runtime/integration/deployment gaps.
 **Backlog is not empty — Project Completion is NOT declared.**

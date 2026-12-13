@@ -29,12 +29,6 @@ Decision record: [docs/ADR-005-AUTHENTICATION.md](docs/ADR-005-AUTHENTICATION.md
 Reference: official OWASP ASVS v5.0.0, requirement V6.6.1:
 https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md
 
-> **Note on `[citation:N]` markers:** the remaining Zibal markers in this file
-> are carried over from `AGENTS.md` §4, the section that defines the same
-> payment-integration rule. The verifiable source captured for that rule is
-> `docs/ZIBAL-RESEARCH.md`, which records the official Zibal WordPress.org
-> plugin artifact, download URL, line references and sha256 hash.
-
 ## Scope of this document
 
 This file describes the **Bamero Zibal payment plugin and theme**, i.e. the
@@ -55,7 +49,7 @@ section). Every claim in this file is now checked rather than remembered.
   order reads and writes go through WooCommerce CRUD (`$order->get_meta()`,
   `$order->update_meta_data()`, `$order->save()`, `$order->update_status()`,
   `$order->payment_complete()`), so HPOS remains authoritative and AGENTS.md
-  §1/§4 are satisfied by construction rather than by discipline.
+  §2/§3 are satisfied by construction rather than by discipline.
 - **HPOS compatibility declared.** `FeaturesUtil::declare_compatibility(
   'custom_order_tables', __FILE__, true )` is present in
   `wp-content/plugins/bamero-zibal/bamero-zibal.php`.
@@ -79,7 +73,7 @@ section). Every claim in this file is now checked rather than remembered.
   privileged admin action of its own; gateway settings are saved by
   `WC_Settings_API`, which performs its own capability handling in core.
   Form-level nonces are likewise WooCommerce's responsibility at checkout.
-  The rules in AGENTS.md §7 still bind all future state-changing code.
+  The rules in AGENTS.md §3 still bind all future state-changing code.
 
 ## Zibal payment security
 
@@ -107,7 +101,7 @@ section). Every claim in this file is now checked rather than remembered.
   plugin applies (`docs/ZIBAL-RESEARCH.md`). A different amount marks the
   order failed and writes an `error` audit record naming both amounts. A
   verify success that carries no amount (e.g. `201`) falls back to
-  `/v1/inquiry`, decided by `status` only (AGENTS.md §4); when the amount
+  `/v1/inquiry`, decided by `status` only (AGENTS.md §3); when the amount
   still cannot be proven the order is **left untouched** for manual
   reconciliation, so a concurrent callback that already marked it paid is
   never overwritten. Enforced by `tests/Unit/PaymentProcessorTest.php`.
@@ -123,10 +117,10 @@ section). Every claim in this file is now checked rather than remembered.
   reach a Zibal amount. The cart, tax and shipping maths is WooCommerce core's
   and runs on the server.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
-- **`inquiry` outcome is determined ONLY by `status`** [citation:3][citation:9].
+- **`inquiry` outcome is determined ONLY by `status`** .
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,
   **not** that the customer paid. This distinction is enforced by tests,
-  is a standing rule under AGENTS.md §4, and is backed by the official-source
+  is a standing rule under AGENTS.md §3, and is backed by the official-source
   research record in `docs/ZIBAL-RESEARCH.md`.
 - **`trackId` is the callback authenticator.** `handle_callback()` compares
   the incoming `trackId` against the value stored on the order **before**

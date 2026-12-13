@@ -15,7 +15,7 @@ main afterwards. Cite PR numbers, not branch SHAs, in any docs you update.
 one (H-01, M-04, C-08, ...). The authoritative backlog is
 docs/RELEASE-GATES.md. -->
 
-## 2. Change gate (AGENTS.md §5) — REQUIRED for payment / auth / DB schema
+## 2. Owner approval (AGENTS.md §5 Change control) — REQUIRED for payment / auth / DB schema
 
 <!-- Delete this whole section if the change touches none of those. -->
 
@@ -37,7 +37,7 @@ Evidence:
 
 **Rollback command / recovery (when applicable; write N/A for docs-only changes)**
 
-## 3. Evidence (AGENTS.md §6)
+## 3. Evidence (AGENTS.md §6 Verification and evidence)
 
 <!-- Paste real output. Every claim needs an executed test, CI log,
 phpstan/phpunit/lint output, PR link, or commit SHA. Otherwise write
@@ -84,7 +84,7 @@ still UNKNOWN? Completion may not be claimed while any backlog item is open. -->
 orders and payments created after deployment. Database restore is exceptional,
 not the default. Docs-only changes: N/A. -->
 
-## AGENTS.md §5 note
+## AGENTS.md §5 — Change control
 
 <!--
 Production deployment decision belongs to the project owner. Agent provides

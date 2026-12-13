@@ -120,7 +120,7 @@ section). Every claim in this file is now checked rather than remembered.
 - **`inquiry` outcome is determined ONLY by `status`** .
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,
   **not** that the customer paid. This distinction is enforced by tests,
-  is a standing rule under AGENTS.md §4, and is backed by the official-source
+  is a standing rule under AGENTS.md §3, and is backed by the official-source
   research record in `docs/ZIBAL-RESEARCH.md`.
 - **`trackId` is the callback authenticator.** `handle_callback()` compares
   the incoming `trackId` against the value stored on the order **before**

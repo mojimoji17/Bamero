@@ -6,12 +6,12 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 - Decision: customer login and registration will use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
 - Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
-- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Gate 4 implementation and verification remain open.
+- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Authentication implementation and verification remain open.
 
 ## Standards audit
 - Current source-based standards, security, accessibility, responsive and release-gap review: [docs/STANDARDS-AND-COVERAGE-AUDIT.md](docs/STANDARDS-AND-COVERAGE-AUDIT.md).
 
-## Release Engineering & Gates
+## Release readiness
 - Release readiness uses risk-based criteria in `docs/RELEASE-GATES.md`; only gates relevant to the candidate's changed features and risks apply.
 - Day-to-day operations, incident response and rollback: `docs/RUNBOOK.md` — partial; its `UNKNOWN` register lists everything that still needs a runtime.
 

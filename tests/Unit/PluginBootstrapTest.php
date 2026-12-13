@@ -216,7 +216,9 @@ final class PluginBootstrapTest extends TestCase {
 		$this->assertIsArray( $roots );
 
 		foreach ( $roots as $plugin_dir ) {
-			foreach ( (array) glob( $plugin_dir . '/includes/*.php' ) as $file ) {
+			$includes = glob( $plugin_dir . '/includes/*.php' );
+
+			foreach ( ( is_array( $includes ) ? $includes : array() ) as $file ) {
 				++$scanned;
 				$code = (string) file_get_contents( $file );
 

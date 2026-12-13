@@ -79,7 +79,9 @@ function extract_from_file( string $path, string $root ): array {
 
 	$rel   = str_starts_with( $path, $root ) ? ltrim( substr( $path, strlen( $root ) ), '/' ) : $path;
 	$found = array();
-	$seen  = array();
+	// msgid => space-separated list of "#:" references, first occurrence included.
+	// Kept apart from $found so the entry shapes stay exact for static analysis.
+	$refs = array();
 
 	foreach ( TRANSLATE_FUNCTIONS as $fn ) {
 		$pattern = '/\b' . preg_quote( $fn, '/' ) . '\s*\(\s*(\'(?:[^\'\\\\]|\\\\.)*\')\s*,\s*\'([^\']+)\'\s*\)/';
@@ -92,28 +94,34 @@ function extract_from_file( string $path, string $root ): array {
 			$msgid = strip_single_quoted( $matches[1][ $i ][0] );
 			$line  = substr_count( substr( $source, 0, $whole[1] ), "\n" ) + 1;
 			$key   = $msgid;
+			$ref   = $rel . ':' . $line;
 
-			if ( isset( $seen[ $key ] ) ) {
-				$ref = $rel . ':' . $line;
-
+			if ( isset( $refs[ $key ] ) ) {
 				// Same msgid twice on one line (e.g. label + buttonText) must
 				// not produce a duplicated "#:" reference.
-				if ( ! in_array( $ref, explode( ' ', $found[ $seen[ $key ] ]['file'] ), true ) ) {
-					$found[ $seen[ $key ] ]['file'] .= ' ' . $ref;
+				if ( ! in_array( $ref, explode( ' ', $refs[ $key ] ), true ) ) {
+					$refs[ $key ] .= ' ' . $ref;
 				}
 				continue;
 			}
 
-			$seen[ $key ] = count( $found );
+			$refs[ $key ] = $ref;
 			$found[]      = array(
-				'file'  => $rel . ':' . $line,
+				'file'  => $ref,
 				'line'  => $line,
 				'msgid' => $msgid,
 			);
 		}
 	}
 
-	return $found;
+	// Fold every collected reference of a repeated msgid back into its first entry.
+	$merged = array();
+	foreach ( $found as $entry ) {
+		$entry['file'] = $refs[ $entry['msgid'] ];
+		$merged[]      = $entry;
+	}
+
+	return $merged;
 }
 
 /**

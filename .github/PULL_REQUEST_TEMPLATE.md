@@ -1,9 +1,9 @@
 <!--
 Bamero PR template.
 
-For anything touching payment, auth, or database schema, section 2 is
-MANDATORY (AGENTS.md §5 Change Gate). If you cannot fill in a section with
-real executed evidence, write "UNKNOWN: <what>" - do not guess.
+For payment, authentication, schema or locked-ADR changes, complete section 2
+and obtain owner approval before implementation/merge as required by AGENTS.md.
+For unavailable evidence, write "UNKNOWN: <what>" - do not guess.
 
 Batches are squash-merged, so your branch SHAs will NOT be reachable from
 main afterwards. Cite PR numbers, not branch SHAs, in any docs you update.
@@ -35,7 +35,7 @@ Actual:
 Evidence:
 ```
 
-**Rollback command**
+**Rollback / recovery (when applicable; write N/A for docs-only changes)**
 
 ## 3. Evidence (AGENTS.md §6)
 
@@ -52,11 +52,11 @@ phpstan/phpunit/lint output, PR link, or commit SHA. Otherwise write
 
 **Local counts:** `lint N files, errors: X` / `PHPStan: …` / `PHPUnit: OK (N tests, N assertions)`
 
-## 4. Mutation proof
+## 4. Targeted mutation proof (risk-based)
 
-<!-- A new test that passes on first run proves nothing. Break the fix
-deliberately, show the test fails with a meaningful message, restore, show
-green. Paste both outputs. Skip only if this PR adds no behaviour. -->
+<!-- Use for high-risk behavior when a meaningful, safe mutation is available
+(payment state, authentication, permissions, replay/idempotency). Not required
+for docs, CSS, translations, mechanical refactors or low-risk edits. -->
 
 **Mutation applied:**
 
@@ -78,9 +78,11 @@ green. Paste both outputs. Skip only if this PR adds no behaviour. -->
 <!-- Honest scope. What did you look at and leave alone, and why? What is
 still UNKNOWN? Completion may not be claimed while any backlog item is open. -->
 
-## 7. Rollback
+## 7. Recovery notes (when applicable)
 
-<!-- Exact command(s). `git revert <range>` is the normal answer. -->
+<!-- Describe the narrowest safe recovery for code/config/data changes. Preserve
+orders and payments created after deployment. Database restore is exceptional,
+not the default. Docs-only changes: N/A. -->
 
 ## AGENTS.md §5 note
 

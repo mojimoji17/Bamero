@@ -55,8 +55,9 @@ Before production:
 [ ] PHP execution blocked in /wp-content/uploads/
 [ ] Database backup verified restorable
 
-## Recovery and rollback
-1. Stop the affected operation first; for payment incidents, disable the Zibal gateway.
+## Rollback
+
+1. Stop the affected operation; for payment incidents, disable the Zibal gateway.
 2. Preserve logs, order IDs, provider track IDs and all customer/order/payment data.
 3. Disable or revert the affected code/configuration through the reviewed deployment path.
 4. Reconcile WooCommerce orders with Zibal provider state before changing payment status.

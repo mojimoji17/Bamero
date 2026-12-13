@@ -2657,50 +2657,24 @@ final class DocsIntegrityTest extends TestCase {
 	 * Expected: the two sets are equal and non-empty
 	 * Actual:   see assertions below
 	 */
-	public function test_security_md_citation_note_names_the_agents_sections_that_supply_its_markers(): void {
+	public function test_security_md_uses_traceable_zibal_research_without_legacy_markers(): void {
 		$security = $this->read( 'SECURITY.md' );
-		$agents   = $this->read( 'AGENTS.md' );
+		$research = $this->read( 'docs/ZIBAL-RESEARCH.md' );
 
-		preg_match_all( '/\[citation:(\d+)\]/', $security, $used );
-		$markers = array_values( array_unique( $used[1] ) );
-		$this->assertNotEmpty( $markers, 'SECURITY.md carries no [citation:N] markers, so the note explaining them has nothing to describe - re-derive this guard.' );
-
-		preg_match_all( '/^## (\d+)\. .*?(?=^## |\z)/ms', $agents, $sections, PREG_SET_ORDER );
-		$this->assertNotEmpty( $sections, 'AGENTS.md has no numbered `## N.` sections, so a marker cannot be located in it.' );
-
-		$supplying = array();
-		foreach ( $sections as $section ) {
-			preg_match_all( '/\[citation:(\d+)\]/', $section[0], $section_markers );
-
-			foreach ( $section_markers[1] as $marker ) {
-				if ( in_array( $marker, $markers, true ) ) {
-					$supplying[] = (int) $section[1];
-				}
-			}
-		}
-
-		$supplying = array_values( array_unique( $supplying ) );
-		sort( $supplying );
-		$this->assertNotEmpty( $supplying, 'None of the [citation:N] markers SECURITY.md uses appears anywhere in AGENTS.md, so "carried over from AGENTS.md" would be false.' );
-
-		$found = preg_match( '/\*\*Note on.*?(?=\n(?!>))/s', $security, $note );
-		if ( 1 !== $found ) {
-			self::fail( 'SECURITY.md no longer carries the blockquoted note about [citation:N] markers that this guard reads.' );
-		}
-
-		preg_match_all( '/§(\d+)/', $note[0], $named );
-		$named = array_values( array_unique( array_map( 'intval', $named[1] ) ) );
-		sort( $named );
-		$this->assertNotEmpty( $named, 'SECURITY.md\'s citation note names no AGENTS.md section at all, so a reader is not told where the markers came from.' );
-
-		$this->assertSame(
-			$supplying,
-			$named,
-			sprintf(
-				"SECURITY.md's citation note names AGENTS.md section(s) %s, but the markers it carries are defined in section(s) %s. The note must name every section a marker comes from, and no other.",
-				implode( ', ', $named ),
-				implode( ', ', $supplying )
-			)
+		$this->assertStringNotContainsString(
+			'[citation:',
+			$security,
+			'SECURITY.md must not retain unresolved citation markers; link directly to the traceable research record.'
+		);
+		$this->assertStringContainsString(
+			'docs/ZIBAL-RESEARCH.md',
+			$security,
+			'Zibal protocol claims must point to the repository research record.'
+		);
+		$this->assertStringContainsString(
+			'Official',
+			$research,
+			'The linked Zibal research record must identify its official-source provenance.'
 		);
 	}
 

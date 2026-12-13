@@ -9,7 +9,7 @@ Agent MUST NOT:
 - Modify production files directly (staging only)
 - Use non-official sources for security/API decisions
 - Bypass capability checks or nonce verification in any code path
-- Use `__return_true` as `permission_callback` in REST endpoints
+- Give each REST route an explicit permission callback suited to the route; privileged routes must check capabilities. Public routes must still validate input and control abuse.
 - Write to posts table directly (HPOS is authoritative)
 - Treat Zibal `result: 100` from an inquiry call as payment success
 
@@ -67,11 +67,11 @@ For bug fixes and features, report the checks that were actually run and whether
 
 ## 7. Security Non-Negotiables
 - All output escaped per context: `esc_html()`, `esc_attr()`, `esc_url()`
-- All input sanitized: `sanitize_text_field()`, `absint()`
+- Validate and sanitize each input for its expected type and context (for example, `sanitize_text_field()` for plain text and `absint()` for positive IDs).
 - All SQL parameterized via `$wpdb->prepare()`
-- All form/AJAX/REST actions nonce-verified
+- Verify nonces for state-changing browser forms and AJAX; REST routes must use an appropriate permission callback and verify a nonce when using cookie-based authentication.
 - All privileged actions capability-checked (`current_user_can()`)
-- HPOS compatibility declaration in custom plugin main file:
+- A custom plugin that reads or changes WooCommerce orders must declare HPOS compatibility in its main file:
   `FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true)` [citation:4][citation:10]
 
 ## 8. Communication

@@ -8,7 +8,7 @@ Status: **Gate 0 ✅ · Gate 1 ✅ · Gate 2 / Gate 3 deliverable code merged to
 Audit baseline: `df64413` (2026-12-01) — the date of the "Known gaps" audit in §4 below. **Present-tense claims in this file are re-audited after that baseline**, not frozen at it; the latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07), which checks the ADR-004 baseline. The most recent pass is `docs/TEST-EVIDENCE.md` **T-041** (2026-12-12), which moved both colour-audit tools of T-040 into the repository so the WCAG figures above are re-runnable from a fresh clone (§8.1 of the Runbook documents prerequisites, input, output and exit codes).
 
 <!-- /coderabbit-ai-generated:v1 -->
-Authority: `AGENTS.md` (v2.2.0), `SECURITY.md`
+Authority: `AGENTS.md` (v2.4.0); security-reporting policy: `SECURITY.md`.
 
 ---
 

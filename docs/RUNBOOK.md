@@ -41,7 +41,7 @@ repository does not hold.
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
 - **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
-- **Stack baseline:** PHP 8.2+, PHPStan level 6, PHPUnit 11 (ADR-004).
+- **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
 
@@ -112,25 +112,59 @@ CI runs those six jobs on every push and every pull request:
 
 ## 4. Rollback
 
-`README.md`'s four steps, expanded with the exact commands.
+The five steps below are the operational sequence. Database restoration is not
+the default rollback for an online store: it can erase orders, customer changes
+or payment records created after the snapshot and leave WooCommerce out of sync
+with Zibal.
 
-1. **Restore the database from the pre-deploy snapshot.**
-   *The drill for this has never been executed* — `UNKNOWN` whether a snapshot
-   exists and restores. Treat database restore as unproven until a controlled restore drill is executed.
-2. **Revert theme/plugin files via git.**
-   ```sh
-   git revert -m 1 <squash-sha>     # undo one PR from a merge commit
-   git revert <tag>                 # undo everything since a release tag
-   ```
-3. **Verify HPOS table integrity:** `wp wc hpos status` → expect
-   *Unsynced orders: 0* (or `wp wc hpos count_unmigrated` → *There are 0
-   orders to be synced.*).
-4. **Smoke test:** add product → checkout → Zibal redirect.
+1. **Stop the harmful operation.** For a payment incident, disable the Zibal
+   gateway in WooCommerce before attempting code or database recovery.
+2. **Preserve evidence.** Retain logs, order IDs, Zibal track IDs, timestamps
+   and the current deployment/configuration state. Never copy credentials or
+   customer secrets into the incident record.
+3. **Establish data impact.** Identify orders, payments, refunds, account changes
+   and other writes created after the last known-good point.
+4. **Use the narrowest safe recovery.** Prefer disabling the affected feature,
+   reverting application code/configuration or applying a tested forward fix.
+   A Git revert does not reverse database migrations or external provider actions.
+5. **Reconcile and verify.** Reconcile WooCommerce orders with provider state,
+   run the relevant smoke tests and verify HPOS synchronization where order
+   state is affected before resuming operations.
 
-Per-gate rollback procedures (including *disable gateway in WC settings* and
-*reconcile pending orders via `inquiry()` `status`*) live in
-`docs/RELEASE-GATES.md`'s gate table — that table is authoritative for gates;
-this file is authoritative for day-to-day operations.
+### 4.1 Code rollback
+
+Use the repository's reviewed Git history to revert the specific deployment
+commit/PR, then rebuild and deploy through the verified deployment mechanism.
+Do not assume this repository has a deployment pipeline: §3 records that it
+currently does not.
+
+### 4.2 Database restore — exceptional path only
+
+Restore a database snapshot only when the incident cannot be safely recovered
+by disabling/reverting code or by a targeted data repair, and only after the
+owner approves the data-loss implications. Before restoring:
+
+- establish the snapshot time and prove the backup is restorable;
+- identify all orders, payments, refunds, user changes and other writes since
+  that point;
+- export/preserve those newer records and establish a reconciliation plan with
+  WooCommerce and Zibal;
+- confirm the restore will not create duplicate charges, erase paid orders or
+  falsely mark unpaid orders as paid;
+- record the exact restore command, expected impact and post-restore checks.
+
+If any prerequisite is UNKNOWN, do not execute the restore. Escalate and
+preserve the current data.
+
+### 4.3 Verification after recovery
+
+- Confirm the affected feature behaves as expected.
+- Run the relevant checkout/payment/account smoke test.
+- Check `wp wc hpos status` and `wp wc hpos count_unmigrated` where HPOS/order
+  state is in scope.
+- Reconcile every affected Zibal transaction using provider state and the
+  WooCommerce order record.
+- Record Input / Action / Expected / Actual / Evidence and remaining risks.
 
 ---
 
@@ -348,6 +382,6 @@ so a partial run cannot be read as a pass.
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
 - `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-041).
-- `README.md` — deployment gate checklist and the four rollback steps.
+- `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

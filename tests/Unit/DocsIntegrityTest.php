@@ -2672,7 +2672,7 @@ final class DocsIntegrityTest extends TestCase {
 			'Zibal protocol claims must point to the repository research record.'
 		);
 		$this->assertStringContainsString(
-			'Official',
+			'official sources only',
 			$research,
 			'The linked Zibal research record must identify its official-source provenance.'
 		);

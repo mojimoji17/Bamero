@@ -117,7 +117,7 @@ section). Every claim in this file is now checked rather than remembered.
   reach a Zibal amount. The cart, tax and shipping maths is WooCommerce core's
   and runs on the server.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
-- **`inquiry` outcome is determined ONLY by `status`** [citation:3][citation:9].
+- **`inquiry` outcome is determined ONLY by `status`** .
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,
   **not** that the customer paid. This distinction is enforced by tests,
   is a standing rule under AGENTS.md §4, and is backed by the official-source

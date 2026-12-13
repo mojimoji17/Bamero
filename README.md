@@ -8,6 +8,9 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
 - See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Gate 4 implementation and verification remain open.
 
+## Standards audit
+- Current source-based standards, security, accessibility, responsive and release-gap review: [docs/STANDARDS-AND-COVERAGE-AUDIT.md](docs/STANDARDS-AND-COVERAGE-AUDIT.md).
+
 ## Release Engineering & Gates
 - Delivery follows the 8-Gate model (`Gate 0` through `Gate 7`) documented in `docs/RELEASE-GATES.md`.
 - Day-to-day operations, incident response and rollback: `docs/RUNBOOK.md` — partial; its `UNKNOWN` register lists everything that still needs a runtime.

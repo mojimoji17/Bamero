@@ -2,11 +2,11 @@
 
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
-## Auth Policy (PENDING OWNER DECISION — see AGENTS.md §3 & SECURITY.md)
-- Status: **DEFERRED** (not yet approved; no standards-compliance claim may be made until confirmed)
-- Proposed path (unconfirmed): SMS OTP via official Iranian SMS gateway + mandatory TOTP (RFC 6238) fallback
-- Conditional requirement (only if proposed path is approved per OWASP ASVS 5.0 V6.6.1): login page must display `"SMS can be intercepted. Enable authenticator app for stronger security."`
-- See `SECURITY.md` and `docs/RELEASE-GATES.md` (ADR-005) for decision status and Gate 4 isolation.
+## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
+- Decision: if customer OTP authentication is included later, use Melipayamak SMS OTP only; TOTP and alternate OTP channels are excluded.
+- Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.
+- Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
+- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Gate 4 implementation and verification remain open.
 
 ## Release Engineering & Gates
 - Delivery follows the 8-Gate model (`Gate 0` through `Gate 7`) documented in `docs/RELEASE-GATES.md`.
@@ -46,9 +46,8 @@ Production e-commerce store. WordPress + WooCommerce + HPOS.
 ## Deployment Gate
 Before production:
 [ ] Staging URL tested with real Zibal sandbox transaction
-[ ] SMS OTP consumption race condition tested (two parallel requests, one succeeds)
+[ ] If future `bamero-auth` is included: SMS OTP race test passed (two parallel requests, exactly one succeeds)
 [ ] HPOS sync status = "No pending orders"
-[ ] TOTP fallback visible on login page
 [ ] DISALLOW_FILE_EDIT = true in wp-config.php
 [ ] PHP execution blocked in /wp-content/uploads/
 [ ] Database backup verified restorable

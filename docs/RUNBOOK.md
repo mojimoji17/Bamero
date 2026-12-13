@@ -1,14 +1,13 @@
 # Bamero — Operations Runbook
 
-**Status: partial, and deliberately marked so.** This file is the *Runbook* deliverable
-of **Gate 6** (backlog `C-11`). It documents only what this repository can honestly
-document today. Anything that needs a runtime this repository does not have is written
-as `UNKNOWN: <what>` rather than guessed — `AGENTS.md` §8 requires stopping and asking
-instead of approximating.
+**Status: partial.** This runbook records only operational procedures supported by
+repository evidence. Host/runtime facts that are unavailable are marked
+`UNKNOWN` rather than inferred.
 
-**Still not delivered under `C-11`:** monitoring/alerting configuration and an
-executed backup → restore drill. Both need staging/production access, which is
-`UNKNOWN`. **Gate 6 therefore remains blocked**, and so does Gate 7.
+**Operational readiness is incomplete:** monitoring/alerting configuration and
+an executed backup/restore drill have not been verified because staging/production
+access is UNKNOWN. Production release approval remains blocked until the applicable
+operational controls are verified.
 
 ---
 
@@ -19,14 +18,14 @@ repository does not hold.
 
 | `UNKNOWN:` | Directly blocks |
 |---|---|
-| Staging URL / DB credentials | deploy, Gate 2/3 runtime verification, Gate 5, Gate 6 |
+| Staging URL / DB credentials | deploy, live commerce verification, UAT and operational readiness |
 | How a build reaches the server — **no deploy workflow exists** (`.github/workflows/` holds only `ci.yml`) | §3 Deploy |
-| Production vs staging — set `WP_ENVIRONMENT_TYPE` in `wp-config.php` (`staging` on staging; unset or `production` on production hides the gateway while `merchant` is still sandbox `zibal`) | Gate 3 staging run |
+| Production vs staging — set `WP_ENVIRONMENT_TYPE` in `wp-config.php` (`staging` on staging; unset or `production` on production hides the gateway while `merchant` is still sandbox `zibal`) | live payment verification |
 | Format of a real Zibal merchant ID | any validation of `merchant` |
-| Store currency, tax/shipping/inventory rules | Gate 2 store configuration |
+| Store currency, tax/shipping/inventory rules | store configuration and checkout acceptance |
 | Whether the deployment loads Composer's autoloader | runtime loading path |
 | Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
-| Monitoring & alerting stack — **none configured in this repository** | Gate 6 |
+| Monitoring & alerting stack — **none configured in this repository** | operational readiness |
 | Backup & restore drill — **never executed** | Gate 6 |
 | Exact production deployment mechanism | deploy procedure; no deployment pipeline is present in this repository |
 
@@ -117,7 +116,7 @@ CI runs those six jobs on every push and every pull request:
 
 1. **Restore the database from the pre-deploy snapshot.**
    *The drill for this has never been executed* — `UNKNOWN` whether a snapshot
-   exists and restores. Treat step 1 as unproven until Gate 6's restore drill runs.
+   exists and restores. Treat database restore as unproven until a controlled restore drill is executed.
 2. **Revert theme/plugin files via git.**
    ```sh
    git revert -m 1 <squash-sha>     # undo one PR from a merge commit
@@ -347,7 +346,7 @@ so a partial run cannot be read as a pass.
 
 ## Related documents
 
-- `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
+- `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
 - `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-041).
 - `README.md` — deployment gate checklist and the four rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).

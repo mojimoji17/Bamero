@@ -13,8 +13,15 @@ This is the practical development workflow. Binding constraints are in
 
 `composer check` is not the complete CI workflow. CI also runs Composer
 validation, the coverage floor and PHPUnit false-green guard, the Zibal sandbox
-contract smoke test, and `composer audit --locked`. Read the workflow result
-for the exact commit; never infer CI success from a local command.
+contract smoke test, and `composer audit --locked`. CI also runs
+`bin/check-coverage-floor.php` (95.00% line floor) and requires a real
+`OK (N tests, N assertions)` summary so an early process exit cannot report a
+false green. Read the workflow result for the exact commit; never infer CI
+success from a local command.
+
+Two guards exist against the historical ABSPATH-exit false green:
+`PluginBootstrapTest::test_autoloadable_includes_files_never_call_exit()` and
+a CI grep requiring a real `OK (N tests, N assertions)` summary line.
 
 Individual gates:
 
@@ -76,8 +83,8 @@ Do not add a test suite declaration for a directory/suite that does not exist.
   Read the rationale beside existing exclusions before changing them.
 - Do not broadly disable WordPress standards. A new exclusion must be narrow,
   justified by the execution context, and must not remove a real security check.
-- PHPStan level 6 covers the configured source, tests and tools. Prefer fixing
-  types and declared shapes over suppressions.
+- PHPStan level 6 over `wp-content`, `tests` and `bin` (`phpstan.neon`). Prefer
+  fixing types and declared shapes over suppressions.
 - Keep test doubles aligned with the WordPress/WooCommerce APIs they represent.
   A stubbed unit test proves only the behavior exercised through that stub.
 

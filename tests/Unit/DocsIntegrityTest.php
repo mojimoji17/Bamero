@@ -1109,54 +1109,32 @@ final class DocsIntegrityTest extends TestCase {
 	 * Expected: the two sets are equal and non-empty
 	 * Actual:   see assertions below
 	 */
-	public function test_release_gates_status_line_names_every_gate_in_the_gate_table(): void {
+	public function test_release_gates_use_risk_based_acceptance_and_measurable_performance(): void {
 		$doc = $this->read( 'docs/RELEASE-GATES.md' );
 
-		preg_match( '/^## 3\. 8-Gate Delivery Plan(.*?)(?=^## |\z)/ms', $doc, $section );
-		$this->assertNotEmpty(
-			$section,
-			'docs/RELEASE-GATES.md no longer has the "3. 8-Gate Delivery Plan" section - the structure this guard reads has changed.'
+		$this->assertStringContainsString(
+			'## 3. Release gates — risk-based acceptance',
+			$doc,
+			'Release criteria must be risk-based rather than an unconditional multi-stage gate ceremony.'
 		);
 
-		preg_match_all( '/^\| \*\*Gate (\d+) — /m', $section[1], $table_matches );
-		$in_table = array_unique( array_map( 'intval', $table_matches[1] ) );
-		sort( $in_table );
-
-		$this->assertNotEmpty( $in_table, 'No gate rows were extracted from the gate table - the row format changed.' );
-
-		preg_match( '/^Status: \*\*(.+?)\*\*/ms', $doc, $status_match );
-		$this->assertNotEmpty(
-			$status_match,
-			'docs/RELEASE-GATES.md has no bolded `Status:` line at the top - the structure this guard reads has changed.'
-		);
-
-		preg_match_all( '/\bGates? (\d+)(?:\s*[-–—]\s*(\d+))?/', $status_match[1], $status_matches );
-
-		$in_status = array();
-		foreach ( $status_matches[1] as $index => $first ) {
-			$first = (int) $first;
-			$last  = '' !== $status_matches[2][ $index ]
-				? (int) $status_matches[2][ $index ]
-				: $first;
-			for ( $g = $first; $g <= $last; $g++ ) {
-				$in_status[] = $g;
-			}
+		foreach ( array( 'Architecture & scope', 'Build & code quality', 'Commerce & data', 'Payment', 'Identity & access', 'UX, accessibility & performance', 'Operations & release' ) as $gate ) {
+			$this->assertStringContainsString(
+				'| ' . $gate . ' |',
+				$doc,
+				'The release matrix is missing the applicable risk area: ' . $gate
+			);
 		}
-		$in_status = array_unique( $in_status );
-		sort( $in_status );
 
-		$missing = array_values( array_diff( $in_table, $in_status ) );
-		$extra   = array_values( array_diff( $in_status, $in_table ) );
-
-		$this->assertSame(
-			array(),
-			$missing,
-			'The status line does not mention gate(s) ' . implode( ', ', $missing ) . ' that the gate table defines - the summary is incomplete.'
+		$this->assertStringContainsString(
+			'not universal release gates',
+			$doc,
+			'Performance goals must not be release-blocking until the measurement method and workload are defined.'
 		);
-		$this->assertSame(
-			array(),
-			$extra,
-			'The status line mentions gate(s) ' . implode( ', ', $extra ) . ' that the gate table does not define - the summary has drifted from the model.'
+		$this->assertStringContainsString(
+			'Database restoration is a last-resort',
+			$doc,
+			'Database restoration must remain exceptional and data-loss-aware, not the default rollback.'
 		);
 	}
 

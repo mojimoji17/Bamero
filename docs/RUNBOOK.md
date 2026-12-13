@@ -55,12 +55,12 @@ An item that cannot be ticked from this repository is not ticked.
       (no staging access). CI runs a `Zibal sandbox smoke (request → verify → inquiry)`
       job on every run against `merchant="zibal"`; that proves **Zibal's API contract**,
       not a store checkout. Do not read it as the latter.
-- [ ] **SMS OTP consumption race test** — **blocked**: Gate 4 / ADR-005 is
-      `DEFERRED`, and `wp-content/plugins/bamero-auth` does not exist.
+- [ ] **SMS OTP consumption race test** — required only if the future
+      `bamero-auth` plugin is included; currently not applicable because the
+      plugin is not implemented in this repository.
 - [ ] **HPOS sync status = "No pending orders"** — `wp wc hpos count_unmigrated`
       (expect `There are 0 orders to be synced.`; full overview:
       `wp wc hpos status`) — needs a WP runtime: `UNKNOWN` from this machine.
-- [ ] **TOTP fallback visible on login page** — same blocker as the OTP race.
 - [ ] **`DISALLOW_FILE_EDIT = true` in `wp-config.php`** — server-side, not in this
       repository, therefore **not verifiable from a green CI run**.
 - [ ] **PHP execution blocked in `/wp-content/uploads/`** — server-side (`.htaccess`

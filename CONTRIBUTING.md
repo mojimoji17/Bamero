@@ -4,7 +4,7 @@ This is the practical development workflow. Binding constraints are in
 [`AGENTS.md`](AGENTS.md); release criteria are in
 [`docs/RELEASE-GATES.md`](docs/RELEASE-GATES.md).
 
-## Requirements and setup
+## Getting set up
 
 - PHP >= 8.2 and Composer 2.
 - Install dependencies with `composer install`.
@@ -16,7 +16,7 @@ validation, the coverage floor and PHPUnit false-green guard, the Zibal sandbox
 contract smoke test, and `composer audit --locked`. Read the workflow result
 for the exact commit; never infer CI success from a local command.
 
-Useful focused commands:
+Individual gates:
 
 ```sh
 composer lint
@@ -26,6 +26,13 @@ composer test
 composer validate --strict --no-check-publish
 composer check
 ```
+
+### The coding standard
+
+PHPCS uses the full `WordPress` standard configured in `phpcs.xml.dist`.
+Read the rationale beside existing exclusions before changing them. Keep
+exclusions narrow and evidence-based; do not disable security-relevant checks
+to silence unrelated findings.
 
 ## Branches, commits and pull requests
 
@@ -115,16 +122,20 @@ See `AGENTS.md` and the relevant ADR/research record for full constraints.
 
 ## Documentation ownership
 
+Eight documents are kept in sync with the code:
+
 | Document | Owns |
-|---|---|
 | `AGENTS.md` | Binding agent and architecture/security constraints |
 | `CONTRIBUTING.md` | Local workflow, tests and PR evidence |
 | `SECURITY.md` | Security reporting and security posture |
 | `docs/RELEASE-GATES.md` | Release gates, blockers and current readiness |
 | `docs/RUNBOOK.md` | Operational procedures and recovery |
 | `docs/TEST-EVIDENCE.md` | Append-only record of executed evidence |
-| `docs/ADR-*.md` | Owner-approved architecture/product decisions |
-| `docs/*-RESEARCH.md` | Source provenance and verified external contracts |
+| `docs/ADR-005-AUTHENTICATION.md` | Owner-approved authentication/product decision |
+| `docs/STANDARDS-AND-COVERAGE-AUDIT.md` | Standards scope and reproducible quality audit |
+| `docs/WOO-CLI-RESEARCH.md` | Verified WP-CLI command provenance |
+| `docs/WOO-TEMPLATES-RESEARCH.md` | Verified WooCommerce template provenance |
+| `docs/ZIBAL-RESEARCH.md` | Verified Zibal API contract provenance |
 
 Each requirement has one authoritative home. Other documents should link to it
 rather than restating it with a different threshold or interpretation.

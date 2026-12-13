@@ -29,7 +29,6 @@ Authority: `AGENTS.md` (v2.2.0), `SECURITY.md`
 | Unresolved / Unknown Item | Directly Blocks | Does NOT Block |
 |---|---|---|
 | ADR-005 implementation inputs: Melipayamak official API contract, sender line, staging credentials, delivery-status behavior, and approved account-recovery operations | Gate 4 (`bamero-auth`), Gate 5 Auth/UAT, Gate 7 | Gate 0 ADRs (ADR-001..004), Gate 1 CI, Gate 2 theme/catalog prep, Gate 3 Zibal gateway |
-| Local Termux `php` / `composer` absent (requires user permission per Termux rule) | Local execution of `php -l`, PHPStan, PHPUnit in Termux | GitHub Actions CI execution (`.github/workflows/ci.yml` on `origin/ci/workflows`), doc/config review |
 | `UNKNOWN`: Staging WP/WC environment & DB credentials | Gate 2/3 runtime integration & `tests/Integration`, Gate 5 load/UAT, Gate 6 | Gate 1 CI baseline (`lint`, `phpstan`, `phpunit` unit, `zibal-sandbox-smoke`) |
 | `UNKNOWN`: Commerce rules (tax, shipping zones, inventory policy, currency conversion) | Gate 2 WooCommerce store configuration | Gate 1 CI baseline, Gate 3 pure gateway contract tests |
 

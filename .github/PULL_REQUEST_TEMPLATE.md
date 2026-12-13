@@ -35,7 +35,7 @@ Actual:
 Evidence:
 ```
 
-**Rollback / recovery (when applicable; write N/A for docs-only changes)**
+**Rollback command / recovery (when applicable; write N/A for docs-only changes)**
 
 ## 3. Evidence (AGENTS.md §6)
 

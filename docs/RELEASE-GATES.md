@@ -91,7 +91,11 @@ is required only where the actual risk, access model or hosting policy demands i
 
 ---
 
-## 4. Known gaps (repository audit, 2026-12-01, tip `df64413`)
+## 4. Historical audit record — non-normative archive (2026-12-01)
+
+> **Do not use this section as current policy or as a release checklist.** It preserves findings and labels from a superseded audit snapshot for traceability only. The former numbered gate model is retired. The only current release criteria are §2 (current blockers) and §3 (risk-based acceptance). Where this archive conflicts with current code, ADRs, evidence or §2–3, this archive is stale and must not guide implementation or release decisions.
+
+### Archived findings from 2026-12-01
 
 > Historical note: older audit entries below refer to the former Gate 0–7 plan. Those labels are retained only to preserve the context of prior work; the active release policy is the risk-based matrix in §3.
 

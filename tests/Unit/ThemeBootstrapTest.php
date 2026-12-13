@@ -295,6 +295,82 @@ final class ThemeBootstrapTest extends TestCase {
 	}
 
 	/**
+	 * Input:    the owner's price decision - "150,000 ریال", never "﷼150,000"
+	 * Action:   run the two WooCommerce core filters functions.php registered
+	 * Expected: Rial currencies print the amount first with the Persian unit
+	 *           word after it; every other currency keeps the core format
+	 * Actual:   see assertions
+	 *
+	 * WooCommerce hard-codes "%1$s%2$s" (symbol first) and returns U+FDFC for
+	 * IRR, so the storefront showed "﷼150,000". Both halves of the decision
+	 * are two documented core filters; a third change would reorder a price
+	 * nobody decided to reorder, so the exact format string is pinned here.
+	 */
+	public function test_prices_render_amount_first_with_the_rial_word(): void {
+		$this->assertContains(
+			'woocommerce_currency_symbol',
+			WpStubs::$filters,
+			'functions.php must filter the currency symbol or WooCommerce prints the ﷼ glyph verbatim.'
+		);
+
+		$this->assertContains(
+			'woocommerce_price_format',
+			WpStubs::$filters,
+			'functions.php must filter the price format or the unit stays in front of the amount.'
+		);
+
+		$symbol_filter = WpStubs::$filter_callbacks['woocommerce_currency_symbol'][0] ?? null;
+		$format_filter = WpStubs::$filter_callbacks['woocommerce_price_format'][0] ?? null;
+
+		$this->assertTrue( is_callable( $symbol_filter ), 'The currency symbol filter was not registered.' );
+		$this->assertTrue( is_callable( $format_filter ), 'The price format filter was not registered.' );
+
+		WpStubs::$woocommerce_currency = 'IRR';
+
+		$this->assertSame(
+			'ریال',
+			$symbol_filter( '﷼', 'IRR' ),
+			'IRR must render the Persian unit word instead of the U+FEFC glyph.'
+		);
+
+		$this->assertSame(
+			'%2$s&nbsp;%1$s',
+			$format_filter( '%1$s%2$s' ),
+			'IRR must print the amount before the unit, joined by a non-breaking space so the unit cannot wrap onto its own line.'
+		);
+
+		// The composed string is what a customer actually reads.
+		$unit     = $symbol_filter( '﷼', 'IRR' );
+		$rendered = sprintf(
+			$format_filter( '%1$s%2$s' ),
+			'<span class="woocommerce-Price-currencySymbol">' . $unit . '</span>',
+			'150,000'
+		);
+
+		$this->assertSame(
+			'150,000&nbsp;<span class="woocommerce-Price-currencySymbol">ریال</span>',
+			$rendered,
+			'A 150,000 Rial price must read "150,000 ریال" in that order.'
+		);
+
+		WpStubs::$woocommerce_currency = 'USD';
+
+		$this->assertSame(
+			'﷼',
+			$symbol_filter( '﷼', 'USD' ),
+			'A non-Rial currency must keep its own symbol; the store could be reconfigured.'
+		);
+
+		$this->assertSame(
+			'%1$s%2$s',
+			$format_filter( '%1$s%2$s' ),
+			'A non-Rial currency must keep WooCommerce\'s core format instead of being silently reordered.'
+		);
+
+		WpStubs::$woocommerce_currency = 'IRR';
+	}
+
+	/**
 	 * @return array<string, array{string, list<array{0: string, 1: string, 2: string}>}>
 	 */
 	public static function pattern_provider(): array {

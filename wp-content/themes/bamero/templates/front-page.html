@@ -5,30 +5,66 @@
 
 	<!-- wp:woocommerce/store-notices /-->
 
-	<!-- wp:group {"className":"bamero-hero","align":"full","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|60"}}},"backgroundColor":"primary","layout":{"type":"constrained"}} -->
-	<div class="wp-block-group alignfull bamero-hero has-primary-background-color has-background" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--60)">
-		<!-- wp:heading {"level":1,"textAlign":"center","style":{"typography":{"fontWeight":"700","lineHeight":"1.2"},"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}},"textColor":"base","fontSize":"xx-large"} -->
-		<h1 class="wp-block-heading has-text-align-center has-base-color has-text-color has-xx-large-font-size" style="font-weight:700;line-height:1.2;margin-bottom:var(--wp--preset--spacing--30)">رنگ و چسب باکیفیت بامرو</h1>
+	<!-- wp:group {"className":"bamero-hero","align":"full","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|50"}}},"backgroundColor":"surface","layout":{"type":"constrained"}} -->
+	<div class="wp-block-group alignfull bamero-hero has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--50)">
+		<!-- wp:heading {"level":1,"style":{"typography":{"fontWeight":"800","lineHeight":"1.3"},"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}},"textColor":"primary","fontSize":"x-large"} -->
+		<h1 class="wp-block-heading has-primary-color has-text-color has-x-large-font-size" style="font-weight:800;line-height:1.3;margin-bottom:var(--wp--preset--spacing--30)">رنگ، فقط یک انتخاب نیست</h1>
 		<!-- /wp:heading -->
 
-		<!-- wp:paragraph {"align":"center","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}}},"textColor":"base","fontSize":"large"} -->
-		<p class="has-text-align-center has-base-color has-text-color has-large-font-size" style="margin-bottom:var(--wp--preset--spacing--40)">محصولات حرفه‌ای رنگ، چسب و پوشش‌های ساختمانی برای پروژه‌های شما</p>
+		<!-- wp:paragraph {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}}},"textColor":"contrast","fontSize":"large"} -->
+		<p class="has-contrast-color has-text-color has-large-font-size" style="margin-bottom:var(--wp--preset--spacing--40)">برای هر سطح، یک داستان تازه بساز.</p>
 		<!-- /wp:paragraph -->
 
-		<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"}} -->
+		<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"left"}} -->
 		<div class="wp-block-buttons">
-			<!-- wp:button {"backgroundColor":"accent","textColor":"base","style":{"border":{"radius":"8px"},"spacing":{"padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30","left":"var:preset|spacing|50","right":"var:preset|spacing|50"}}},"fontSize":"medium"} -->
-			<div class="wp-block-button has-custom-font-size has-medium-font-size"><a class="wp-block-button__link has-accent-background-color has-base-color has-text-color has-background wp-element-button" href="/shop" style="border-radius:8px;padding-top:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50)">مشاهده محصولات</a></div>
+			<!-- wp:button {"backgroundColor":"primary","textColor":"base","style":{"border":{"radius":"999px"},"spacing":{"padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30","left":"var:preset|spacing|50","right":"var:preset|spacing|50"}}},"fontSize":"medium"} -->
+			<div class="wp-block-button has-custom-font-size has-medium-font-size"><a class="wp-block-button__link has-primary-background-color has-base-color has-text-color has-background wp-element-button" href="/shop" style="border-radius:999px;padding-top:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50)">مشاهده محصولات <span aria-hidden="true">←</span></a></div>
 			<!-- /wp:button -->
 		</div>
 		<!-- /wp:buttons -->
 	</div>
 	<!-- /wp:group -->
 
+	<!-- wp:group {"className":"bamero-category-section","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
+	<div class="wp-block-group bamero-category-section" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--30)">
+		<!-- wp:heading {"level":2,"textAlign":"center","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"textColor":"primary","fontSize":"x-large"} -->
+		<h2 class="wp-block-heading has-text-align-center has-primary-color has-text-color has-x-large-font-size" style="margin-bottom:var(--wp--preset--spacing--50)">دسته‌بندی محصولات</h2>
+		<!-- /wp:heading -->
+
+		<!-- wp:columns {"className":"bamero-category-grid"} -->
+		<div class="wp-block-columns bamero-category-grid">
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:html -->
+				<a class="bamero-category-card bamero-category-card--adhesive" href="/product-category/industrial-adhesive/"><span>چسب صنعتی</span><span class="bamero-category-card__arrow" aria-hidden="true">←</span></a>
+				<!-- /wp:html -->
+			</div>
+			<!-- /wp:column -->
+
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:html -->
+				<a class="bamero-category-card bamero-category-card--paint" href="/product-category/construction-paint/"><span>رنگ ساختمانی</span><span class="bamero-category-card__arrow" aria-hidden="true">←</span></a>
+				<!-- /wp:html -->
+			</div>
+			<!-- /wp:column -->
+
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:html -->
+				<a class="bamero-category-card bamero-category-card--coating" href="/product-category/protective-coating/"><span>پوشش محافظ</span><span class="bamero-category-card__arrow" aria-hidden="true">←</span></a>
+				<!-- /wp:html -->
+			</div>
+			<!-- /wp:column -->
+		</div>
+		<!-- /wp:columns -->
+	</div>
+	<!-- /wp:group -->
+
 	<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|40"}}},"layout":{"type":"constrained"}} -->
 	<div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--40)">
 		<!-- wp:heading {"level":2,"textAlign":"center","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"textColor":"primary","fontSize":"x-large"} -->
-		<h2 class="wp-block-heading has-text-align-center has-primary-color has-text-color has-x-large-font-size" style="margin-bottom:var(--wp--preset--spacing--50)">دسته‌بندی محصولات</h2>
+		<h2 class="wp-block-heading has-text-align-center has-primary-color has-text-color has-x-large-font-size" style="margin-bottom:var(--wp--preset--spacing--50)">محصولات ویژه</h2>
 		<!-- /wp:heading -->
 
 		<!-- wp:woocommerce/product-collection {"queryId":1,"query":{"woocommerceAttributes":[],"woocommerceStockStatus":["instock","outofstock","onbackorder"],"taxQuery":{},"isProductCollectionBlock":true,"perPage":4,"pages":0,"offset":0,"postType":"product","order":"asc","orderBy":"popularity","author":"","search":"","exclude":[],"sticky":"","inherit":false,"featured":true},"tagName":"div","displayLayout":{"type":"flex","columns":4,"shrinkColumns":true},"align":"wide","className":"bamero-featured-products"} -->
@@ -96,6 +132,24 @@
 			<!-- /wp:woocommerce/product-collection-no-results -->
 		</div>
 		<!-- /wp:woocommerce/product-collection -->
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:group {"className":"bamero-trust-bar","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained"}} -->
+	<div class="wp-block-group bamero-trust-bar" style="padding-top:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--50)">
+		<!-- wp:group {"className":"bamero-trust-inner","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+		<div class="wp-block-group bamero-trust-inner">
+			<!-- wp:html -->
+			<div class="bamero-trust-item"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><div><strong>ارسال به سراسر ایران</strong><span>ارسال سفارش‌ها به سراسر کشور</span></div></div>
+			<!-- /wp:html -->
+			<!-- wp:html -->
+			<div class="bamero-trust-item"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l7 3v5c0 5-3.5 8.2-7 10-3.5-1.8-7-5-7-10V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><div><strong>ضمانت کالا</strong><span>ضمانت اصالت و کیفیت کالا</span></div></div>
+			<!-- /wp:html -->
+			<!-- wp:html -->
+			<div class="bamero-trust-item"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M3 13h3v6H3zM18 13h3v6h-3z"/><path d="M21 19a4 4 0 0 1-4 3h-3"/></svg><div><strong>مشاوره و راهنمایی</strong><span>راهنمایی برای انتخاب محصول</span></div></div>
+			<!-- /wp:html -->
+		</div>
+		<!-- /wp:group -->
 	</div>
 	<!-- /wp:group -->
 

@@ -88,6 +88,15 @@ final class WpStubs {
 	public static string $checkout = 'https://store.test/checkout/';
 
 	/**
+	 * Store currency returned by get_woocommerce_currency().
+	 *
+	 * WooCommerce reads this from the woocommerce_currency option; the theme's
+	 * price formatting branches on it, so a test must be able to set IRR (the
+	 * store's real value) and a non-Rial currency without touching a database.
+	 */
+	public static string $woocommerce_currency = 'IRR';
+
+	/**
 	 * Option overrides installed on WC_Payment_Gateway::init_settings().
 	 *
 	 * Kept here rather than as a static on WC_Payment_Gateway because PHPStan
@@ -285,6 +294,7 @@ final class WpStubs {
 		);
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
+		self::$woocommerce_currency       = 'IRR';
 	}
 
 	/**

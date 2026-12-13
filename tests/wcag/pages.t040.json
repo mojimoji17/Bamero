@@ -1,0 +1,12 @@
+{
+  "$comment": "The six storefront pages T-040 measured by hand. page_id values are site-specific: re-derive them with `wp post list --post_type=page --fields=ID,post_name` against the instance under audit, or replace this file. A page whose id does not resolve returns the home page, which is why browser-audit.mjs refuses to count a page as measured unless it actually loaded and produced controls to measure.",
+  "viewport": { "width": 411, "height": 690, "mobile": true },
+  "pages": [
+    { "name": "home",     "path": "/" },
+    { "name": "shop",     "path": "/?page_id=5" },
+    { "name": "product",  "path": "/?product=%d8%b1%d9%86%da%af-%d8%a7%da%a9%d8%b1%db%8c%d9%84%db%8c%da%a9-%d8%a8%d8%a7%d9%85%d8%b1%d9%88-%d9%85%d8%ad%d8%b5%d9%88%d9%84-%d8%aa%d8%b3%d8%aa-staging" },
+    { "name": "cart",     "path": "/?page_id=6" },
+    { "name": "checkout", "path": "/?page_id=7" },
+    { "name": "account",  "path": "/?page_id=8" }
+  ]
+}

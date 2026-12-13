@@ -9,10 +9,16 @@
         <testsuite name="unit">
             <directory>tests/Unit</directory>
         </testsuite>
-        <!-- Gate 5 deliverable (docs/RELEASE-GATES.md): add tests/Integration
-             plus an <testsuite name="integration"> entry once a staging
-             WordPress/WooCommerce runtime exists. Not declared yet so that
-             `vendor/bin/phpunit` never resolves an empty suite. -->
+        <!-- Gate 5 deliverable (docs/RELEASE-GATES.md). These tests are
+             black-box HTTP against a separately booted WordPress instance:
+             they never boot WordPress in-process, so they cannot reach the
+             staging database. The instance must already be running, because a
+             suite that silently skips would be a false green. CI invokes the
+             unit suite by name only, so this entry cannot break the existing
+             workflow. -->
+        <testsuite name="integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
     </testsuites>
     <!-- Scope for code coverage: production code only (tests/ live outside
          wp-content). CI supplies the pcov driver; the composer test script does

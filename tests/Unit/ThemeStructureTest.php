@@ -60,8 +60,10 @@ final class ThemeStructureTest extends TestCase {
 			return array();
 		}
 
-		$out = array();
-		foreach ( (array) scandir( $dir ) as $entry ) {
+		$out     = array();
+		$entries = scandir( $dir );
+
+		foreach ( ( is_array( $entries ) ? $entries : array() ) as $entry ) {
 			if ( str_ends_with( $entry, $suffix ) ) {
 				$out[] = $relative_dir . '/' . $entry;
 			}

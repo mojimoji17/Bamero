@@ -156,8 +156,11 @@ observed results is unaffected.
    (repository tooling, upstream docs/source) reproduces the problem and will
    re-verify the result with the same inputs; OR the defect is established by
    source inspection when a safe, repeatable reproduction is unavailable, in
-   which case verification is proportionate to the change (§6). Unrepeatable
-   without either basis = `UNKNOWN`, not a pass.
+   which case verification is proportionate to the change (§6); OR, for an
+   owner-authorized change that fixes no defect (Q2's owner decision is the
+   need), a documented, current, repeatable repository check confirms the
+   stated result with the same inputs (§6: report the command and its observed
+   output). Unrepeatable without any basis = `UNKNOWN`, not a pass.
 4. **Best reliable method?** PASS = current docs/source were checked and no
    simpler, newer, more reliable method exists — or it was adopted. No new
    toolchain, framework, redesign or extra gate without explicit owner approval.

@@ -137,6 +137,9 @@ proven work.
 
 **Exempt from this gate:** read-only searches (code, tests, docs, git history,
 open PRs/issues, API reads) — they are how the evidence is gathered;
+documented setup and workflow commands for in-scope, owner-authorized work
+(`composer install`, `composer check` per CONTRIBUTING.md) — Q2's owner
+decision is the named need, and defect reproduction is not required for them;
 factual reporting of a check's observed result when that check was actually run
 (with command and output as evidence), which is not an unsupported success claim
 (§6); and controlled temporary code changes made only for mutation testing and

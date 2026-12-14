@@ -161,8 +161,9 @@ file does not read as more complete than it is:
   never wired: there is no reconciliation job for orders paid out of band.
 - **M-07** — 30 s synchronous cURL timeout at checkout vs the P95 < 3 s
   performance target.
-- **H-03** — `main` has no required status checks and no required approving
-  reviews; CODEOWNERS is decorative (GitHub repo settings, owner-only).
+- **H-03** — `main` has six required status checks (verified via API,
+  2026-12-14) but still no required approving reviews; CODEOWNERS is decorative
+  (GitHub repo settings, owner-only).
 - **H-04** — Gate 3 payment code reached `main` inside PR #3, titled
   "Gate 2: RTL Block Theme" (squash `afeac68`, **0 reviews**). A review-bypass
   process gap, listed here because this section claims to mirror the backlog's

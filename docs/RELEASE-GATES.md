@@ -120,7 +120,7 @@ has been removed (owner directive, 2026-12-14).
 | L-05 | `SECURITY.md` claimed controls the code does not implement | PR #15 |
 | C-02 | `phpcs:ignore` without PHP_CodeSniffer installed | PR #16 |
 | M-01 | Unbounded unauthenticated payment callback (~~M-01~~) | PR #18 |
-| M-02 | Sanitization half only (~~M-02~~); sandbox-default half still open below | PR #19 |
+| M-02 | Both halves closed: sanitization (~~M-02~~) and sandbox-default production guard | PR #19, PR #49 |
 | L-09 | `Vazirmatn` declared but not bundled | PR #21 |
 | C-04 | Stale Composer constraint claims | PR #8, PR #9 |
 | C-01 | Coverage measured and floor enforced (permanent ceilings documented in `docs/TEST-EVIDENCE.md`) | PR #23, PR #24, PR #25 |
@@ -131,14 +131,13 @@ Do not mint retroactive backlog IDs (the `C-12` mistake).
 
 ### Still open
 
-- **M-02 (sandbox half)** — default merchant `zibal` on production; owner decision.
 - **M-06** — Zibal `inquiry()` implemented and tested but never wired; no reconciliation. Owner approval required (`AGENTS.md` §5).
 - **M-07** — 30 s synchronous cURL timeout vs the checkout latency goal; product decision.
-- **H-03** — GitHub repository settings (required checks/reviews); owner-only. Note: required status checks are now configured on `main`.
+- **H-03** — Required status checks verified configured on `main` (6 contexts, strict, via API 2026-12-14); required approving reviews still 0 (owner-only setting).
 - **H-04** — Historical process gap (PR #3); no code action.
 - **L-11** — `Tested up to: 6.7` cannot be raised honestly without a staging runtime (`UNKNOWN`).
 - **L-12** — Parent `style.css` has no CSS (expected for a block theme; not a defect).
-- **C-10** — No executed integration/runtime verification in this repository.
+- **C-10** — Integration-suite runs and local WordPress/WooCommerce runtime checks exist (`docs/TEST-EVIDENCE.md`); missing evidence is staging/production runtime verification (live URL, HPOS, browser UAT).
 - **C-11 (remainder)** — Monitoring/alerting and executed backup→restore drill open; need a runtime.
 - **ADR-005** — SMS OTP via Melipayamak approved; implementation and provider staging pending.
 

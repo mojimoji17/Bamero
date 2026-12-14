@@ -128,22 +128,23 @@ may occur. The agent may prepare, test, commit and merge an authorized change
 through the repository workflow, but must not infer production approval from
 a successful merge.
 
-## 10. Necessity gate — before any action (MUST)
-Before any edit, command, feature or claim, answer these questions in order,
-with searched evidence — not memory. If any answer is "no" or `UNKNOWN`, stop
-that action and state `UNKNOWN: <specific item>`; do only independent proven work.
+## 10. Necessity gate — before any state-changing action (MUST)
+Before any edit, state-changing command, feature or claim, answer these questions
+in order, with searched evidence — not memory. Read-only searches (code, tests,
+docs, git history, open PRs/issues, API reads) are exempt: they are how the
+evidence is gathered. Each question has one passing answer; proceed only when
+every question passes. A failed or `UNKNOWN` answer stops that action — state
+`UNKNOWN: <specific item>` and do only independent proven work.
 
-1. **Already done?** Search the code, tests, docs, git history and open PRs/issues
-   first. If it already exists or already works, MUST NOT redo or re-change it.
-2. **Proven necessary?** Name the concrete defect or missing acceptance (owner
-   decision, spec, failing evidence). A feature or fix without proven necessity
-   MUST NOT be added.
-3. **Proven and repeatable?** Prefer the documented, current, repeatable method
-   (repository tooling, upstream docs/source). Reproduce before and re-verify
-   after with the same inputs. An unrepeatable result is `UNKNOWN`, not a pass.
-4. **Better reliable method exists?** Check current docs/source for a simpler,
-   newer, more reliable way and use it. No new toolchain, framework, redesign or
-   extra gate without explicit owner approval.
-5. **100% required?** Code that is not strictly required for the proven need
-   MUST NOT be changed. No opportunistic refactors, display work, or unrelated
-   cleanup bundled into a change.
+1. **Already done?** PASS = searched and confirmed it does not already exist or
+   work. If it is already done, stop: MUST NOT redo or re-change it.
+2. **Proven necessary?** PASS = a concrete defect or missing acceptance is named
+   (owner decision, spec, failing evidence). Without it, MUST NOT add the feature/fix.
+3. **Proven and repeatable?** PASS = a documented, current, repeatable method
+   (repository tooling, upstream docs/source) reproduces the problem and will
+   re-verify the result with the same inputs. Unrepeatable = `UNKNOWN`, not a pass.
+4. **Best reliable method?** PASS = current docs/source were checked and no
+   simpler, newer, more reliable method exists — or it was adopted. No new
+   toolchain, framework, redesign or extra gate without explicit owner approval.
+5. **100% required?** PASS = every line changed is strictly required for the
+   proven need. No opportunistic refactors, display work, or unrelated cleanup.

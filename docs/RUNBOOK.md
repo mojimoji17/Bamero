@@ -26,7 +26,7 @@ repository does not hold.
 | Whether the deployment loads Composer's autoloader | runtime loading path |
 | Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
 | Monitoring & alerting stack — **none configured in this repository** | operational readiness |
-| Backup & restore drill — **never executed** | Production operational readiness |
+| Backup & restore drill — **never executed** | verified backup/restore capability (`docs/RELEASE-GATES.md` §3, Operations & release) |
 | Exact production deployment mechanism | deploy procedure; no deployment pipeline is present in this repository |
 
 ---
@@ -267,7 +267,9 @@ the audit log before touching the order.
   treat it as a goal, not a measurement, until instrumentation exists. (`M-07`, the
   30 s cURL timeout against a < 3 s target, is a product decision and still open.)
 - **No backup or restore drill.** `README.md`'s *Database backup verified
-  restorable* is unticked and production operational readiness requires an **executed** restore drill.
+  restorable* is unticked. The release requirement is verified backup/restore
+  capability (`docs/RELEASE-GATES.md` §3, Operations & release), and this
+  repository holds no evidence of it.
   `UNKNOWN:` backup mechanism, retention, and last successful restore.
 
 ---

@@ -812,8 +812,16 @@ textarea) {
 	/* display:contents dissolves the actions group into the header flex row,
 	   so the mini-cart can share row 1 with the brand instead of forcing the
 	   whole actions block onto its own full-width row. The group carries no
-	   semantics of its own, so nothing accessible is lost. */
-	.bamero-header-actions {
+	   semantics of its own, so nothing accessible is lost.
+
+	   The selector is deliberately scoped to .bamero-header-inner: WordPress
+	   core prints `body .is-layout-flex { display: flex }` for every flex
+	   layout group, which is specificity (0,1,1) and silently beats a bare
+	   `.bamero-header-actions` (0,1,0) - the rule then never applied and the
+	   mobile header stacked the actions block as its own row (266px measured
+	   against a 232px baseline). Two classes (0,2,0) win over one class plus
+	   one element without needing !important. */
+	.bamero-header-inner .bamero-header-actions {
 		display: contents;
 	}
 

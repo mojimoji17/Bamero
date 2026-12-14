@@ -1,5 +1,5 @@
 # Bamero — Agent Operating Rules
-Version: 2.4.0
+Version: 2.5.0
 Project: WordPress + WooCommerce + PHP
 
 This file defines binding repository rules. Apply the least costly control that
@@ -127,3 +127,23 @@ The owner decides whether a release is approved and whether production deploymen
 may occur. The agent may prepare, test, commit and merge an authorized change
 through the repository workflow, but must not infer production approval from
 a successful merge.
+
+## 10. Necessity gate — before any action (MUST)
+Before any edit, command, feature or claim, answer these questions in order,
+with searched evidence — not memory. If any answer is "no" or `UNKNOWN`, stop
+that action and state `UNKNOWN: <specific item>`; do only independent proven work.
+
+1. **Already done?** Search the code, tests, docs, git history and open PRs/issues
+   first. If it already exists or already works, MUST NOT redo or re-change it.
+2. **Proven necessary?** Name the concrete defect or missing acceptance (owner
+   decision, spec, failing evidence). A feature or fix without proven necessity
+   MUST NOT be added.
+3. **Proven and repeatable?** Prefer the documented, current, repeatable method
+   (repository tooling, upstream docs/source). Reproduce before and re-verify
+   after with the same inputs. An unrepeatable result is `UNKNOWN`, not a pass.
+4. **Better reliable method exists?** Check current docs/source for a simpler,
+   newer, more reliable way and use it. No new toolchain, framework, redesign or
+   extra gate without explicit owner approval.
+5. **100% required?** Code that is not strictly required for the proven need
+   MUST NOT be changed. No opportunistic refactors, display work, or unrelated
+   cleanup bundled into a change.

@@ -130,19 +130,31 @@ a successful merge.
 
 ## 10. Necessity gate — before any state-changing action (MUST)
 Before any edit, state-changing command, feature or claim, answer these questions
-in order, with searched evidence — not memory. Read-only searches (code, tests,
-docs, git history, open PRs/issues, API reads) are exempt: they are how the
-evidence is gathered. Each question has one passing answer; proceed only when
-every question passes. A failed or `UNKNOWN` answer stops that action — state
-`UNKNOWN: <specific item>` and do only independent proven work.
+in order, with searched evidence — not memory. Each question has one passing
+answer; proceed only when every question passes. A failed or `UNKNOWN` answer
+stops that action — state `UNKNOWN: <specific item>` and do only independent
+proven work.
+
+**Exempt from this gate:** read-only searches (code, tests, docs, git history,
+open PRs/issues, API reads) — they are how the evidence is gathered;
+factual reporting of a check's observed result when that check was actually run
+(with command and output as evidence), which is not an unsupported success claim
+(§6); and controlled temporary code changes made only for mutation testing and
+restored afterward (§7). The §6 requirement to report exact commands and
+observed results is unaffected.
 
 1. **Already done?** PASS = searched and confirmed it does not already exist or
-   work. If it is already done, stop: MUST NOT redo or re-change it.
+   work. If it is already done, stop: MUST NOT redo or re-change it (the
+   mutation-testing exemption above still applies).
 2. **Proven necessary?** PASS = a concrete defect or missing acceptance is named
-   (owner decision, spec, failing evidence). Without it, MUST NOT add the feature/fix.
-3. **Proven and repeatable?** PASS = a documented, current, repeatable method
+   (owner decision, spec, failing evidence, or source inspection). Without it,
+   MUST NOT add the feature/fix.
+3. **Proven and repeatable?** PASS = the documented, current, repeatable method
    (repository tooling, upstream docs/source) reproduces the problem and will
-   re-verify the result with the same inputs. Unrepeatable = `UNKNOWN`, not a pass.
+   re-verify the result with the same inputs; OR the defect is established by
+   source inspection when a safe, repeatable reproduction is unavailable, in
+   which case verification is proportionate to the change (§6). Unrepeatable
+   without either basis = `UNKNOWN`, not a pass.
 4. **Best reliable method?** PASS = current docs/source were checked and no
    simpler, newer, more reliable method exists — or it was adopted. No new
    toolchain, framework, redesign or extra gate without explicit owner approval.

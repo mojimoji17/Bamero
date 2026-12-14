@@ -21,7 +21,7 @@ Two independent defects:
 1. **The `wc cot` namespace is deprecated.** Official: *"The older `wc cot` namespace is deprecated. Use `wc hpos` instead of the remaining deprecated aliases: `wc cot count_unmigrated`, `wc cot sync`, `wc cot verify_cot_data`, `wc cot enable`, and `wc cot disable`."*
 2. **`--status` is not a flag of `sync`.** The official entry for `wc hpos sync` documents exactly one flag: `--batch-size` (default 500). The command that *reports* status is `wc hpos status`; the command that *prints the pending count* is `wc hpos count_unmigrated`.
 
-**Why this matters more than a typo.** `wc hpos sync` is a **mutating** command — it migrates order data between the posts datastore and the custom order tables. Every place this repository cited it, the intent was to **verify** ("expect *No pending orders*"). A rollback procedure that reaches for a mutating command to perform a read is a category error, and it sits in Gate 7's go-live rollback path. What the undocumented `--status` would actually do on a real install is recorded in §4 as `UNKNOWN` — this machine has no WordPress runtime, so it was not executed.
+**Why this matters more than a typo.** `wc hpos sync` is a **mutating** command — it migrates order data between the posts datastore and the custom order tables. Every place this repository cited it, the intent was to **verify** ("expect *No pending orders*"). A rollback procedure that reaches for a mutating command to perform a read is a category error, and it sits in the go-live rollback path (`docs/RUNBOOK.md` §4). What the undocumented `--status` would actually do on a real install is recorded in §4 as `UNKNOWN` — this machine has no WordPress runtime, so it was not executed.
 
 ### 1.2 `wp plugin disable`
 

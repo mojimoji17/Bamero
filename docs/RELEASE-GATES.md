@@ -2,7 +2,8 @@
 
 Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-041** (2026-12-12); §8.1 of the Runbook documents prerequisites, input, output and exit codes.
 
-Authority: `AGENTS.md` (v2.4.0); security-reporting policy: `SECURITY.md`.
+Authority: `AGENTS.md` (its own `Version:` header is the source of truth for the
+current revision); security-reporting policy: `SECURITY.md`.
 
 ---
 

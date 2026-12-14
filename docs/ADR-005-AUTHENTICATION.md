@@ -3,7 +3,7 @@
 - **Status:** ACCEPTED — explicit project-owner decision
 - **Decision date:** 2026-12-10
 - **Scope:** Customer sign-in, account creation/linking, and phone-number verification
-- **Implementation status:** NOT IMPLEMENTED; Gate 4 remains open
+- **Implementation status:** NOT IMPLEMENTED; the `Identity & access` release gate (`docs/RELEASE-GATES.md` §3) remains open
 - **Provider:** Melipayamak (ملی پیامک), Iran
 
 ## Context
@@ -39,7 +39,7 @@ The project MUST NOT claim ASVS V6.6.1 or ASVS Level 2 authentication conformanc
 
 Reference: [OWASP ASVS 5.0.0 V6.6.1](https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md).
 
-## Gate 4 acceptance evidence
+## `Identity & access` release gate — acceptance evidence
 
 - Official Melipayamak API and sender-line contract reviewed and captured.
 - Credentials stored in staging secrets, never repository files.

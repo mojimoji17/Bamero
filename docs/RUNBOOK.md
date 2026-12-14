@@ -103,9 +103,9 @@ CI runs those six jobs on every push and every pull request:
 | `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
 | `Composer dependency audit (composer audit)` | every package in `composer.lock` checked against Packagist's security advisories; `composer audit` exits 1 on a finding, so a known-vulnerable dependency fails the run |
 
-> **Do not deploy a commit whose CI run is red — or absent.** GitHub will not stop
-> you: `main` has **no required status checks** (backlog `H-03`, an owner decision).
-> That setting has already let one payment-security PR merge with **zero checks
+> **Do not deploy a commit whose CI run is red — or absent.** Six status checks
+> are required on `main` (verified via API, 2026-12-14; backlog `H-03`). Before
+> that setting existed, one payment-security PR merged with **zero checks
 > attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
 
 ---
@@ -292,8 +292,9 @@ These are recorded because each one has actually happened in this repository.
    re-check** before reaching for `gh workflow run CI --ref <branch>` — a
    `workflow_dispatch` run is fine for proving a SHA is green, but it reports
    nothing back to the PR, so the PR will show no checks.
-5. **`main` has no required status checks (`H-03`).** Nothing prevents merging a
-   red PR. The discipline in `CONTRIBUTING.md` is the only thing enforcing it.
+5. **Required checks are configured on `main` (`H-03`, verified via API
+   2026-12-14); required approving reviews are still 0.** A red required check
+   blocks the merge; review discipline still rests on `CONTRIBUTING.md`.
 
 ---
 

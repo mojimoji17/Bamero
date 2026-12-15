@@ -1079,10 +1079,11 @@ main h2.wp-block-heading.has-x-large-font-size {
 }
 
 /* The stripe now caps the card, so the image's rounded top corners would
-   show white notches against it. Handles both render shapes of the product
-   image block (wrapper div or bare img). */
-.bamero-product-card::before + img,
-.bamero-product-card::before ~ * img {
+   show white notches against it. Same selector as the polish-layer image
+   rule above, later in the file, so it wins on source order alone; the
+   card's own radius + overflow:hidden clip the outer corners. (A sibling
+   combinator after ::before is invalid CSS and browsers drop the rule.) */
+.bamero-product-card .wp-block-woocommerce-product-image img {
 	border-radius: 0;
 }
 

@@ -476,10 +476,6 @@ textarea) {
 	box-shadow: 0 0 0 3px rgba(20, 58, 82, 0.14);
 }
 
-:where(.wp-block-separator) {
-	border-color: var(--bamero-border);
-}
-
 :where(.wp-block-post-title a, .wp-block-query a, .wp-block-woocommerce-product-collection a) {
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.2em;
@@ -571,7 +567,6 @@ textarea) {
 
 .wc-block-components-totals-wrapper,
 .wc-block-cart-items,
-.wc-block-checkout__order-summary,
 .wc-block-checkout__payment-method,
 .wc-block-components-address-form {
 	border-color: var(--bamero-border);
@@ -595,9 +590,7 @@ textarea) {
 	font-variant-numeric: tabular-nums;
 }
 
-.wc-block-components-text-input input,
-.wc-block-components-combobox .components-combobox-control__input,
-.wc-block-components-select .wc-block-components-select__select {
+.wc-block-components-text-input input {
 	border-radius: var(--bamero-radius-sm);
 	min-height: 3rem;
 }
@@ -639,6 +632,36 @@ textarea) {
 .woocommerce table.shop_table th,
 .woocommerce table.shop_table td {
 	padding: 0.85rem;
+}
+
+/* --- C5 target size (SC 2.5.8 AA): every visible target >= 24x24 --------
+   Evidence: tests/wcag/viewport-audit.mjs failed these on product, shop,
+   account, guide and category pages. px units keep the minimum absolute
+   when the system font scale changes the root size. */
+.woocommerce-breadcrumb a,
+.wp-block-post-terms a,
+.wc-link-clear-any-filters,
+.wc-link-stores-home,
+p > a:only-child {
+	align-items: center;
+	display: inline-flex;
+	min-height: 24px;
+	min-width: 24px;
+}
+
+.show-password-input {
+	min-width: 24px;
+}
+
+.woocommerce-form__input-checkbox {
+	min-height: 24px;
+	min-width: 24px;
+}
+
+/* The shop status-filter checkbox draws its input, tint and tick in em
+   units off this wrapper, so one font-size scales the whole control. */
+.wc-block-product-filter-checkbox-list__input-wrapper {
+	font-size: 24px;
 }
 
 :where(.wp-block-query, .wp-block-post-template) .wp-block-post {

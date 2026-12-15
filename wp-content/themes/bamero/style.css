@@ -88,7 +88,7 @@ textarea:focus-visible {
 }
 
 .bamero-primary-nav a {
-	border-radius: 999px;
+	border-radius: var(--bamero-radius-md);
 	padding: 0.55rem 0.9rem;
 	text-decoration: none;
 }
@@ -116,7 +116,8 @@ textarea:focus-visible {
 
 .bamero-site-footer {
 	background: var(--wp--preset--color--primary);
-	border-top: 3px solid var(--wp--preset--color--accent);
+	/* The single accent rule is replaced by the paint-chip strip the
+	   signature layer draws with ::before at the end of this file. */
 	color: var(--wp--preset--color--base);
 	margin-block-start: var(--wp--preset--spacing--60);
 }
@@ -395,9 +396,13 @@ textarea:focus-visible {
    ========================================================================= */
 
 :root {
-	--bamero-radius-sm: 0.625rem;
-	--bamero-radius-md: 1rem;
-	--bamero-radius-lg: 1.5rem;
+	/* Crisp geometry scale (signature layer, owner directive 2026-12-14):
+	   6/8/12px surfaces replace the soft 10/16/24px rounding that reads as
+	   the community default. The pill token stays for list controls
+	   (pagination) and the search capsule. */
+	--bamero-radius-sm: 0.375rem;
+	--bamero-radius-md: 0.5rem;
+	--bamero-radius-lg: 0.75rem;
 	--bamero-radius-pill: 999px;
 	/* Border tokens. --bamero-border is decorative grouping (separators, card
 	   outlines, sidebar panels) and is exempt from WCAG 2.2 SC 1.4.11.
@@ -443,8 +448,8 @@ html {
 }
 
 :where(.wp-element-button, .wp-block-button__link, input[type="submit"]) {
-	border-radius: var(--bamero-radius-pill);
-	font-weight: 750;
+	border-radius: var(--bamero-radius-md);
+	font-weight: 800;
 }
 
 :where(input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"]),
@@ -559,8 +564,8 @@ textarea) {
 }
 
 .wc-block-components-button:not(.is-link) {
-	border-radius: var(--bamero-radius-pill);
-	font-weight: 750;
+	border-radius: var(--bamero-radius-md);
+	font-weight: 800;
 	min-height: 2.875rem;
 }
 
@@ -840,7 +845,12 @@ textarea) {
 		width: 100%;
 	}
 
-	.bamero-header-cta {
+	/* Scoped like the actions rule above: core's
+	   `.wp-block-buttons > .wp-block-button` is (0,2,0) and silently beat
+	   the bare class, so the CTA stayed visible on mobile (measured
+	   135x53px at 390px) despite this rule. (0,2,0) ties core and the
+	   theme sheet loads later; verified by probe after the change. */
+	.bamero-header-inner .bamero-header-cta {
 		display: none;
 	}
 }
@@ -954,4 +964,221 @@ textarea) {
 
 .bamero-product-card .wp-block-woocommerce-product-image img {
 	box-sizing: border-box;
+}
+
+/* =========================================================================
+   BAMERO SIGNATURE LAYER — owner directive, 2026-12-14
+   -------------------------------------------------------------------------
+   Owner instruction: a "pro max" UI/UX that separates from the uniform
+   community designs, attractive and different yet fit for this project,
+   applied to every page, WordPress-native, with no breakage, no complexity
+   and no heavy UI.
+
+   Approach: additive CSS on the existing block theme. No framework, no
+   toolchain, no new palette entry (the theme.json palette is untouched);
+   the only token change is the button radius in theme.json, which is the
+   source of the 999px pill — a stylesheet :where() rule loses to it, so
+   the token itself moves to the crisp 0.5rem geometry. The only markup
+   change is dropping one inline radius that fought the new geometry. Every
+   motif below is built from owner-approved palette colours, so the
+   ThemeDesignSystemTest contrast pairs and the viewport-audit criteria
+   (C2 no-hscroll, C4 12px font floor, C5 24px targets) keep holding:
+
+     1. paint-chip marker before every primary title (page h1 + homepage h2)
+     2. layered palette strokes inside the hero (decorative, clipped by the
+        hero's overflow, hidden <= 781px where text fills the row)
+     3. swatch stripe capping every product card and the trust panel
+     4. gradient hairline under the sticky header, chips along the footer
+     5. editorial underline indicator on the primary navigation
+     6. desktop filter sidebar becomes a surface panel (>= 782px only, so
+        the mobile reachability rule stays untouched)
+     7. blog hierarchy: date chip + muted excerpt line
+   ========================================================================= */
+
+/* --- 1. Primary titles: chip marker + display weight ------------------- */
+
+main :where(h1.wp-block-post-title, h1.wp-block-query-title, h1.wp-block-heading, h2.wp-block-heading.has-x-large-font-size)::before {
+	background: repeating-linear-gradient(
+		90deg,
+		var(--wp--preset--color--primary) 0 0.75rem,
+		var(--wp--preset--color--accent) 0.75rem 1.5rem,
+		var(--wp--preset--color--success) 1.5rem 2.25rem
+	);
+	border-radius: 2px;
+	content: "";
+	display: inline-block;
+	height: 0.5rem;
+	margin-inline-end: 0.75rem;
+	vertical-align: 0.12em;
+	width: clamp(2.5rem, 6vw, 4.25rem);
+}
+
+/* No letter-spacing here: Persian is a joined script and negative tracking
+   on display sizes risks crowding the joins; weight and the chip marker
+   carry the hierarchy instead. The hero h1 keeps its inline weight 800. */
+main :where(h1.wp-block-post-title, h1.wp-block-query-title, h1.wp-block-heading) {
+	font-weight: 900;
+	line-height: 1.35;
+	text-wrap: balance;
+}
+
+main h2.wp-block-heading.has-x-large-font-size {
+	font-weight: 800;
+	line-height: 1.35;
+	text-wrap: balance;
+}
+
+/* --- 2. Hero: layered palette strokes at the inline end ----------------- */
+
+.bamero-hero::after {
+	background: linear-gradient(
+		115deg,
+		rgba(20, 58, 82, 0) 0 16%,
+		rgba(20, 58, 82, 0.14) 16% 27%,
+		rgba(20, 58, 82, 0) 27% 42%,
+		rgba(186, 85, 28, 0.18) 42% 53%,
+		rgba(186, 85, 28, 0) 53% 68%,
+		rgba(30, 122, 76, 0.16) 68% 79%,
+		rgba(30, 122, 76, 0) 79% 100%
+	);
+	content: "";
+	inset-block: 0;
+	inset-inline-end: 0;
+	pointer-events: none;
+	position: absolute;
+	width: clamp(13rem, 30vw, 26rem);
+	z-index: 0;
+}
+
+/* Keep the copy above the strokes; the strokes never sit behind measured
+   text on <= 781px because the whole panel is hidden there. */
+.bamero-hero :where(h1, p, .wp-block-buttons) {
+	position: relative;
+	z-index: 1;
+}
+
+@media (max-width: 781px) {
+	.bamero-hero::after {
+		display: none;
+	}
+}
+
+/* --- 3. Swatch stripes: product cards and the trust panel --------------- */
+
+.bamero-product-card::before {
+	background: linear-gradient(
+		90deg,
+		var(--wp--preset--color--primary) 0 33.34%,
+		var(--wp--preset--color--accent) 33.34% 66.67%,
+		var(--wp--preset--color--success) 66.67% 100%
+	);
+	content: "";
+	display: block;
+	flex: 0 0 auto;
+	height: 6px;
+}
+
+/* The stripe now caps the card, so the image's rounded top corners would
+   show white notches against it. Same selector as the polish-layer image
+   rule above, later in the file, so it wins on source order alone; the
+   card's own radius + overflow:hidden clip the outer corners. (A sibling
+   combinator after ::before is invalid CSS and browsers drop the rule.) */
+.bamero-product-card .wp-block-woocommerce-product-image img {
+	border-radius: 0;
+}
+
+.bamero-trust-inner::before {
+	background: linear-gradient(
+		90deg,
+		var(--wp--preset--color--primary) 0 33.34%,
+		var(--wp--preset--color--accent) 33.34% 66.67%,
+		var(--wp--preset--color--success) 66.67% 100%
+	);
+	border-radius: var(--bamero-radius-lg) var(--bamero-radius-lg) 0 0;
+	content: "";
+	flex: 1 1 100%;
+	height: 5px;
+	/* The panel's padding is the fixed 1.5rem from the polish layer. */
+	margin: -1.5rem -1.5rem 0;
+}
+
+/* --- 4. Header hairline + footer chips --------------------------------- */
+
+.bamero-site-header::after {
+	background: linear-gradient(
+		90deg,
+		var(--wp--preset--color--primary),
+		var(--wp--preset--color--accent)
+	);
+	content: "";
+	display: block;
+	height: 3px;
+}
+
+.bamero-site-footer::before {
+	background: repeating-linear-gradient(
+		90deg,
+		var(--wp--preset--color--accent) 0 1.5rem,
+		#f5c95b 1.5rem 3rem,
+		var(--wp--preset--color--success) 3rem 4.5rem
+	);
+	content: "";
+	display: block;
+	height: 4px;
+}
+
+/* --- 5. Navigation: editorial underline indicator ---------------------- */
+
+.bamero-primary-nav a {
+	position: relative;
+}
+
+.bamero-primary-nav a::after {
+	background: var(--wp--preset--color--accent);
+	border-radius: 1px;
+	bottom: 0.25rem;
+	content: "";
+	height: 2px;
+	inset-inline: 0.65rem;
+	position: absolute;
+	/* RTL: grow from the inline-start (right) edge. */
+	transform: scaleX(0);
+	transform-origin: right center;
+	transition: transform 160ms ease;
+}
+
+.bamero-primary-nav a:hover::after,
+.bamero-primary-nav a:focus-visible::after {
+	transform: scaleX(1);
+}
+
+/* --- 6. Shop filter sidebar panel (desktop only) ----------------------- */
+
+@media (min-width: 782px) {
+	.bamero-filter-sidebar {
+		background: var(--wp--preset--color--surface);
+		border: 1px solid var(--bamero-border);
+		border-radius: var(--bamero-radius-md);
+		padding: var(--wp--preset--spacing--30);
+	}
+}
+
+/* --- 7. Blog hierarchy: date chip + muted excerpt ---------------------- */
+
+main .wp-block-post-date {
+	background: var(--wp--preset--color--surface);
+	border-radius: var(--bamero-radius-sm);
+	color: var(--wp--preset--color--contrast);
+	display: inline-block;
+	font-size: var(--wp--preset--font-size--small);
+	font-weight: 650;
+	padding: 0.3rem 0.75rem;
+}
+
+/* rgba(26, 31, 38, 0.78) composites to #4c5056 on base (8.11:1) and
+   #4a4d52 on surface (7.53:1) — both measured with bin/wcag-contrast.php
+   and both clear WCAG AA for body text. */
+main .wp-block-post-excerpt__excerpt {
+	color: rgba(26, 31, 38, 0.78);
+	line-height: 1.9;
 }

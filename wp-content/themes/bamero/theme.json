@@ -142,7 +142,7 @@
 		"elements": {
 			"button": {
 				"border": {
-					"radius": "999px"
+					"radius": "0.5rem"
 				},
 				"color": {
 					"background": "var(--wp--preset--color--primary)",
@@ -178,7 +178,7 @@
 		"blocks": {
 			"core/button": {
 				"border": {
-					"radius": "999px"
+					"radius": "0.5rem"
 				},
 				"typography": {
 					"fontWeight": "800"

@@ -184,7 +184,7 @@ function bamero_seo_head(): void {
 			'@id'          => $url . '#organization',
 			'name'         => get_bloginfo( 'name' ),
 			'url'          => $url,
-			'description'  => $description,
+			'description'  => bamero_store_description(),
 			'inLanguage'   => 'fa-IR',
 			'areaServed'   => 'IR',
 			'contactPoint' => array(

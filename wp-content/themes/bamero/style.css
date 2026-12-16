@@ -6,7 +6,7 @@ Description: RTL WordPress Block Theme for Bamero (رنگ و چسب بامرو) 
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.2
-Version: 0.4.0
+Version: 0.5.0
 License: Proprietary
 Text Domain: bamero
 */
@@ -1465,4 +1465,34 @@ main .wp-block-post-excerpt__excerpt {
 		font-size: 14px;
 		min-height: 44px;
 	}
+}
+
+/* --- 13. Price filter containment (desktop sidebar) ----------------------
+   Measured at 1366px: the filter panel is 311px wide but the price
+   block rendered 401px (grid minmax floors), spilling its inputs over
+   the product cards. Floor both columns at minmax(0, 1fr) and let the
+   number fields shrink with the panel. */
+.wp-block-woocommerce-product-filter-price,
+.wc-block-product-filter-price-slider,
+.wc-block-product-filter-price-slider__content {
+	max-width: 100%;
+	min-width: 0;
+}
+
+.wc-block-product-filter-price-slider__content {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.wc-block-product-filter-price-slider__left input,
+.wc-block-product-filter-price-slider__right input {
+	box-sizing: border-box;
+	min-width: 0;
+	width: 100%;
+}
+
+.wc-block-product-filter-price-slider input[type="range"] {
+	max-width: 100%;
+	min-width: 0;
 }

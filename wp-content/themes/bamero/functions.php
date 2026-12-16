@@ -98,3 +98,140 @@ function bamero_price_format( string $format ): string {
 	return '%2$s&nbsp;%1$s';
 }
 add_filter( 'woocommerce_price_format', 'bamero_price_format' );
+
+/**
+ * Sitewide default meta description (Persian, factual).
+ *
+ * Singular views prefer the excerpt / product short description; archives
+ * prefer the term description; everything else falls back to the store
+ * line. Output is trimmed to a search-snippet length and escaped for an
+ * attribute context.
+ *
+ * @return string Description text, never empty.
+ */
+function bamero_meta_description(): string {
+	$default = esc_html__( 'بامرو — فروشگاه تخصصی رنگ، چسب، عایق و ملزومات اجرای پروژه‌های ساختمانی و صنعتی با مشخصات فنی واقعی سازنده.', 'bamero' );
+
+	$text = '';
+	if ( is_singular() ) {
+		if ( function_exists( 'is_product' ) && is_product() ) {
+			$product = wc_get_product( get_the_ID() );
+			if ( $product ) {
+				$text = wp_strip_all_tags( (string) $product->get_short_description() );
+			}
+		}
+		if ( '' === $text ) {
+			$text = wp_strip_all_tags( get_the_excerpt() );
+		}
+	} elseif ( is_tax() || is_category() || is_tag() ) {
+		$text = wp_strip_all_tags( (string) term_description() );
+	}
+
+	if ( '' === trim( $text ) ) {
+		return $default;
+	}
+
+	$text = trim( preg_replace( '/\s+/u', ' ', $text ) );
+	if ( function_exists( 'mb_strlen' ) && mb_strlen( $text ) > 160 ) {
+		$text = mb_substr( $text, 0, 157 ) . '…';
+	}
+
+	return $text;
+}
+
+/**
+ * SEO/GEO head block: meta description, Open Graph, Twitter card and
+ * Organization/WebSite JSON-LD (with sitelinks SearchAction).
+ *
+ * Product/Offer schema stays with WooCommerce core on product pages;
+ * nothing here invents ratings, prices or reviews. All echoed values are
+ * escaped for their context; JSON is encoded with wp_json_encode.
+ */
+function bamero_seo_head(): void {
+	$description = bamero_meta_description();
+	$url         = esc_url( home_url( '/' ) );
+	$current_url = esc_url( (string) get_permalink() );
+	$type        = ( function_exists( 'is_product' ) && is_product() ) ? 'product' : 'website';
+	$title       = wp_get_document_title();
+
+	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
+	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $type ) );
+	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
+	printf( '<meta property="og:title" content="%s">' . "\n", esc_attr( $title ) );
+	printf( '<meta property="og:description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $current_url ? $current_url : $url ) );
+	printf( '<meta name="twitter:card" content="summary">' . "\n" );
+	printf( '<meta name="twitter:title" content="%s">' . "\n", esc_attr( $title ) );
+	printf( '<meta name="twitter:description" content="%s">' . "\n", esc_attr( $description ) );
+
+	$graph = array(
+		array(
+			'@type'        => 'Organization',
+			'@id'          => $url . '#organization',
+			'name'         => get_bloginfo( 'name' ),
+			'url'          => $url,
+			'description'  => $description,
+			'inLanguage'   => 'fa-IR',
+			'areaServed'   => 'IR',
+			'contactPoint' => array(
+				'@type'             => 'ContactPoint',
+				'contactType'       => 'customer support',
+				'availableLanguage' => array( 'fa' ),
+			),
+		),
+		array(
+			'@type'           => 'WebSite',
+			'@id'             => $url . '#website',
+			'url'             => $url,
+			'name'            => get_bloginfo( 'name' ),
+			'publisher'       => array( '@id' => $url . '#organization' ),
+			'inLanguage'      => 'fa-IR',
+			'potentialAction' => array(
+				'@type'       => 'SearchAction',
+				'target'      => array(
+					'@type'       => 'EntryPoint',
+					'urlTemplate' => $url . '?s={search_term_string}',
+				),
+				'query-input' => 'required name=search_term_string',
+			),
+		),
+	);
+
+	printf(
+		'<script type="application/ld+json">%s</script>' . "\n",
+		wp_json_encode(
+			array(
+				'@context' => 'https://schema.org',
+				'@graph'   => $graph,
+			)
+		)
+	);
+}
+add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Remove the public users REST routes for unauthenticated requests.
+ *
+ * /wp/v2/users exposes account names and is a standard enumeration
+ * surface. Logged-in users who can edit users keep full access; the
+ * storefront never needs the collection (author archives are not used).
+ *
+ * @param array $endpoints Registered REST endpoints.
+ *
+ * @return array Filtered endpoints.
+ */
+function bamero_restrict_users_endpoint( array $endpoints ): array {
+	if ( is_user_logged_in() && current_user_can( 'edit_users' ) ) {
+		return $endpoints;
+	}
+
+	foreach ( array_keys( $endpoints ) as $route ) {
+		if ( '/wp/v2/users' === $route || str_starts_with( (string) $route, '/wp/v2/users/' ) ) {
+			unset( $endpoints[ $route ] );
+		}
+	}
+
+	return $endpoints;
+}
+add_filter( 'rest_endpoints', 'bamero_restrict_users_endpoint' );

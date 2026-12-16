@@ -1317,3 +1317,36 @@ main .wp-block-post-excerpt__excerpt {
 		min-width: 44px;
 	}
 }
+
+/* --- 11. Brand lockup with the real site logo (block theme) -------------
+   The header now renders the uploaded site logo (custom_logo) via the
+   site-logo block instead of the inline SVG replica. The mark keeps its
+   64px desktop / 44px mobile box; object-fit contains the square art. */
+.bamero-brand {
+	display: flex;
+}
+
+.bamero-brand-mark {
+	flex: 0 0 auto;
+	line-height: 0;
+	margin: 0;
+}
+
+.bamero-brand-mark img {
+	display: block;
+	height: 64px;
+	object-fit: contain;
+	width: 64px;
+}
+
+.bamero-brand-text {
+	line-height: 1.25;
+	margin: 0;
+}
+
+@media (max-width: 781px) {
+	.bamero-brand-mark img {
+		height: 44px;
+		width: 44px;
+	}
+}

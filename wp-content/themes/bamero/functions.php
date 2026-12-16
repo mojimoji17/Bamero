@@ -175,8 +175,14 @@ function bamero_seo_head(): void {
 	printf( '<meta property="og:description" content="%s">' . "\n", esc_attr( $description ) );
 	printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $current_url ? $current_url : $url ) );
 	printf( '<meta name="twitter:card" content="summary">' . "\n" );
+	$og_image = get_the_post_thumbnail_url( null, 'full' );
+	if ( ! $og_image ) {
+		$og_image = get_template_directory_uri() . '/assets/logo/og-image.png';
+	}
+	printf( '<meta property="og:image" content="%s">' . "\n", esc_url( $og_image ) );
 	printf( '<meta name="twitter:title" content="%s">' . "\n", esc_attr( $title ) );
 	printf( '<meta name="twitter:description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta name="twitter:image" content="%s">' . "\n", esc_url( $og_image ) );
 
 	$graph = array(
 		array(

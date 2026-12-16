@@ -834,7 +834,7 @@ if ( ! function_exists( 'term_description' ) ) {
 }
 
 if ( ! function_exists( 'get_the_ID' ) ) {
-	function get_the_ID(): int {
+	function get_the_ID(): int { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Mirrors core get_the_ID().
 		return 1;
 	}
 }

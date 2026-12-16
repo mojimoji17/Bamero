@@ -460,9 +460,9 @@ final class ThemeBootstrapTest extends TestCase {
 
 	public function test_meta_description_uses_term_description_on_archive(): void {
 		$this->reset_seo_context();
-		WpStubs::$is_tax                   = true;
-		WpStubs::$term_description_text    = 'انواع رنگ ساختمانی و صنعتی.';
-		WpStubs::$excerpt                  = 'این متن نباید انتخاب شود.';
+		WpStubs::$is_tax                = true;
+		WpStubs::$term_description_text = 'انواع رنگ ساختمانی و صنعتی.';
+		WpStubs::$excerpt               = 'این متن نباید انتخاب شود.';
 
 		$this->assertSame( 'انواع رنگ ساختمانی و صنعتی.', \bamero_meta_description() );
 	}
@@ -501,9 +501,9 @@ final class ThemeBootstrapTest extends TestCase {
 
 		$filtered = \bamero_restrict_users_endpoint(
 			array(
-				'/wp/v2/users'      => array(),
+				'/wp/v2/users'               => array(),
 				'/wp/v2/users/(?P<id>[\d]+)' => array(),
-				'/wp/v2/posts'      => array(),
+				'/wp/v2/posts'               => array(),
 			)
 		);
 

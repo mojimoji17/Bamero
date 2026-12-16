@@ -1260,12 +1260,24 @@ main .wp-block-post-excerpt__excerpt {
 
 /* --- 9. PDP: price emphasis + comfortable variation targets -------------
    Single product price carries the buy decision; make it unmissable
-   without colour-only signalling (size + weight, not just hue). */
-.single-product .price,
-.wp-block-woocommerce-product-details .price {
-	color: var(--bamero-primary, #143a52);
-	font-size: var(--wp--preset--font-size--large);
+   without colour-only signalling (size + weight, not just hue).
+   Block-theme markup: the price value lives in
+   .wc-block-components-product-price__value inside the product-price
+   block (the classic .single-product .price selector never matches in
+   a block theme — verified against live PDP markup 2026-12-16). */
+.wp-block-woocommerce-product-price {
 	font-weight: 850;
+}
+
+.wp-block-woocommerce-product-price .wc-block-components-product-price__value {
+	color: var(--wp--preset--color--primary);
+	font-weight: 850;
+}
+
+/* Product cards (front page + archives): price is the decision cue. */
+.bamero-product-card .wc-block-components-product-price {
+	color: var(--wp--preset--color--primary);
+	font-weight: 800;
 }
 
 .single-product select[id^="pa_"] {
@@ -1275,4 +1287,33 @@ main .wp-block-post-excerpt__excerpt {
 
 .single-product .single_add_to_cart_button {
 	min-height: 3rem;
+}
+
+/* --- 10. Mobile header: one compact row (brand + burger) -----------------
+   Measured 168px tall at 411px: the brand took a full row (width:100%)
+   and pushed navigation to a second row. On small screens the brand
+   shrinks to content width so the burger shares the row; the overlay
+   menu carries navigation. Burger keeps a 44px touch target (WCAG
+   2.5.8 AAA-grade comfort, above the AA 24px floor). */
+@media (max-width: 781px) {
+	.bamero-header-inner {
+		flex-wrap: nowrap;
+	}
+
+	.bamero-brand {
+		flex: 0 1 auto;
+		width: auto;
+	}
+
+	.bamero-primary-nav {
+		margin-inline-start: auto;
+	}
+
+	.wp-block-navigation__responsive-container-open {
+		align-items: center;
+		display: inline-flex;
+		justify-content: center;
+		min-height: 44px;
+		min-width: 44px;
+	}
 }

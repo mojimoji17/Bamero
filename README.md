@@ -2,6 +2,23 @@
 
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
+## Live Deployment
+
+| Item | Detail |
+|---|---|
+| URL | http://176.97.218.185 |
+| Server | Debian 13 · Nginx · PHP 8.4 · MariaDB 11.8 |
+| Commit | `339b584` (main) |
+| Deployed | 2026-12-16 |
+
+SSH access and deploy commands are recorded on the server.
+See `docs/RUNBOOK.md` §3 for the deploy procedure.
+
+WordPress admin panel at the URL above (user: `bamero_admin`).
+
+CI: 7 GitHub Actions jobs — lint, phpcs, phpstan(L6), phpunit,
+composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.com/mojimoji17/Bamero/actions).
+
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
 - Decision: customer login and registration will use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
 - Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.

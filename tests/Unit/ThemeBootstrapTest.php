@@ -402,4 +402,138 @@ final class ThemeBootstrapTest extends TestCase {
 			),
 		);
 	}
+
+	/**
+	 * Reset every SEO query flag to the front-page default.
+	 *
+	 * The class setUp() deliberately avoids WpStubs::reset() (it would
+	 * clear the hook registrations captured in setUpBeforeClass), so each
+	 * SEO test pins the flags it depends on instead of inheriting them.
+	 */
+	private function reset_seo_context(): void {
+		WpStubs::$is_singular               = false;
+		WpStubs::$is_product                = false;
+		WpStubs::$is_tax                    = false;
+		WpStubs::$excerpt                   = '';
+		WpStubs::$term_description_text     = '';
+		WpStubs::$product_short_description = '';
+		WpStubs::$logged_in                 = false;
+		WpStubs::$can_edit_users            = false;
+	}
+
+	public function test_meta_description_falls_back_to_store_default(): void {
+		$this->reset_seo_context();
+
+		$this->assertStringContainsString( 'بامرو', \bamero_meta_description() );
+	}
+
+	public function test_meta_description_uses_trimmed_excerpt_on_singular(): void {
+		$this->reset_seo_context();
+		WpStubs::$is_singular = true;
+		WpStubs::$excerpt     = str_repeat( 'رنگ اکریلیک پایه آب ', 30 );
+
+		$description = \bamero_meta_description();
+
+		$this->assertStringStartsWith( 'رنگ اکریلیک', $description );
+		$this->assertLessThanOrEqual( 160, mb_strlen( $description ) );
+		$this->assertStringEndsWith( '…', $description );
+	}
+
+	public function test_meta_description_prefers_product_short_description(): void {
+		$this->reset_seo_context();
+		WpStubs::$is_singular               = true;
+		WpStubs::$is_product                = true;
+		WpStubs::$product_short_description = 'پوشرنگ روغنی براق برای سطوح فلزی و چوبی.';
+		WpStubs::$excerpt                   = 'متن جایگزین که نباید انتخاب شود.';
+
+		$this->assertSame( 'پوشرنگ روغنی براق برای سطوح فلزی و چوبی.', \bamero_meta_description() );
+	}
+
+	public function test_meta_description_product_without_short_desc_falls_back_to_excerpt(): void {
+		$this->reset_seo_context();
+		WpStubs::$is_singular = true;
+		WpStubs::$is_product  = true;
+		WpStubs::$excerpt     = 'توضیح مقاله‌ای صفحه.';
+
+		$this->assertSame( 'توضیح مقاله‌ای صفحه.', \bamero_meta_description() );
+	}
+
+	public function test_meta_description_uses_term_description_on_archive(): void {
+		$this->reset_seo_context();
+		WpStubs::$is_tax                = true;
+		WpStubs::$term_description_text = 'انواع رنگ ساختمانی و صنعتی.';
+		WpStubs::$excerpt               = 'این متن نباید انتخاب شود.';
+
+		$this->assertSame( 'انواع رنگ ساختمانی و صنعتی.', \bamero_meta_description() );
+	}
+
+	public function test_seo_head_emits_meta_og_twitter_and_jsonld(): void {
+		$this->reset_seo_context();
+
+		ob_start();
+		WpStubs::fire_action( 'wp_head' );
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString( '<meta name="description"', $output );
+		$this->assertStringContainsString( 'property="og:locale" content="fa_IR"', $output );
+		$this->assertStringContainsString( 'property="og:type" content="website"', $output );
+		$this->assertStringContainsString( '<meta name="twitter:card" content="summary">', $output );
+		$this->assertStringContainsString( 'application/ld+json', $output );
+		$this->assertStringContainsString( '"Organization"', $output );
+		$this->assertStringContainsString( '"SearchAction"', $output );
+		$this->assertStringContainsString( 'search_term_string', $output );
+	}
+
+	public function test_seo_head_uses_product_og_type_on_product_views(): void {
+		$this->reset_seo_context();
+		WpStubs::$is_product                = true;
+		WpStubs::$product_short_description = 'پوشرنگ براق.';
+
+		ob_start();
+		WpStubs::fire_action( 'wp_head' );
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'property="og:type" content="product"', $output );
+	}
+
+	public function test_restrict_users_endpoint_removes_routes_when_anonymous(): void {
+		$this->reset_seo_context();
+
+		$filtered = \bamero_restrict_users_endpoint(
+			array(
+				'/wp/v2/users'               => array(),
+				'/wp/v2/users/(?P<id>[\d]+)' => array(),
+				'/wp/v2/posts'               => array(),
+			)
+		);
+
+		$this->assertArrayNotHasKey( '/wp/v2/users', $filtered );
+		$this->assertArrayNotHasKey( '/wp/v2/users/(?P<id>[\d]+)', $filtered );
+		$this->assertArrayHasKey( '/wp/v2/posts', $filtered );
+	}
+
+	public function test_restrict_users_endpoint_removes_routes_for_logged_in_without_capability(): void {
+		$this->reset_seo_context();
+		WpStubs::$logged_in = true;
+
+		$filtered = \bamero_restrict_users_endpoint( array( '/wp/v2/users' => array() ) );
+
+		$this->assertArrayNotHasKey( '/wp/v2/users', $filtered );
+	}
+
+	public function test_restrict_users_endpoint_keeps_routes_for_user_editors(): void {
+		$this->reset_seo_context();
+		WpStubs::$logged_in      = true;
+		WpStubs::$can_edit_users = true;
+
+		$filtered = \bamero_restrict_users_endpoint(
+			array(
+				'/wp/v2/users' => array(),
+				'/wp/v2/posts' => array(),
+			)
+		);
+
+		$this->assertArrayHasKey( '/wp/v2/users', $filtered );
+		$this->assertArrayHasKey( '/wp/v2/posts', $filtered );
+	}
 }

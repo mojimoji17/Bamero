@@ -1335,8 +1335,9 @@ main .wp-block-post-excerpt__excerpt {
 .bamero-brand-mark img {
 	display: block;
 	height: 64px;
+	max-width: 64px;
 	object-fit: contain;
-	width: 64px;
+	width: auto;
 }
 
 .bamero-brand-text {
@@ -1347,6 +1348,6 @@ main .wp-block-post-excerpt__excerpt {
 @media (max-width: 781px) {
 	.bamero-brand-mark img {
 		height: 44px;
-		width: 44px;
+		width: auto;
 	}
 }

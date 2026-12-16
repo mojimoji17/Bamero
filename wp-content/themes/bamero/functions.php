@@ -100,6 +100,19 @@ function bamero_price_format( string $format ): string {
 add_filter( 'woocommerce_price_format', 'bamero_price_format' );
 
 /**
+ * Constant store description used for Organization schema.
+ *
+ * Organization identity must not change per page: on product views the
+ * page description is the product text, which previously leaked into the
+ * Organization node. Schema identity stays page-invariant here.
+ *
+ * @return string Store description.
+ */
+function bamero_store_description(): string {
+	return esc_html__( 'بامرو — فروشگاه تخصصی رنگ، چسب، عایق و ملزومات اجرای پروژه‌های ساختمانی و صنعتی با مشخصات فنی واقعی سازنده.', 'bamero' );
+}
+
+/**
  * Sitewide default meta description (Persian, factual).
  *
  * Singular views prefer the excerpt / product short description; archives
@@ -110,7 +123,7 @@ add_filter( 'woocommerce_price_format', 'bamero_price_format' );
  * @return string Description text, never empty.
  */
 function bamero_meta_description(): string {
-	$default = esc_html__( 'بامرو — فروشگاه تخصصی رنگ، چسب، عایق و ملزومات اجرای پروژه‌های ساختمانی و صنعتی با مشخصات فنی واقعی سازنده.', 'bamero' );
+	$default = bamero_store_description();
 
 	$text = '';
 	if ( is_singular() ) {

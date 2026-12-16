@@ -482,6 +482,8 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( '"Organization"', $output );
 		$this->assertStringContainsString( '"SearchAction"', $output );
 		$this->assertStringContainsString( 'search_term_string', $output );
+		$this->assertStringContainsString( 'property="og:image"', $output );
+		$this->assertStringContainsString( 'assets/logo/og-image.png', $output );
 	}
 
 	public function test_seo_head_uses_product_og_type_on_product_views(): void {

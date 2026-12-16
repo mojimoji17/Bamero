@@ -286,8 +286,9 @@ final class ThemeDesignSystemTest extends TestCase {
 	public function test_header_contains_brand_mark_storefront_cta_and_cart(): void {
 		$header = (string) file_get_contents( self::path( self::THEME . '/parts/header.html' ) );
 
-		$this->assertStringContainsString( 'bamero-brand-mark', $header, 'Header must include the vector Bamero brand mark.' );
-		$this->assertStringContainsString( 'aria-label="بامرو، صفحه اصلی"', $header, 'Brand link must have a Persian accessible label.' );
+		$this->assertStringContainsString( 'wp:site-logo', $header, 'Header must render the uploaded Bamero site logo via the site-logo block.' );
+		$this->assertStringContainsString( 'bamero-brand-mark', $header, 'Site logo must carry the brand-mark sizing class.' );
+		$this->assertStringContainsString( 'bamero-brand-text', $header, 'Brand lockup must keep the Persian site-title text as its accessible name.' );
 		$this->assertStringContainsString( 'wp:woocommerce/mini-cart', $header, 'Header must expose the WooCommerce mini cart.' );
 		$this->assertStringContainsString( 'مشاهده محصولات', $header, 'Header must include a direct product discovery CTA.' );
 		$this->assertStringNotContainsString( 'Screenshot_', $header, 'The header must not embed a lossy gallery screenshot as the logo.' );

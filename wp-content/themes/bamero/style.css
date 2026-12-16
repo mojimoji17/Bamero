@@ -1205,3 +1205,74 @@ main .wp-block-post-excerpt__excerpt {
 	color: rgba(26, 31, 38, 0.78);
 	line-height: 1.9;
 }
+
+/* --- 8. Signature layer: paint swatches, editorial family cards ---------
+   Breaks the generic centered-template rhythm: dark hero with a real
+   colour strip (this is a paint store), numbered family cards, and
+   start-aligned product cards. RTL-first: inline-start everywhere. */
+.bamero-hero-kicker {
+	border: 1px solid rgba(255, 255, 255, 0.45);
+	border-radius: 999px;
+	display: inline-block;
+	font-size: var(--wp--preset--font-size--small);
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	margin-bottom: var(--wp--preset--spacing--30);
+	padding: 0.35rem 1rem;
+}
+
+.bamero-hero-accent {
+	color: #f0a35e;
+}
+
+.bamero-swatch-strip {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: var(--wp--preset--spacing--50);
+}
+
+.bamero-swatch-strip span {
+	border-radius: 0.5rem;
+	display: block;
+	flex: 1 1 0;
+	height: 2.75rem;
+}
+
+.bamero-category-card__index {
+	color: var(--bamero-accent, #ba551c);
+	display: block;
+	font-size: var(--wp--preset--font-size--x-large);
+	font-weight: 900;
+	line-height: 1;
+	margin-bottom: 0.5rem;
+	opacity: 0.9;
+}
+
+/* Product cards: start-aligned (RTL reading direction), not centered. */
+.bamero-product-card {
+	text-align: start;
+}
+
+.bamero-product-card .wp-block-post-title,
+.bamero-product-card .wc-block-components-product-price {
+	text-align: start;
+}
+
+/* --- 9. PDP: price emphasis + comfortable variation targets -------------
+   Single product price carries the buy decision; make it unmissable
+   without colour-only signalling (size + weight, not just hue). */
+.single-product .price,
+.wp-block-woocommerce-product-details .price {
+	color: var(--bamero-primary, #143a52);
+	font-size: var(--wp--preset--font-size--large);
+	font-weight: 850;
+}
+
+.single-product select[id^="pa_"] {
+	min-height: 2.75rem;
+	min-width: 8rem;
+}
+
+.single-product .single_add_to_cart_button {
+	min-height: 3rem;
+}

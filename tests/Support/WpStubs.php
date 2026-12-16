@@ -259,6 +259,40 @@ final class WpStubs {
 		return self::$blocks_integrations;
 	}
 
+
+	/** Query-context flags for SEO-head tests (default: front page). */
+	public static bool $is_singular = false;
+
+	/** Whether the current view is a single product (WooCommerce). */
+	public static bool $is_product = false;
+
+	/** Whether the current view is a taxonomy archive. */
+	public static bool $is_tax = false;
+
+	/** Excerpt returned by the get_the_excerpt() stub. */
+	public static string $excerpt = '';
+
+	/** Term description returned by the term_description() stub. */
+	public static string $term_description_text = '';
+
+	/** Blog name returned by the get_bloginfo() stub. */
+	public static string $blog_name = 'بامرو – رنگ و چسب';
+
+	/** Document title returned by the wp_get_document_title() stub. */
+	public static string $document_title = 'بامرو – رنگ و چسب';
+
+	/** Short description returned by the wc_get_product() stub. */
+	public static string $product_short_description = '';
+
+	/** Permalink returned by the get_permalink() stub. */
+	public static string $current_url = 'https://store.test/';
+
+	/** Whether a user is logged in (is_user_logged_in stub). */
+	public static bool $logged_in = false;
+
+	/** Whether the current user can edit users (current_user_can stub). */
+	public static bool $can_edit_users = false;
+
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
@@ -295,6 +329,17 @@ final class WpStubs {
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
 		self::$woocommerce_currency       = 'IRR';
+		self::$is_singular                = false;
+		self::$is_product                 = false;
+		self::$is_tax                     = false;
+		self::$excerpt                    = '';
+		self::$term_description_text      = '';
+		self::$blog_name                  = 'بامرو – رنگ و چسب';
+		self::$document_title             = 'بامرو – رنگ و چسب';
+		self::$product_short_description  = '';
+		self::$current_url                = 'https://store.test/';
+		self::$logged_in                  = false;
+		self::$can_edit_users             = false;
 	}
 
 	/**

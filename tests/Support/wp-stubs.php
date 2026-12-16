@@ -785,3 +785,115 @@ function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.Fu
 		}
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Query-context stubs for the theme SEO head (bamero_seo_head). Defaults
+// describe the front page; tests flip the WpStubs flags explicitly.
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'is_singular' ) ) {
+	function is_singular(): bool {
+		return WpStubs::$is_singular;
+	}
+}
+
+if ( ! function_exists( 'is_product' ) ) {
+	function is_product(): bool {
+		return WpStubs::$is_product;
+	}
+}
+
+if ( ! function_exists( 'is_tax' ) ) {
+	function is_tax(): bool {
+		return WpStubs::$is_tax;
+	}
+}
+
+if ( ! function_exists( 'is_category' ) ) {
+	function is_category(): bool {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'is_tag' ) ) {
+	function is_tag(): bool {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'get_the_excerpt' ) ) {
+	function get_the_excerpt(): string {
+		return WpStubs::$excerpt;
+	}
+}
+
+if ( ! function_exists( 'term_description' ) ) {
+	function term_description(): string {
+		return WpStubs::$term_description_text;
+	}
+}
+
+if ( ! function_exists( 'get_the_ID' ) ) {
+	function get_the_ID(): int {
+		return 1;
+	}
+}
+
+if ( ! function_exists( 'wc_get_product' ) ) {
+	function wc_get_product( $product_id = false ) {
+		return new class() {
+			public function get_short_description(): string {
+				return WpStubs::$product_short_description;
+			}
+		};
+	}
+}
+
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	function get_bloginfo( string $show = '' ): string {
+		return WpStubs::$blog_name;
+	}
+}
+
+if ( ! function_exists( 'wp_get_document_title' ) ) {
+	function wp_get_document_title(): string {
+		return WpStubs::$document_title;
+	}
+}
+
+if ( ! function_exists( 'esc_url' ) ) {
+	function esc_url( string $url ): string {
+		return trim( $url );
+	}
+}
+
+if ( ! function_exists( 'get_permalink' ) ) {
+	function get_permalink( $post_id = 0 ): string {
+		return WpStubs::$current_url;
+	}
+}
+
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $value ): string {
+		return (string) json_encode( $value );
+	}
+}
+
+if ( ! function_exists( 'is_user_logged_in' ) ) {
+	function is_user_logged_in(): bool {
+		return WpStubs::$logged_in;
+	}
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	function current_user_can( string $capability ): bool {
+		return 'edit_users' === $capability && WpStubs::$can_edit_users;
+	}
+}
+
+
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+	}
+}

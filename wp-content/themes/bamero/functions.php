@@ -217,9 +217,9 @@ add_action( 'wp_head', 'bamero_seo_head', 5 );
  * surface. Logged-in users who can edit users keep full access; the
  * storefront never needs the collection (author archives are not used).
  *
- * @param array $endpoints Registered REST endpoints.
+ * @param array<string, mixed> $endpoints Registered REST endpoints.
  *
- * @return array Filtered endpoints.
+ * @return array<string, mixed> Filtered endpoints.
  */
 function bamero_restrict_users_endpoint( array $endpoints ): array {
 	if ( is_user_logged_in() && current_user_can( 'edit_users' ) ) {

@@ -494,6 +494,8 @@ final class ThemeBootstrapTest extends TestCase {
 		$output = (string) ob_get_clean();
 
 		$this->assertStringContainsString( 'property="og:type" content="product"', $output );
+		// Organization identity stays constant even on product views.
+		$this->assertStringContainsString( 'فروشگاه تخصصی رنگ، چسب، عایق', $output );
 	}
 
 	public function test_restrict_users_endpoint_removes_routes_when_anonymous(): void {

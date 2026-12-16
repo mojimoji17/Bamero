@@ -6,7 +6,7 @@ Description: RTL WordPress Block Theme for Bamero (رنگ و چسب بامرو) 
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.2
-Version: 0.2.0
+Version: 0.4.0
 License: Proprietary
 Text Domain: bamero
 */
@@ -1021,19 +1021,17 @@ p > a:only-child {
 /* --- 1. Primary titles: chip marker + display weight ------------------- */
 
 main :where(h1.wp-block-post-title, h1.wp-block-query-title, h1.wp-block-heading, h2.wp-block-heading.has-x-large-font-size)::before {
-	background: repeating-linear-gradient(
-		90deg,
-		var(--wp--preset--color--primary) 0 0.75rem,
-		var(--wp--preset--color--accent) 0.75rem 1.5rem,
-		var(--wp--preset--color--success) 1.5rem 2.25rem
-	);
-	border-radius: 2px;
+	/* Attached accent bar (editorial). The previous wide tricolour chip
+	   floated detached from the text on narrow screens — measured live
+	   at 411px and removed in favour of this attached bar. */
+	background: var(--wp--preset--color--accent);
+	border-radius: 99px;
 	content: "";
 	display: inline-block;
-	height: 0.5rem;
-	margin-inline-end: 0.75rem;
-	vertical-align: 0.12em;
-	width: clamp(2.5rem, 6vw, 4.25rem);
+	height: 0.72em;
+	margin-inline-end: 0.45em;
+	vertical-align: -0.08em;
+	width: 0.22em;
 }
 
 /* No letter-spacing here: Persian is a joined script and negative tracking
@@ -1051,40 +1049,9 @@ main h2.wp-block-heading.has-x-large-font-size {
 	text-wrap: balance;
 }
 
-/* --- 2. Hero: layered palette strokes at the inline end ----------------- */
-
-.bamero-hero::after {
-	background: linear-gradient(
-		115deg,
-		rgba(20, 58, 82, 0) 0 16%,
-		rgba(20, 58, 82, 0.14) 16% 27%,
-		rgba(20, 58, 82, 0) 27% 42%,
-		rgba(186, 85, 28, 0.18) 42% 53%,
-		rgba(186, 85, 28, 0) 53% 68%,
-		rgba(30, 122, 76, 0.16) 68% 79%,
-		rgba(30, 122, 76, 0) 79% 100%
-	);
-	content: "";
-	inset-block: 0;
-	inset-inline-end: 0;
-	pointer-events: none;
-	position: absolute;
-	width: clamp(13rem, 30vw, 26rem);
-	z-index: 0;
-}
-
-/* Keep the copy above the strokes; the strokes never sit behind measured
-   text on <= 781px because the whole panel is hidden there. */
-.bamero-hero :where(h1, p, .wp-block-buttons) {
-	position: relative;
-	z-index: 1;
-}
-
-@media (max-width: 781px) {
-	.bamero-hero::after {
-		display: none;
-	}
-}
+/* Section 2 (hero palette strokes) removed 2026-12-16: diagonal
+   decorative bars crossed the hero copy and read as artifacts at
+   every width. The swatch strip in the hero carries the palette. */
 
 /* --- 3. Swatch stripes: product cards and the trust panel --------------- */
 
@@ -1349,5 +1316,153 @@ main .wp-block-post-excerpt__excerpt {
 	.bamero-brand-mark img {
 		height: 44px;
 		width: auto;
+	}
+}
+
+/* --- 12. Round-3 fixes (why section 8/9 alone were not enough) ----------
+   Measured on the real device (SM-A546E WebView, 411 CSS px) 2026-12-16:
+   the shop sidebar did not stack (giant void, cards squeezed to a third
+   of the width), the mobile header crushed the brand lockup into a
+   vertical stack, and cards read as flat cardboard (hard tricolour top
+   stripe from section 3, square corners, centred text). This layer
+   restacks the archive, rebuilds the mobile header rows, softens cards
+   with real elevation, and keeps every target >= 24px (C5 untouched). */
+@media (max-width: 781px) {
+	body.archive .wp-block-columns > .wp-block-column {
+		flex-basis: 100% !important;
+	}
+
+	.wp-block-woocommerce-product-collection {
+		gap: 14px;
+	}
+
+	.wp-block-woocommerce-product-collection > * {
+		flex: 1 1 calc(50% - 7px) !important;
+		min-width: 0;
+	}
+
+	.bamero-header-inner {
+		flex-wrap: wrap;
+		row-gap: 0.6rem;
+	}
+
+	.bamero-brand {
+		flex: 0 0 auto;
+	}
+
+	.bamero-brand-text {
+		font-size: 1.3rem;
+		white-space: nowrap;
+	}
+
+	.bamero-header-actions {
+		flex-basis: 100%;
+		order: 5;
+	}
+
+	.bamero-product-search {
+		flex: 1 1 100%;
+	}
+
+	.bamero-product-search .wp-block-search__input {
+		width: 100%;
+	}
+
+	.bamero-header-cta {
+		display: none;
+	}
+
+	.bamero-category-card {
+		min-height: 0;
+		padding: 1.1rem 1.25rem;
+	}
+
+	.bamero-category-card__index {
+		font-size: 1.6rem;
+		margin-bottom: 0.25rem;
+	}
+}
+
+@media (max-width: 560px) {
+	.bamero-brand-kicker {
+		display: none;
+	}
+}
+
+/* Soft cards: elevation + radius instead of the flat tricolour stripe. */
+.bamero-product-card {
+	background: #fff;
+	border: 1px solid rgba(20, 58, 82, 0.07);
+	border-radius: 18px;
+	box-shadow: 0 10px 28px rgba(20, 58, 82, 0.07);
+	overflow: hidden;
+	transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.bamero-product-card::before {
+	display: none;
+}
+
+.bamero-product-card:hover {
+	box-shadow: 0 16px 36px rgba(20, 58, 82, 0.13);
+	transform: translateY(-3px);
+}
+
+.bamero-product-card .wp-block-woocommerce-product-image {
+	background: #f7f4ef;
+	border-radius: 12px;
+	margin-inline: 14px;
+	overflow: hidden;
+}
+
+.bamero-product-card .wp-block-woocommerce-product-image img {
+	border-radius: 12px;
+}
+
+.bamero-product-card .wp-block-post-title {
+	font-size: 1rem;
+	line-height: 1.7;
+	padding-inline: 14px;
+}
+
+.bamero-product-card .wc-block-components-product-price {
+	padding-inline: 14px;
+}
+
+.bamero-product-card .wp-block-button {
+	padding-inline: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bamero-product-card {
+		transition: none;
+	}
+
+	.bamero-product-card:hover {
+		transform: none;
+	}
+}
+
+/* PDP: fluid gallery column (the fixed 512px basis overflowed phones). */
+.single-product .wp-block-column {
+	min-width: 0;
+}
+
+.wp-block-woocommerce-product-image-gallery img {
+	height: auto;
+	max-width: 100%;
+}
+
+/* Round-3 micro-fixes (device-verified 2026-12-16): header breathing room
+   on phones so the full-width search pill never touches the viewport
+   edge, and a legible filter-toggle label (was ~11px at 411px). */
+@media (max-width: 781px) {
+	.bamero-header-inner {
+		padding-inline: 0.75rem;
+	}
+
+	.wc-block-product-filters__open-overlay {
+		font-size: 14px;
+		min-height: 44px;
 	}
 }

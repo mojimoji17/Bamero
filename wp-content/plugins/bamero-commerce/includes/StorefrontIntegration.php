@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Bamero\Commerce;
 
 /**
- * Connects UnitPriceCalculator and CoverageCalculator to WooCommerce hooks.
+ * Connects UnitPriceCalculator to WooCommerce hooks and renders the coverage calculator.
  */
 final class StorefrontIntegration {
 
@@ -101,7 +101,8 @@ final class StorefrontIntegration {
 			return $price_html;
 		}
 
-		$unit_prices = array();
+		$unit_prices    = array();
+		$base_unit_code = 'L';
 		foreach ( $values as $price ) {
 			if ( ! is_numeric( $price ) ) {
 				return $price_html;
@@ -110,12 +111,13 @@ final class StorefrontIntegration {
 			if ( null === $calc ) {
 				return $price_html;
 			}
-			$unit_prices[] = $calc['unit_price'];
+			$base_unit_code = $calc['base_unit'];
+			$unit_prices[]  = $calc['unit_price'];
 		}
 
 		$min       = min( $unit_prices );
 		$max       = max( $unit_prices );
-		$base_unit = 'g' === strtolower( $unit ) || 'kg' === strtolower( $unit ) ? 'کیلوگرم' : 'لیتر';
+		$base_unit = 'kg' === $base_unit_code ? 'کیلوگرم' : 'لیتر';
 		$range     = self::format_unit_price_number( $min );
 		if ( $min !== $max ) {
 			$range .= ' تا ' . self::format_unit_price_number( $max );
@@ -191,7 +193,7 @@ final class StorefrontIntegration {
 		if ( method_exists( $product, 'get_meta' ) ) {
 			$value = $product->get_meta( $key, true );
 			if ( '' !== $value && null !== $value ) {
-				return $value;
+				return is_scalar( $value ) ? $value : '';
 			}
 		}
 
@@ -230,8 +232,6 @@ final class StorefrontIntegration {
 	}
 
 	/**
-	 * Render optional per-variation overrides for package and coverage data.
-	 *
 	 * Render the product-level package and coverage fields.
 	 */
 	private static function render_fields(): void {
@@ -273,9 +273,9 @@ final class StorefrontIntegration {
 		woocommerce_wp_text_input(
 			array(
 				'id'                => $keys['coverage'],
-				'label'             => 'پوشش‌دهی (متر مربع بر واحد)',
+				'label'             => 'پوشش‌دهی (متر مربع به ازای هر لیتر یا کیلوگرم)',
 				'desc_tip'          => true,
-				'description'       => 'فقط مقدار تأییدشده از برچسب یا مستندات سازنده را وارد کنید.',
+				'description'       => 'فقط مقدار تأییدشده از برچسب یا مستندات سازنده را وارد کنید؛ این مقدار باید بر مبنای هر لیتر یا هر کیلوگرم و هم‌واحد با واحد بسته‌بندی باشد.',
 				'type'              => 'number',
 				'custom_attributes' => array(
 					'step' => 'any',
@@ -304,10 +304,28 @@ final class StorefrontIntegration {
 		$unit     = self::post_value( self::META_PACKAGE_UNIT );
 		$source   = self::post_value( self::META_COVERAGE_SOURCE );
 
-		update_post_meta( $post_id, self::META_PACKAGE_QUANTITY, $quantity ?? '' );
-		update_post_meta( $post_id, self::META_PACKAGE_UNIT, in_array( $unit, array( 'ml', 'l', 'g', 'kg' ), true ) ? $unit : '' );
-		update_post_meta( $post_id, self::META_COVERAGE_M2, $coverage ?? '' );
-		update_post_meta( $post_id, self::META_COVERAGE_SOURCE, sanitize_text_field( $source ) );
+		if ( self::has_posted_field( self::META_PACKAGE_QUANTITY ) ) {
+			update_post_meta( $post_id, self::META_PACKAGE_QUANTITY, $quantity ?? '' );
+		}
+		if ( self::has_posted_field( self::META_PACKAGE_UNIT ) ) {
+			update_post_meta( $post_id, self::META_PACKAGE_UNIT, in_array( $unit, array( 'ml', 'l', 'g', 'kg' ), true ) ? $unit : '' );
+		}
+		if ( self::has_posted_field( self::META_COVERAGE_M2 ) ) {
+			update_post_meta( $post_id, self::META_COVERAGE_M2, $coverage ?? '' );
+		}
+		if ( self::has_posted_field( self::META_COVERAGE_SOURCE ) ) {
+			update_post_meta( $post_id, self::META_COVERAGE_SOURCE, sanitize_text_field( $source ) );
+		}
+	}
+
+	/**
+	 * Whether a product editor field was present in the save request.
+	 *
+	 * @param string $key Posted field name.
+	 * @return bool
+	 */
+	private static function has_posted_field( string $key ): bool {
+		return array_key_exists( $key, $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WC_Admin_Meta_Boxes::save_meta_boxes verifies woocommerce_meta_nonce before woocommerce_process_product_meta.
 	}
 
 	/**
@@ -318,6 +336,9 @@ final class StorefrontIntegration {
 	 */
 	private static function positive_decimal_post_value( string $key ): ?float {
 		$value = self::post_value( $key );
+		if ( 1 !== preg_match( '/^(?:\d+(?:\.\d+)?|\.\d+)$/', $value ) ) {
+			return null;
+		}
 		$value = function_exists( 'wc_format_decimal' ) ? wc_format_decimal( $value ) : $value;
 		if ( '' === $value || ! is_numeric( $value ) ) {
 			return null;
@@ -355,7 +376,8 @@ final class StorefrontIntegration {
 			return '';
 		}
 
-		return get_post_meta( $post_id, $key, true );
+		$value = get_post_meta( $post_id, $key, true );
+		return is_scalar( $value ) ? $value : '';
 	}
 
 	/**

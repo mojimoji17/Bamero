@@ -19,6 +19,7 @@ final class StorefrontIntegrationTest extends TestCase {
 		WpStubs::$post_meta               = array();
 		WpStubs::$woocommerce_text_inputs = array();
 		WpStubs::$woocommerce_selects     = array();
+		WpStubs::$capability_checks       = array();
 		$_POST                            = array();
 	}
 
@@ -26,6 +27,7 @@ final class StorefrontIntegrationTest extends TestCase {
 		WpStubs::$post_meta               = array();
 		WpStubs::$woocommerce_text_inputs = array();
 		WpStubs::$woocommerce_selects     = array();
+		WpStubs::$capability_checks       = array();
 		$_POST                            = array();
 	}
 
@@ -59,6 +61,10 @@ final class StorefrontIntegrationTest extends TestCase {
 		$escaped_source = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', '<img src=x onerror=alert(1)>' );
 		$this->assertStringContainsString( '&lt;img', $escaped_source );
 		$this->assertStringNotContainsString( '<img', $escaped_source );
+		$breakout_source = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', '"><img src=x onerror=alert(1)><script>alert(1)</script>' );
+		$this->assertStringContainsString( '&quot;&gt;&lt;img', $breakout_source );
+		$this->assertStringNotContainsString( '<img', $breakout_source );
+		$this->assertStringNotContainsString( '<script', $breakout_source );
 
 		$this->assertSame( '', StorefrontIntegration::build_coverage_calculator_html( 0.0, 4.0, 'L', 'source' ) );
 		$this->assertSame( '', StorefrontIntegration::build_coverage_calculator_html( 10.0, 0.0, 'L', 'source' ) );
@@ -140,6 +146,7 @@ final class StorefrontIntegrationTest extends TestCase {
 		$this->assertSame( 2.5, WpStubs::$post_meta[91][ StorefrontIntegration::META_PACKAGE_QUANTITY ] );
 		$this->assertSame( 'kg', WpStubs::$post_meta[91][ StorefrontIntegration::META_PACKAGE_UNIT ] );
 		$this->assertSame( 8.0, WpStubs::$post_meta[91][ StorefrontIntegration::META_COVERAGE_M2 ] );
+		$this->assertContains( array( 'edit_post', array( 91 ) ), WpStubs::$capability_checks );
 
 		$_POST[ StorefrontIntegration::META_PACKAGE_QUANTITY ] = '4oops';
 		$_POST[ StorefrontIntegration::META_PACKAGE_UNIT ]     = 'cubic-meter';
@@ -149,9 +156,18 @@ final class StorefrontIntegrationTest extends TestCase {
 		$this->assertSame( '', WpStubs::$post_meta[92][ StorefrontIntegration::META_PACKAGE_UNIT ] );
 		$this->assertSame( '', WpStubs::$post_meta[92][ StorefrontIntegration::META_COVERAGE_M2 ] );
 
+		$_POST[ StorefrontIntegration::META_PACKAGE_QUANTITY ] = '1e3';
+		$_POST[ StorefrontIntegration::META_PACKAGE_UNIT ]     = 'l';
+		$_POST[ StorefrontIntegration::META_COVERAGE_M2 ]      = '8';
+		StorefrontIntegration::save_product_fields( 94 );
+		$this->assertSame( '', WpStubs::$post_meta[94][ StorefrontIntegration::META_PACKAGE_QUANTITY ] );
+		$this->assertSame( 'l', WpStubs::$post_meta[94][ StorefrontIntegration::META_PACKAGE_UNIT ] );
+		$this->assertSame( 8.0, WpStubs::$post_meta[94][ StorefrontIntegration::META_COVERAGE_M2 ] );
+
 		WpStubs::$can_edit_posts = false;
 		StorefrontIntegration::save_product_fields( 93 );
 		$this->assertArrayNotHasKey( 93, WpStubs::$post_meta );
+		$this->assertContains( array( 'edit_post', array( 93 ) ), WpStubs::$capability_checks );
 		unset(
 			$_POST[ StorefrontIntegration::META_PACKAGE_QUANTITY ],
 			$_POST[ StorefrontIntegration::META_PACKAGE_UNIT ],
@@ -181,6 +197,7 @@ final class StorefrontIntegrationTest extends TestCase {
 			WpStubs::$woocommerce_text_inputs[0]['custom_attributes']
 		);
 		$this->assertSame( 'number', WpStubs::$woocommerce_text_inputs[1]['type'] );
+		$this->assertStringContainsString( 'لیتر یا کیلوگرم', WpStubs::$woocommerce_text_inputs[1]['label'] );
 		$this->assertSame( 'منبع پوشش‌دهی', WpStubs::$woocommerce_text_inputs[2]['label'] );
 
 		$this->assertCount( 1, WpStubs::$woocommerce_selects );
@@ -398,5 +415,115 @@ final class StorefrontIntegrationTest extends TestCase {
 		$html = StorefrontIntegration::build_coverage_calculator_html( 6.5, 2.0, 'kg', 'Technical sheet' );
 		$this->assertStringContainsString( 'data-unit="کیلوگرم"', $html );
 		$this->assertStringContainsString( 'Technical sheet.</p>', $html );
+	}
+
+	public function test_variable_weight_unit_label_is_trimmed(): void {
+		$product = new class() {
+			public function get_id(): int {
+				return 56;
+			}
+
+			public function get_price(): string {
+				return '500000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '1' : 'kg ';
+			}
+
+			/** @return array{price: array<int, string>} */
+			public function get_variation_prices( bool $for_display ): array {
+				return array( 'price' => array( 7 => '500000' ) );
+			}
+		};
+
+		$html = StorefrontIntegration::append_unit_price_html( '<span>range</span>', $product );
+		$this->assertStringContainsString( 'کیلوگرم', $html );
+		$this->assertStringNotContainsString( 'لیتر', $html );
+	}
+
+	public function test_non_scalar_meta_is_ignored_without_fatal(): void {
+		WpStubs::$post_meta[71][ StorefrontIntegration::META_PACKAGE_QUANTITY ] = new \stdClass();
+		WpStubs::$post_meta[71][ StorefrontIntegration::META_PACKAGE_UNIT ]     = array( 'kg' );
+		$product = new class() {
+			public function get_id(): int {
+				return 71;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+		};
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', $product ) );
+
+		$product_with_meta = new class() {
+			public function get_id(): int {
+				return 72;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+
+			public function get_meta( string $key, bool $single ): mixed {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? array( '2' ) : new \stdClass();
+			}
+		};
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', $product_with_meta ) );
+
+		WpStubs::$post_meta[73] = array(
+			StorefrontIntegration::META_COVERAGE_M2      => '10',
+			StorefrontIntegration::META_PACKAGE_QUANTITY => '4',
+			StorefrontIntegration::META_PACKAGE_UNIT     => 'l',
+			StorefrontIntegration::META_COVERAGE_SOURCE  => array( 'source' ),
+		);
+		$source_product         = new class() {
+			public function get_id(): int {
+				return 73;
+			}
+		};
+		$this->assertSame( '', StorefrontIntegration::get_product_meta( $source_product, StorefrontIntegration::META_COVERAGE_SOURCE ) );
+		$this->assertSame( '10', StorefrontIntegration::get_product_meta( $source_product, StorefrontIntegration::META_COVERAGE_M2 ) );
+	}
+
+	public function test_save_preserves_metadata_for_fields_absent_from_post(): void {
+		WpStubs::$can_edit_posts = true;
+		WpStubs::$post_meta[96]  = array(
+			StorefrontIntegration::META_PACKAGE_QUANTITY => '2',
+			StorefrontIntegration::META_PACKAGE_UNIT     => 'l',
+			StorefrontIntegration::META_COVERAGE_M2      => '8',
+			StorefrontIntegration::META_COVERAGE_SOURCE  => 'Old source',
+		);
+		$_POST                   = array(
+			StorefrontIntegration::META_PACKAGE_QUANTITY => '3',
+		);
+
+		StorefrontIntegration::save_product_fields( 96 );
+
+		$this->assertSame( 3.0, WpStubs::$post_meta[96][ StorefrontIntegration::META_PACKAGE_QUANTITY ] );
+		$this->assertSame( 'l', WpStubs::$post_meta[96][ StorefrontIntegration::META_PACKAGE_UNIT ] );
+		$this->assertSame( '8', WpStubs::$post_meta[96][ StorefrontIntegration::META_COVERAGE_M2 ] );
+		$this->assertSame( 'Old source', WpStubs::$post_meta[96][ StorefrontIntegration::META_COVERAGE_SOURCE ] );
+	}
+
+	public function test_admin_save_rejects_non_scalar_source_and_unit(): void {
+		WpStubs::$can_edit_posts = true;
+		$_POST                   = array(
+			StorefrontIntegration::META_PACKAGE_QUANTITY => '2',
+			StorefrontIntegration::META_PACKAGE_UNIT     => array( 'kg' ),
+			StorefrontIntegration::META_COVERAGE_M2      => '8',
+			StorefrontIntegration::META_COVERAGE_SOURCE  => array( 'source' ),
+		);
+
+		StorefrontIntegration::save_product_fields( 97 );
+
+		$this->assertSame( 2.0, WpStubs::$post_meta[97][ StorefrontIntegration::META_PACKAGE_QUANTITY ] );
+		$this->assertSame( '', WpStubs::$post_meta[97][ StorefrontIntegration::META_PACKAGE_UNIT ] );
+		$this->assertSame( 8.0, WpStubs::$post_meta[97][ StorefrontIntegration::META_COVERAGE_M2 ] );
+		$this->assertSame( '', WpStubs::$post_meta[97][ StorefrontIntegration::META_COVERAGE_SOURCE ] );
 	}
 }

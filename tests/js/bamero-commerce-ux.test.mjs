@@ -50,6 +50,8 @@ test('calculator does not initialize when its element or product data is missing
 	assert.doesNotThrow(() => vm.runInNewContext(script, { document: noBoxDocument, Intl, isFinite, parseFloat, Math }));
 	const { listeners } = mountCalculator({ coverage: '0' });
 	assert.equal(listeners.input, undefined);
+	const invalid = mountCalculator({ coverage: 'abc' });
+	assert.equal(invalid.listeners.input, undefined);
 });
 
 test('calculator rejects package counts beyond precise JavaScript integer range', () => {
@@ -57,4 +59,13 @@ test('calculator rejects package counts beyond precise JavaScript integer range'
 	input.value = '1e20';
 	listeners.input();
 	assert.match(result.textContent, /قابل محاسبه نیست/);
+});
+
+test('calculator writes untrusted unit text literally through textContent', () => {
+	const unit = '<img src=x onerror=alert(1)>';
+	const { input, result, listeners } = mountCalculator({ unit });
+	input.value = '10';
+	listeners.input();
+	assert.ok(result.textContent.includes(unit));
+	assert.equal(result.innerHTML, undefined);
 });

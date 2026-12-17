@@ -59,13 +59,20 @@ section). Every claim in this file is now checked rather than remembered.
   `wc_add_notice()` with literal translated strings, and admin settings fields
   are rendered by WooCommerce's `WC_Settings_API`. The *theme* — inside this
   document's stated scope, see "Scope of this document" above — **does** print
-  HTML, in the three `wp-content/themes/bamero/patterns/*.php` files, and every
-  one of them escapes per context (`esc_html__` for text; `esc_attr__` for the
-  two block-attribute strings in `404.php`, where an apostrophe would break the
-  JSON the block parser reads). That property is asserted, not remembered, by
+  HTML, in the three `wp-content/themes/bamero/patterns/*.php` files
+  (`wp-content/themes/bamero/patterns/404.php`,
+  `wp-content/themes/bamero/patterns/no-results.php`,
+  `wp-content/themes/bamero/patterns/no-search-results.php`) and in
+  `wp-content/themes/bamero/functions.php`, whose single `echo` delegates to
+  `StorefrontIntegration::build_coverage_calculator_html()`. Every one of them
+  escapes per context (`esc_html__` for pattern text; `esc_attr__` for the two
+  block-attribute strings in `404.php`, where an apostrophe would break the
+  JSON the block parser reads; `esc_html`/`esc_attr` inside the coverage
+  calculator helper). The pattern property is asserted, not remembered, by
   `tests/Unit/ThemeBootstrapTest::test_block_patterns_translate_through_the_right_escaping_function`
-  (evidence `docs/TEST-EVIDENCE.md` **T-020**). **Any future code that prints
-  HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
+  (evidence `docs/TEST-EVIDENCE.md` **T-020**), and the coverage calculator
+  output by `tests/Unit/StorefrontIntegrationTest`. **Any future code that
+  prints HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
 - **No REST endpoints.** The plugin registers none, so the standing rule
   "REST `permission_callback` must never be `__return_true`" currently has
   **nothing to apply to**. It binds the moment an endpoint is added.

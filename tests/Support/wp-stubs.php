@@ -893,6 +893,7 @@ if ( ! function_exists( 'is_user_logged_in' ) ) {
 
 if ( ! function_exists( 'current_user_can' ) ) {
 	function current_user_can( string $capability, mixed ...$args ): bool {
+		WpStubs::$capability_checks[] = array( $capability, $args );
 		if ( 'edit_users' === $capability ) {
 			return WpStubs::$can_edit_users;
 		}
@@ -1037,6 +1038,46 @@ if ( ! function_exists( 'woocommerce_wp_select' ) ) {
 	 */
 	function woocommerce_wp_select( array $field ): void {
 		WpStubs::$woocommerce_selects[] = $field;
+	}
+}
+
+if ( ! function_exists( 'wc_clean' ) ) {
+	/**
+	 * Clean variables using sanitize_text_field, recursively for arrays.
+	 *
+	 * Mirrors WooCommerce's wc_clean() for the scalar/array inputs used here.
+	 *
+	 * @param mixed $value Data to sanitize.
+	 * @return mixed
+	 */
+	function wc_clean( mixed $value ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( 'wc_clean', $value );
+		}
+
+		return is_scalar( $value ) ? sanitize_text_field( (string) $value ) : $value;
+	}
+}
+
+if ( ! function_exists( 'wc_format_decimal' ) ) {
+	/**
+	 * Format a decimal string the way WooCommerce does for the default locale.
+	 *
+	 * @param mixed $number Number to format.
+	 * @return string
+	 */
+	function wc_format_decimal( mixed $number ): string {
+		$number = $number ?? '';
+		if ( '' === $number ) {
+			return '';
+		}
+
+		if ( ! is_float( $number ) ) {
+			$formatted = preg_replace( '/\.(?![^.]+$)|[^0-9.-]/', '', (string) wc_clean( $number ) );
+			$number    = is_string( $formatted ) ? $formatted : '';
+		}
+
+		return (string) $number;
 	}
 }
 

@@ -1153,15 +1153,16 @@ final class DocsIntegrityTest extends TestCase {
 	 * output" in a security document is a false statement about code that
 	 * exists, which is the same defect as L-05 in the other direction.
 	 *
-	 * So this derives the answer from the code: every directory under
-	 * wp-content that contains an `echo` must be named in SECURITY.md. When
-	 * nothing prints, there is nothing to name and the assertion is empty -
-	 * the guard then fails again the moment someone adds an unescaped-context
-	 * claim while output exists.
+	 * So this derives the answer from the code: every file under wp-content
+	 * that contains an `echo` must be named in SECURITY.md. When nothing prints,
+	 * there is nothing to name and the assertion is empty - the guard then fails
+	 * again the moment someone adds an unescaped-context claim while output
+	 * exists. Requiring the exact file path, not merely its directory, keeps a
+	 * new printing file in an already-named directory from slipping through.
 	 *
 	 * Input:    every PHP file under wp-content, and SECURITY.md
-	 * Action:   collect the directories containing `echo`, require each to be
-	 *           named, and forbid the retired unqualified claim while any exist
+	 * Action:   collect the files containing `echo`, require each to be named,
+	 *           and forbid the retired unqualified claim while any exist
 	 * Expected: SECURITY.md names all of them and does not say "No HTML output"
 	 * Actual:   see assertions below
 	 */
@@ -1196,16 +1197,13 @@ final class DocsIntegrityTest extends TestCase {
 			'SECURITY.md no longer has the "Verified properties of this codebase" section - the claims this guard audits have moved.'
 		);
 
-		$directories = array();
-		foreach ( $printers as $path ) {
-			$directories[ dirname( $path ) ] = true;
-		}
-		ksort( $directories );
+		$printers = array_values( array_unique( $printers ) );
+		sort( $printers );
 
 		// Nothing prints anywhere: the loop below is empty and the retired
 		// claim is not asserted against, which is the correct answer rather
 		// than a hole - there is genuinely nothing to name.
-		if ( array() !== $directories ) {
+		if ( array() !== $printers ) {
 			$this->assertStringNotContainsString(
 				'**No HTML output.**',
 				$security,
@@ -1213,11 +1211,11 @@ final class DocsIntegrityTest extends TestCase {
 			);
 		}
 
-		foreach ( array_keys( $directories ) as $directory ) {
+		foreach ( $printers as $printer ) {
 			$this->assertStringContainsString(
-				$directory,
+				$printer,
 				$security,
-				"PHP prints under `$directory` but SECURITY.md does not name that directory - the document claims to describe the whole codebase, so every place that outputs must be accounted for."
+				"PHP prints in `$printer` but SECURITY.md does not name that file - the document claims to describe the whole codebase, so every place that outputs must be accounted for."
 			);
 		}
 	}

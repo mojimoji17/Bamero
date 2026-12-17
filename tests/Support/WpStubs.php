@@ -351,6 +351,9 @@ final class WpStubs {
 	/** Whether the current user can edit product posts in WordPress stubs. */
 	public static bool $can_edit_posts = false;
 
+	/** @var list<array{0: string, 1: array<int, mixed>}> Capability checks made through current_user_can(). */
+	public static array $capability_checks = array();
+
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
@@ -412,6 +415,7 @@ final class WpStubs {
 		self::$logged_in                  = false;
 		self::$can_edit_posts             = false;
 		self::$can_edit_users             = false;
+		self::$capability_checks          = array();
 	}
 
 	/**

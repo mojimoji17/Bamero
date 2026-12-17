@@ -65,7 +65,7 @@ An item that cannot be ticked from this repository is not ticked.
 - [ ] **PHP execution blocked in `/wp-content/uploads/`** — server-side (`.htaccess`
       or PHP-FPM `php_admin_flag`), not in this repository.
 - [ ] **Database backup verified restorable** — **not executed**; see §6.
-- [ ] **All six CI jobs green on the exact commit being deployed**, and the
+- [ ] **All seven CI jobs green on the exact commit being deployed**, and the
       coverage floor passed (≥ 95.00% lines).
 
 ---
@@ -83,16 +83,18 @@ composer check        # = lint + phpcs + phpstan + phpunit
 ```
 
 > **`composer check` is *not* the same thing as CI.** It runs the four gates listed below. CI
-> runs six jobs — the same four plus the Zibal sandbox smoke test and the Composer
-> dependency audit (`composer audit`, which no composer script runs) — and enforces
-> two further conditions that `composer check` cannot reach: the **coverage
-> floor** (`bin/check-coverage-floor.php`, ≥ 95.00% lines) and the **false-green
-> grep** that requires a real `OK (N tests, N assertions)` summary line. This
-> machine has no local coverage driver, so the floor is observable only in CI.
-> `CONTRIBUTING.md` states the same caveat; both documents are checked against
-> `composer.json` and `.github/workflows/ci.yml` rather than against each other.
+> runs seven jobs — the same four plus the Zibal sandbox smoke test, the Composer
+> dependency audit (`composer audit`, which no composer script runs), and the
+> JavaScript storefront UX tests (`node --test tests/js/bamero-commerce-ux.test.mjs`)
+> — and enforces two further conditions that `composer check` cannot reach: the
+> **coverage floor** (`bin/check-coverage-floor.php`, ≥ 95.00% lines) and the
+> **false-green grep** that requires a real `OK (N tests, N assertions)` summary
+> line. This machine has no local coverage driver, so the floor is observable
+> only in CI. `CONTRIBUTING.md` states the same caveat; both documents are
+> checked against `composer.json` and `.github/workflows/ci.yml` rather than
+> against each other.
 
-CI runs those six jobs on every push and every pull request:
+CI runs those seven jobs on every push and every pull request:
 
 | job | what it proves |
 |---|---|
@@ -100,13 +102,16 @@ CI runs those six jobs on every push and every pull request:
 | `PHP_CodeSniffer (WordPress security sniffs)` | the full WordPress standard, including escaping/sanitisation rules |
 | `PHPStan (level 6)` | static types against WP/WC stubs |
 | `PHPUnit (unit + coverage)` | the full unit suite + the `OK (N tests, N assertions)` false-green guard + coverage floor ≥ 95.00% |
+| `JavaScript storefront UX tests (node --test)` | the coverage calculator behaviour, validation and literal text handling via Node's built-in test runner |
 | `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
 | `Composer dependency audit (composer audit)` | every package in `composer.lock` checked against Packagist's security advisories; `composer audit` exits 1 on a finding, so a known-vulnerable dependency fails the run |
 
 > **Do not deploy a commit whose CI run is red — or absent.** Six status checks
-> are required on `main` (verified via API, 2026-12-14; backlog `H-03`). Before
-> that setting existed, one payment-security PR merged with **zero checks
-> attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
+> were required on `main` when verified via API on 2026-12-14 (backlog `H-03`);
+> the JavaScript storefront UX tests job was added later and runs on every push
+> and pull request, but becomes a merge requirement only if branch protection is
+> updated. Before that setting existed, one payment-security PR merged with
+> **zero checks attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
 
 ---
 
@@ -237,7 +242,7 @@ the audit log before touching the order.
 
 - **Payment audit log** — WooCommerce logs, source `bamero-zibal` (§5.2). This is
   the only first-party signal this repository produces.
-- **CI** — six jobs per run; a red run is the deploy gate that actually works
+- **CI** — seven jobs per run; a red run is the deploy gate that actually works
   today (§3).
 - **Dependency audit** — `composer audit --locked` in CI fails the run on any
   advisory in `composer.lock` (exit 1 by contract), and Composer's own

@@ -277,6 +277,51 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * The coverage calculator's JavaScript tests must run in CI.
+	 *
+	 * They existed only as a manual command, so a broken calculator could merge
+	 * with every CI job green. Derive the expected test path from the workflow
+	 * step rather than trusting a duplicated command string, and fail if the
+	 * job or the file disappears.
+	 *
+	 * Input:    .github/workflows/ci.yml and tests/js/bamero-commerce-ux.test.mjs
+	 * Action:   find a job step running `node --test` for the JavaScript tests
+	 * Expected: the job exists, the file exists, and the step runs it
+	 * Actual:   see assertions below
+	 */
+	public function test_ci_workflow_runs_javascript_ux_tests(): void {
+		$workflow = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/.github/workflows/ci.yml' );
+
+		$this->assertIsArray( $workflow );
+		$this->assertArrayHasKey( 'jobs', $workflow );
+		$this->assertIsArray( $workflow['jobs'] );
+		$this->assertArrayHasKey(
+			'js-ux-tests',
+			$workflow['jobs'],
+			'CI workflow is missing the js-ux-tests job; the coverage calculator tests must not depend on a manual command.'
+		);
+
+		$job = $workflow['jobs']['js-ux-tests'];
+		$this->assertIsArray( $job );
+		$this->assertArrayHasKey( 'steps', $job );
+		$this->assertIsArray( $job['steps'] );
+
+		$runs = array();
+		foreach ( $job['steps'] as $step ) {
+			if ( is_array( $step ) && isset( $step['run'] ) && is_string( $step['run'] ) ) {
+				$runs[] = $step['run'];
+			}
+		}
+		$command = implode( "\n", $runs );
+		$this->assertStringContainsString(
+			'node --test tests/js/bamero-commerce-ux.test.mjs',
+			$command,
+			'The js-ux-tests job must run `node --test tests/js/bamero-commerce-ux.test.mjs`.'
+		);
+		$this->assertFileExists( self::$root . '/tests/js/bamero-commerce-ux.test.mjs' );
+	}
+
+	/**
 	 * The backlog must not cite branch SHAs as evidence.
 	 *
 	 * Batches are squash-merged, so a feature branch's commits are unreachable

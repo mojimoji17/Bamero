@@ -1,6 +1,6 @@
 # BAMERO — Release Readiness & Acceptance Criteria
 
-Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-042** (2026-12-17), scoped to the synthetic fixture flow only. Catalog availability and untested browser interactions remain blocked/unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
+Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-043** (2026-12-17), covering the synthetic fixture browser flow at 411px and a 320px reflow measurement only. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
 
 Authority: `AGENTS.md` (its own `Version:` header is the source of truth for the
 current revision); security-reporting policy: `SECURITY.md`.

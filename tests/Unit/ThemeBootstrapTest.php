@@ -698,7 +698,7 @@ final class ThemeBootstrapTest extends TestCase {
 			}
 		};
 		$price_html = WpStubs::apply_filter_with_args( 'woocommerce_get_price_html', '<span>۲۵۰٬۰۰۰</span>', $product );
-		$this->assertStringContainsString( '500,000', $price_html );
+		$this->assertStringContainsString( '۵۰۰٬۰۰۰', $price_html );
 		$this->assertStringContainsString( 'لیتر', $price_html );
 
 		\bamero_enqueue_commerce_ux_assets();

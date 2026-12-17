@@ -34,7 +34,7 @@ final class StorefrontIntegration {
 		}
 
 		$unit_label = 'L' === $calc['base_unit'] ? 'لیتر' : 'کیلوگرم';
-		$formatted  = number_format( $calc['unit_price'], 0, '.', ',' );
+		$formatted  = self::format_unit_price_number( $calc['unit_price'] );
 
 		return sprintf(
 			' <span class="bamero-unit-price" dir="rtl">(%s به ازای هر %s)</span>',
@@ -116,8 +116,36 @@ final class StorefrontIntegration {
 		$min       = min( $unit_prices );
 		$max       = max( $unit_prices );
 		$base_unit = 'g' === strtolower( $unit ) || 'kg' === strtolower( $unit ) ? 'کیلوگرم' : 'لیتر';
-		$range     = $min === $max ? number_format( $min, 0, '.', ',' ) : number_format( $min, 0, '.', ',' ) . ' تا ' . number_format( $max, 0, '.', ',' );
+		$range     = self::format_unit_price_number( $min );
+		if ( $min !== $max ) {
+			$range .= ' تا ' . self::format_unit_price_number( $max );
+		}
 		return $price_html . ' <span class="bamero-unit-price" dir="rtl">(' . self::escape_html( $range ) . ' به ازای هر ' . self::escape_html( $base_unit ) . ')</span>';
+	}
+
+	/**
+	 * Format unit-price values with Persian digits and separators.
+	 *
+	 * @param float $value Numeric unit price.
+	 * @return string
+	 */
+	private static function format_unit_price_number( float $value ): string {
+		return strtr(
+			number_format( $value, 0, '.', ',' ),
+			array(
+				'0' => '۰',
+				'1' => '۱',
+				'2' => '۲',
+				'3' => '۳',
+				'4' => '۴',
+				'5' => '۵',
+				'6' => '۶',
+				'7' => '۷',
+				'8' => '۸',
+				'9' => '۹',
+				',' => '٬',
+			)
+		);
 	}
 
 	/**
@@ -134,18 +162,20 @@ final class StorefrontIntegration {
 			return '';
 		}
 
-		$unit_label = 'L' === $base_unit ? 'لیتر' : 'کیلوگرم';
-		$cov_str    = self::escape_attr( (string) $coverage_m2_per_unit );
-		$pkg_str    = self::escape_attr( (string) $package_size );
-		$unit_attr  = self::escape_attr( $unit_label );
-		$source_str = self::escape_html( $source );
+		$unit_label    = 'L' === $base_unit ? 'لیتر' : 'کیلوگرم';
+		$cov_str       = self::escape_attr( (string) $coverage_m2_per_unit );
+		$pkg_str       = self::escape_attr( (string) $package_size );
+		$unit_attr     = self::escape_attr( $unit_label );
+		$source        = trim( $source );
+		$source_str    = self::escape_html( $source );
+		$source_suffix = preg_match( '/[.!?؟…]$/u', $source ) ? '' : '.';
 
 		return '<div class="bamero-coverage-estimator" dir="rtl" data-coverage="' . $cov_str . '" data-package="' . $pkg_str . '" data-unit="' . $unit_attr . '">'
 			. '<h3 class="bamero-coverage-title">محاسبه‌گر پوشش‌دهی</h3>'
 			. '<label class="bamero-coverage-label" for="bamero-surface-area">متراژ سطح (متر مربع):</label>'
 			. '<input id="bamero-surface-area" class="bamero-coverage-input" type="number" min="0.1" step="0.1" inputmode="decimal" aria-describedby="bamero-coverage-note" />'
 			. '<p class="bamero-coverage-result" aria-live="polite" aria-atomic="true"></p>'
-			. '<p id="bamero-coverage-note" class="bamero-coverage-note">مقدار پوشش بر اساس منبع ثبت‌شده: ' . $source_str . '.</p>'
+			. '<p id="bamero-coverage-note" class="bamero-coverage-note">مقدار پوشش بر اساس منبع ثبت‌شده: ' . $source_str . $source_suffix . '</p>'
 			. '<p class="bamero-coverage-note">مقدار واقعی مصرف بسته به جنس سطح، تعداد لایه‌ها و شرایط اجرا متفاوت است.</p>'
 			. '</div>';
 	}

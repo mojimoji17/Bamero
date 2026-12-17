@@ -18,11 +18,11 @@ final class StorefrontIntegrationTest extends TestCase {
 	public function test_formats_unit_price_html_for_valid_volume_and_weight(): void {
 		$volume_html = StorefrontIntegration::format_unit_price_html( 250000.0, 500.0, 'ml' );
 		$this->assertStringContainsString( 'bamero-unit-price', $volume_html );
-		$this->assertStringContainsString( '500,000', $volume_html );
+		$this->assertStringContainsString( '۵۰۰٬۰۰۰', $volume_html );
 		$this->assertStringContainsString( 'لیتر', $volume_html );
 
 		$weight_html = StorefrontIntegration::format_unit_price_html( 120000.0, 250.0, 'g' );
-		$this->assertStringContainsString( '480,000', $weight_html );
+		$this->assertStringContainsString( '۴۸۰٬۰۰۰', $weight_html );
 		$this->assertStringContainsString( 'کیلوگرم', $weight_html );
 	}
 
@@ -40,6 +40,8 @@ final class StorefrontIntegrationTest extends TestCase {
 		$this->assertStringContainsString( 'محاسبه‌گر پوشش‌دهی', $html );
 		$this->assertStringContainsString( 'برگه رسمی سازنده', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
+		$punctuated_source = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', 'Manufacturer datasheet.' );
+		$this->assertStringContainsString( 'Manufacturer datasheet.</p>', $punctuated_source );
 		$escaped_source = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', '<img src=x onerror=alert(1)>' );
 		$this->assertStringContainsString( '&lt;img', $escaped_source );
 		$this->assertStringNotContainsString( '<img', $escaped_source );
@@ -74,7 +76,7 @@ final class StorefrontIntegrationTest extends TestCase {
 
 		$html = StorefrontIntegration::append_unit_price_html( '<span>320,000</span>', $product );
 
-		$this->assertStringContainsString( '80,000', $html );
+		$this->assertStringContainsString( '۸۰٬۰۰۰', $html );
 		$this->assertStringContainsString( 'لیتر', $html );
 	}
 
@@ -109,7 +111,7 @@ final class StorefrontIntegrationTest extends TestCase {
 
 		$html = StorefrontIntegration::append_unit_price_html( '<span>80,000–100,000</span>', $product );
 
-		$this->assertStringContainsString( '80,000 تا 100,000', $html );
+		$this->assertStringContainsString( '۸۰٬۰۰۰ تا ۱۰۰٬۰۰۰', $html );
 		$this->assertStringContainsString( 'لیتر', $html );
 	}
 

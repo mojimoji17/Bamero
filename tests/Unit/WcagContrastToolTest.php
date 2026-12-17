@@ -301,9 +301,9 @@ final class WcagContrastToolTest extends TestCase {
 		$this->assertSame( 1, $audit['code'], $audit['message'] );
 
 		$below = array_filter( $audit['rows'], static fn( array $row ): bool => ! $row['pass'] );
-		$this->assertCount( 1, $below );
-		$this->assertSame( 'accent text on surface', array_values( $below )[0]['label'] );
-		$this->assertSame( 4.23, array_values( $below )[0]['ratio'] );
+		$this->assertCount( 4, $below );
+		$this->assertSame( 'accent text on base', array_values( $below )[0]['label'] );
+		$this->assertSame( 2.14, array_values( $below )[0]['ratio'] );
 	}
 
 	/**

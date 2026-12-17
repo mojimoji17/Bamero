@@ -41,8 +41,8 @@ textarea:focus-visible {
 
 .bamero-site-header {
 	background: rgba(255, 255, 255, 0.94);
-	border-bottom: 1px solid rgba(20, 58, 82, 0.12);
-	box-shadow: 0 12px 35px rgba(20, 58, 82, 0.08);
+	border-bottom: 1px solid rgba(36, 91, 138, 0.12);
+	box-shadow: 0 12px 35px rgba(36, 91, 138, 0.08);
 	position: sticky;
 	top: 0;
 	z-index: 20;
@@ -78,7 +78,7 @@ textarea:focus-visible {
 }
 
 .bamero-brand-kicker {
-	color: rgba(26, 31, 38, 0.7);
+	color: rgba(32, 40, 50, 0.7);
 	font-size: 0.78rem;
 	font-weight: 650;
 }
@@ -105,7 +105,7 @@ textarea:focus-visible {
 .bamero-header-cta .wp-block-button__link {
 	background: var(--wp--preset--color--primary);
 	border: 1px solid rgba(255, 255, 255, 0.18);
-	box-shadow: 0 12px 26px rgba(20, 58, 82, 0.22);
+	box-shadow: 0 12px 26px rgba(36, 91, 138, 0.22);
 	color: var(--wp--preset--color--base);
 }
 
@@ -199,7 +199,7 @@ textarea:focus-visible {
 }
 
 .wp-block-woocommerce-mini-cart {
-	border: 1px solid rgba(20, 58, 82, 0.16);
+	border: 1px solid rgba(36, 91, 138, 0.16);
 	border-radius: 999px;
 	padding: 0.35rem 0.55rem;
 }
@@ -261,14 +261,14 @@ textarea:focus-visible {
 	/* WCAG 2.2 SC 1.4.11: this pill is the only boundary identifying the search
 	   field against the white header, so it must clear 3:1. 0.55 alpha of the
 	   primary hue composites to #7e93a0 = 3.20:1 on base, 3.10:1 on surface. */
-	border: 1px solid rgba(20, 58, 82, 0.55);
+	border: 1px solid rgba(36, 91, 138, 0.65);
 	border-radius: 999px;
 	overflow: hidden;
 }
 
 .bamero-product-search .wp-block-search__inside-wrapper:focus-within {
 	border-color: var(--wp--preset--color--primary);
-	box-shadow: 0 0 0 3px rgba(20, 58, 82, 0.12);
+	box-shadow: 0 0 0 3px rgba(36, 91, 138, 0.12);
 }
 
 .bamero-product-search .wp-block-search__input {
@@ -293,14 +293,14 @@ textarea:focus-visible {
 
 .bamero-product-card {
 	background: var(--wp--preset--color--surface);
-	border: 1px solid rgba(20, 58, 82, 0.08);
+	border: 1px solid rgba(36, 91, 138, 0.08);
 	border-radius: 16px;
 	overflow: hidden;
 	transition: box-shadow 0.18s, transform 0.18s;
 }
 
 .bamero-product-card:hover {
-	box-shadow: 0 8px 28px rgba(20, 58, 82, 0.13);
+	box-shadow: 0 8px 28px rgba(36, 91, 138, 0.13);
 	transform: translateY(-2px);
 }
 
@@ -348,7 +348,7 @@ textarea:focus-visible {
 
 .wp-block-woocommerce-product-filter-price h4,
 .wp-block-woocommerce-product-filter-status h4 {
-	border-bottom: 1px solid rgba(20, 58, 82, 0.1);
+	border-bottom: 1px solid rgba(36, 91, 138, 0.1);
 	color: var(--wp--preset--color--primary);
 	margin-bottom: var(--wp--preset--spacing--20);
 	padding-bottom: var(--wp--preset--spacing--10);
@@ -405,10 +405,10 @@ textarea:focus-visible {
 	   (input, select, textarea) on the base and surface backgrounds, so it is
 	   held to the 3:1 non-text minimum: 0.55 alpha composites to #7e93a0 on
 	   base (3.20:1) and #798c97 on surface (3.10:1). */
-	--bamero-border: rgba(20, 58, 82, 0.12);
-	--bamero-border-strong: rgba(20, 58, 82, 0.55);
-	--bamero-shadow-soft: 0 0.5rem 1.75rem rgba(20, 58, 82, 0.07);
-	--bamero-shadow-raised: 0 1rem 2.75rem rgba(20, 58, 82, 0.12);
+	--bamero-border: rgba(36, 91, 138, 0.12);
+	--bamero-border-strong: rgba(36, 91, 138, 0.65);
+	--bamero-shadow-soft: 0 0.5rem 1.75rem rgba(36, 91, 138, 0.07);
+	--bamero-shadow-raised: 0 1rem 2.75rem rgba(36, 91, 138, 0.12);
 	--bamero-content-gutter: clamp(1rem, 3.2vw, 2rem);
 }
 
@@ -468,7 +468,7 @@ textarea) {
 
 :where(input, select, textarea):focus-visible {
 	border-color: var(--wp--preset--color--primary);
-	box-shadow: 0 0 0 3px rgba(20, 58, 82, 0.14);
+	box-shadow: 0 0 0 3px rgba(36, 91, 138, 0.14);
 }
 
 :where(.wp-block-separator) {
@@ -482,7 +482,7 @@ textarea) {
 
 .bamero-site-header {
 	border-bottom-color: var(--bamero-border);
-	box-shadow: 0 0.35rem 1.5rem rgba(20, 58, 82, 0.055);
+	box-shadow: 0 0.35rem 1.5rem rgba(36, 91, 138, 0.055);
 }
 
 .bamero-primary-nav a {
@@ -509,7 +509,7 @@ textarea) {
 	background: #fff;
 	border-color: var(--bamero-border);
 	border-radius: var(--bamero-radius-md);
-	box-shadow: 0 0.15rem 0.75rem rgba(20, 58, 82, 0.035);
+	box-shadow: 0 0.15rem 0.75rem rgba(36, 91, 138, 0.035);
 	display: flex;
 	flex-direction: column;
 	height: 100%;
@@ -931,7 +931,7 @@ textarea) {
 }
 
 .bamero-trust-item span {
-	color: rgba(26, 31, 38, 0.72);
+	color: rgba(32, 40, 50, 0.72);
 	display: block;
 	font-size: 0.875rem;
 	line-height: 1.7;

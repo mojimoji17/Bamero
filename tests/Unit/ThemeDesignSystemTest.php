@@ -97,16 +97,17 @@ final class ThemeDesignSystemTest extends TestCase {
 	public function test_approved_brand_palette_is_encoded_in_theme_json(): void {
 		$this->assertSame(
 			array(
-				'base'     => '#ffffff',
-				'surface'  => '#f4f1ec',
-				'contrast' => '#1a1f26',
-				'primary'  => '#143a52',
-				'accent'   => '#ba551c',
-				'success'  => '#1e7a4c',
-				'error'    => '#b42318',
+				'base'      => '#ffffff',
+				'surface'   => '#f3f5f7',
+				'contrast'  => '#202832',
+				'primary'   => '#245b8a',
+				'secondary' => '#6d9bb8',
+				'accent'    => '#c9ae78',
+				'success'   => '#1e7a4c',
+				'error'     => '#b42318',
 			),
 			self::palette(),
-			'M1 palette is owner-approved; accent was darkened under the 2026-12-11 execution directive because white-on-accent failed WCAG AA (4.30 < 4.5). Any further change requires new approval.'
+			'Approved 2026-12-17 palette: royal blue (#245B8A), soft blue (#6D9BB8), champagne gold (#C9AE78), white (#FFFFFF), light gray (#F3F5F7), charcoal (#202832).'
 		);
 	}
 
@@ -114,11 +115,12 @@ final class ThemeDesignSystemTest extends TestCase {
 		$palette = self::palette();
 
 		$pairs = array(
-			'contrast text on base' => array( $palette['contrast'], $palette['base'] ),
-			'primary button text'   => array( $palette['base'], $palette['primary'] ),
-			'accent button text'    => array( $palette['base'], $palette['accent'] ),
-			'success text on base'  => array( $palette['success'], $palette['base'] ),
-			'error text on base'    => array( $palette['error'], $palette['base'] ),
+			'contrast text on base'    => array( $palette['contrast'], $palette['base'] ),
+			'contrast text on surface' => array( $palette['contrast'], $palette['surface'] ),
+			'primary button text'      => array( $palette['base'], $palette['primary'] ),
+			'accent badge text'        => array( $palette['contrast'], $palette['accent'] ),
+			'success text on base'     => array( $palette['success'], $palette['base'] ),
+			'error text on base'       => array( $palette['error'], $palette['base'] ),
 		);
 
 		foreach ( $pairs as $label => [ $foreground, $background ] ) {
@@ -135,8 +137,8 @@ final class ThemeDesignSystemTest extends TestCase {
 
 		$this->assertGreaterThanOrEqual(
 			3.0,
-			self::contrast_ratio( $palette['accent'], $palette['base'] ),
-			'Accent is used as a focus indicator, so it must meet WCAG non-text contrast against the base surface.'
+			self::contrast_ratio( $palette['primary'], $palette['base'] ),
+			'Primary is used as a focus indicator, so it must meet WCAG non-text contrast against the base surface.'
 		);
 	}
 

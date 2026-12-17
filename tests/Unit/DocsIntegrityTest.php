@@ -1637,14 +1637,20 @@ final class DocsIntegrityTest extends TestCase {
 
 		$this->assertGreaterThan( 0, $files, 'No PHP files were found under wp-content - the structure this guard reads has changed.' );
 
-		$security = $this->read( 'SECURITY.md' );
-		$claim    = 'reads **no** `$_POST`/`$_REQUEST` at all';
+		$security     = $this->read( 'SECURITY.md' );
+		$claim        = 'reads **no** `$_POST`/`$_REQUEST` at all';
+		$scoped_claim = 'product editor reads';
 
 		if ( $reads_request_input ) {
 			$this->assertStringNotContainsString(
 				$claim,
 				$security,
 				'Something under wp-content now reads $_POST or $_REQUEST, so SECURITY.md\'s "reads no $_POST/$_REQUEST at all" is false. Either route the input through sanitisation and rewrite the bullet to say what is read, or remove the read - do not leave an absolute absence claim over code that reads request input.'
+			);
+			$this->assertStringContainsString(
+				$scoped_claim,
+				$security,
+				'SECURITY.md must distinguish product editor metadata input from the payment amount, which remains server-side.'
 			);
 
 			return;
@@ -1885,11 +1891,11 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
-	 * SECURITY.md's three plugin absence claims are checked, not remembered.
+	 * SECURITY.md's plugin absence and capability claims are checked, not remembered.
 	 *
 	 * The document states, in the present tense, that the plugin contains
 	 * **zero** `$wpdb` references, registers **no REST endpoints**, and has
-	 * **no nonce or capability checks of its own**. All three were true when
+	 * **no nonce or capability checks of its own**. The absence claims were true when
 	 * written and none of them was guarded - which is the same hole the
 	 * "five patterns" claim (PR #41) and the "only microtime" claim (PR #42)
 	 * went through: an absolute statement about the code that nothing
@@ -1897,9 +1903,8 @@ final class DocsIntegrityTest extends TestCase {
 	 * still wrong.
 	 *
 	 * Each direction fails on its own, and each failure says what to do:
-	 * - construct appears in the plugin -> the claim must be rewritten to
-	 *   describe what now exists (for `$wpdb`, AGENTS.md §1 makes HPOS the
-	 *   only order store, so removing the query is the real fix);
+	 * - construct appears in the plugin -> the absence claim must be replaced
+	 *   with an accurate description of the active control;
 	 * - construct absent -> the claim must be present, because it is a
 	 *   security property of this codebase worth stating while it holds.
 	 *
@@ -1925,9 +1930,10 @@ final class DocsIntegrityTest extends TestCase {
 				'reason'  => 'The standing rule is that a REST permission_callback must never be __return_true (AGENTS.md section 7). The moment an endpoint exists that rule binds, and this document has to say so instead of telling the reader there is nothing to check.',
 			),
 			'nonce or capability check' => array(
-				'needles' => array( 'wp_verify_nonce', 'check_ajax_referer', 'current_user_can' ),
-				'claim'   => '**No nonce or capability checks in this plugin.**',
-				'reason'  => 'If the plugin starts performing privileged admin actions of its own, AGENTS.md section 7 requires capability checks and nonces, and a document claiming the plugin does neither would misstate the posture - in the safe direction, which is still wrong.',
+				'needles'     => array( 'wp_verify_nonce', 'check_ajax_referer', 'current_user_can' ),
+				'claim'       => '**No nonce or capability checks in this plugin.**',
+				'replacement' => '**Product editor metadata writes are capability-checked.**',
+				'reason'      => 'If the plugin starts performing privileged admin actions of its own, AGENTS.md section 7 requires capability checks and nonces, and a document claiming the plugin does neither would misstate the posture - in the safe direction, which is still wrong.',
 			),
 		);
 
@@ -1979,6 +1985,9 @@ final class DocsIntegrityTest extends TestCase {
 						$spec['reason']
 					)
 				);
+				if ( isset( $spec['replacement'] ) ) {
+					$this->assertStringContainsString( $spec['replacement'], $security );
+				}
 
 				continue;
 			}

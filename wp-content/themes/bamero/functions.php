@@ -485,8 +485,8 @@ function bamero_register_commerce_ux(): void {
 	);
 	add_action( 'woocommerce_after_add_to_cart_form', 'bamero_render_coverage_calculator', 20 );
 	add_action( 'wp_enqueue_scripts', 'bamero_enqueue_commerce_ux_assets' );
-	add_action( 'woocommerce_product_options_general_product_data', 'bamero_render_product_package_fields' );
-	add_action( 'woocommerce_process_product_meta', 'bamero_save_product_package_fields' );
+	add_action( 'woocommerce_product_options_general_product_data', array( \Bamero\Commerce\StorefrontIntegration::class, 'render_product_fields' ) );
+	add_action( 'woocommerce_process_product_meta', array( \Bamero\Commerce\StorefrontIntegration::class, 'save_product_fields' ) );
 }
 add_action( 'init', 'bamero_register_commerce_ux' );
 
@@ -522,90 +522,16 @@ function bamero_render_coverage_calculator(): void {
 		return;
 	}
 
-	$product_id = (int) $product->get_id();
-	$coverage   = (float) get_post_meta( $product_id, \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2, true );
-	$quantity   = (float) get_post_meta( $product_id, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY, true );
-	$unit       = (string) get_post_meta( $product_id, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT, true );
+	$coverage = (float) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2 );
+	$quantity = (float) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY );
+	$unit     = (string) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT );
+	$source   = (string) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_SOURCE );
 
 	$calc = \Bamero\Commerce\UnitPriceCalculator::calculate( 1.0, $quantity, $unit );
-	if ( null === $calc || $coverage <= 0 ) {
+	if ( null === $calc || $coverage <= 0 || ! is_finite( $coverage ) || '' === trim( $source ) ) {
 		return;
 	}
 
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside StorefrontIntegration::build_coverage_calculator_html().
-	echo \Bamero\Commerce\StorefrontIntegration::build_coverage_calculator_html( $coverage, $calc['normalized_quantity'], $calc['base_unit'] );
-}
-
-/**
- * Render WooCommerce admin product data fields for package size, unit, and coverage.
- */
-function bamero_render_product_package_fields(): void {
-	if ( ! function_exists( 'woocommerce_wp_text_input' ) || ! function_exists( 'woocommerce_wp_select' ) ) {
-		return;
-	}
-
-	echo '<div class="options_group">';
-	woocommerce_wp_text_input(
-		array(
-			'id'                => \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY,
-			'label'             => 'مقدار بسته‌بندی',
-			'type'              => 'number',
-			'custom_attributes' => array(
-				'step' => 'any',
-				'min'  => '0',
-			),
-		)
-	);
-	woocommerce_wp_select(
-		array(
-			'id'      => \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT,
-			'label'   => 'واحد بسته‌بندی',
-			'options' => array(
-				''   => '— انتخاب نشده —',
-				'ml' => 'میلی‌لیتر (ml)',
-				'l'  => 'لیتر (L)',
-				'g'  => 'گرم (g)',
-				'kg' => 'کیلوگرم (kg)',
-			),
-		)
-	);
-	woocommerce_wp_text_input(
-		array(
-			'id'                => \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2,
-			'label'             => 'پوشش‌دهی (متر مربع بر واحد)',
-			'type'              => 'number',
-			'custom_attributes' => array(
-				'step' => 'any',
-				'min'  => '0',
-			),
-		)
-	);
-	echo '</div>';
-}
-
-/**
- * Save WooCommerce admin product data fields with capability check and sanitization.
- *
- * @param int $post_id Product post ID.
- */
-function bamero_save_product_package_fields( int $post_id ): void {
-	if ( ! current_user_can( 'edit_post', $post_id ) ) {
-		return;
-	}
-
-	$qty_key  = \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY;
-	$unit_key = \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT;
-	$cov_key  = \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2;
-
-	$raw_qty  = filter_input( INPUT_POST, $qty_key, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
-	$raw_unit = filter_input( INPUT_POST, $unit_key, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
-	$raw_cov  = filter_input( INPUT_POST, $cov_key, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
-
-	$quantity = is_string( $raw_qty ) ? (float) sanitize_text_field( $raw_qty ) : 0.0;
-	$unit     = is_string( $raw_unit ) ? sanitize_text_field( $raw_unit ) : '';
-	$coverage = is_string( $raw_cov ) ? (float) sanitize_text_field( $raw_cov ) : 0.0;
-
-	update_post_meta( $post_id, $qty_key, $quantity > 0 ? $quantity : '' );
-	update_post_meta( $post_id, $unit_key, in_array( $unit, array( 'ml', 'l', 'g', 'kg' ), true ) ? $unit : '' );
-	update_post_meta( $post_id, $cov_key, $coverage > 0 ? $coverage : '' );
+	echo \Bamero\Commerce\StorefrontIntegration::build_coverage_calculator_html( $coverage, $calc['normalized_quantity'], $calc['base_unit'], $source );
 }

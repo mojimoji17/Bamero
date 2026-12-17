@@ -54,8 +54,13 @@ final class UnitPriceCalculator {
 			return null;
 		}
 
+		$unit_price = $price / $normalized_quantity;
+		if ( ! is_finite( $unit_price ) ) {
+			return null;
+		}
+
 		return array(
-			'unit_price'          => round( $price / $normalized_quantity, 2 ),
+			'unit_price'          => round( $unit_price, 2 ),
 			'base_unit'           => $base_unit,
 			'normalized_quantity' => $normalized_quantity,
 		);

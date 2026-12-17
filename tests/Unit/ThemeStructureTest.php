@@ -366,6 +366,7 @@ final class ThemeStructureTest extends TestCase {
 
 		$this->assertStringContainsString( 'bamero-pdp', $html, 'single-product.html must use the two-column .bamero-pdp grid.' );
 		$this->assertStringContainsString( 'bamero-pdp-summary', $html, 'The purchase column must carry .bamero-pdp-summary.' );
+		$this->assertStringContainsString( 'wp:woocommerce/product-details', $html, 'Single product technical attributes must use WooCommerce’s native product-details output.' );
 		$this->assertStringContainsString( '"prefix":"کد کالا: "', $html, 'The SKU block must print the Persian «کد کالا:» prefix instead of WooCommerce\'s English default.' );
 		$this->assertStringContainsString( '"term":"product_cat","prefix":"دسته‌بندی: "', $html, 'Category terms must use a Persian prefix.' );
 		$this->assertStringNotContainsString( 'SKU:', $html, 'No raw English SKU prefix may remain in the template.' );

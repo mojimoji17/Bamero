@@ -1,5 +1,5 @@
 /**
- * Bamero Commerce UX: live coverage calculator & variation unit-price updates.
+ * Bamero Commerce UX: live coverage calculator.
  */
 (function () {
 	'use strict';
@@ -36,13 +36,18 @@
 			}
 			var requiredUnits = area / coverage;
 			var packages = Math.max(1, Math.ceil(requiredUnits / pkgSize));
+			if (!isFinite(requiredUnits) || !isFinite(packages) || packages > Number.MAX_SAFE_INTEGER) {
+				resultEl.textContent = 'این متراژ با داده‌های ثبت‌شده قابل محاسبه نیست.';
+				return;
+			}
+			var formatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 });
 			resultEl.textContent =
 				'مقدار تقریبی موردنیاز: ' +
-				requiredUnits.toFixed(2) +
+				formatter.format(requiredUnits) +
 				' ' +
 				unitLabel +
 				' (' +
-				packages +
+				formatter.format(packages) +
 				' بسته)';
 		});
 	}

@@ -34,8 +34,13 @@ final class CoverageCalculator {
 			return null;
 		}
 
-		$required_units  = $surface_area_m2 / $coverage_m2_per_unit;
-		$packages_needed = (int) ceil( $required_units / $package_size );
+		$required_units = $surface_area_m2 / $coverage_m2_per_unit;
+		$package_count  = ceil( $required_units / $package_size );
+		if ( ! is_finite( $required_units ) || ! is_finite( $package_count ) || $package_count > PHP_INT_MAX ) {
+			return null;
+		}
+
+		$packages_needed = (int) $package_count;
 
 		return array(
 			'required_units'  => round( $required_units, 3 ),

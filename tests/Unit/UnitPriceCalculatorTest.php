@@ -49,5 +49,6 @@ final class UnitPriceCalculatorTest extends TestCase {
 		$this->assertNull( UnitPriceCalculator::calculate( 100.0, 1.0, 'meter' ) );
 		$this->assertNull( UnitPriceCalculator::calculate( 100.0, 1.0, '' ) );
 		$this->assertNull( UnitPriceCalculator::calculate( INF, 1.0, 'l' ) );
+		$this->assertNull( UnitPriceCalculator::calculate( PHP_FLOAT_MAX, 1.0e-308, 'l' ) );
 	}
 }

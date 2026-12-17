@@ -757,6 +757,12 @@ function wp_register_script( $handle, $src, $deps = array(), $ver = false, $args
 	return true;
 }
 
+if ( ! function_exists( 'wp_enqueue_script' ) ) {
+	function wp_enqueue_script( string $handle, string $src = '', array $deps = array(), string|false $ver = false, array|bool $args = array() ): void {
+		WpStubs::$registered_scripts[ $handle ] = array( $src, $deps, $ver, $args );
+	}
+}
+
 /**
  * Remove HTML from a payment description.
  *
@@ -886,8 +892,32 @@ if ( ! function_exists( 'is_user_logged_in' ) ) {
 }
 
 if ( ! function_exists( 'current_user_can' ) ) {
-	function current_user_can( string $capability ): bool {
-		return 'edit_users' === $capability && WpStubs::$can_edit_users;
+	function current_user_can( string $capability, mixed ...$args ): bool {
+		if ( 'edit_users' === $capability ) {
+			return WpStubs::$can_edit_users;
+		}
+
+		return 'edit_post' === $capability && WpStubs::$can_edit_posts;
+	}
+}
+
+if ( ! function_exists( 'get_post_meta' ) ) {
+	function get_post_meta( int $post_id, string $key = '', bool $single = false ): mixed {
+		$value = WpStubs::$post_meta[ $post_id ][ $key ] ?? '';
+		return $single ? $value : array( $value );
+	}
+}
+
+if ( ! function_exists( 'wc_get_price_to_display' ) ) {
+	function wc_get_price_to_display( object $product, array $args = array() ): float {
+		return (float) $product->get_price();
+	}
+}
+
+if ( ! function_exists( 'update_post_meta' ) ) {
+	function update_post_meta( int $post_id, string $key, mixed $value ): bool {
+		WpStubs::$post_meta[ $post_id ][ $key ] = $value;
+		return true;
 	}
 }
 

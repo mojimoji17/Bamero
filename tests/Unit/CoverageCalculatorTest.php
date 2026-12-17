@@ -36,5 +36,7 @@ final class CoverageCalculatorTest extends TestCase {
 		$this->assertNull( CoverageCalculator::calculate( 20.0, 10.0, 0.0 ) );
 		$this->assertNull( CoverageCalculator::calculate( -5.0, 10.0, 4.0 ) );
 		$this->assertNull( CoverageCalculator::calculate( INF, 10.0, 4.0 ) );
+		$this->assertNull( CoverageCalculator::calculate( 1.0e308, 1.0e-308, 4.0 ) );
+		$this->assertNull( CoverageCalculator::calculate( 1.0e20, 1.0, 1.0 ) );
 	}
 }

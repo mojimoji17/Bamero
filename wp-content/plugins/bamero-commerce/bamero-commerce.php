@@ -21,3 +21,5 @@ defined( 'ABSPATH' ) || exit;
 // bamero-zibal entrypoint so that the gateway stays loadable even when this
 // plugin is not activated. require_once keeps the two paths idempotent.
 require_once __DIR__ . '/includes/RialConverter.php';
+require_once __DIR__ . '/includes/UnitPriceCalculator.php';
+require_once __DIR__ . '/includes/CoverageCalculator.php';

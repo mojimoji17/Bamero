@@ -66,6 +66,12 @@ final class WpStubs {
 	/** @var array<int, array<string, mixed>> Product post metadata used by WP meta stubs. */
 	public static array $post_meta = array();
 
+	/** @var list<array<string, mixed>> Field definitions passed to woocommerce_wp_text_input(). */
+	public static array $woocommerce_text_inputs = array();
+
+	/** @var list<array<string, mixed>> Field definitions passed to woocommerce_wp_select(). */
+	public static array $woocommerce_selects = array();
+
 	/**
 	 * Order ids passed to WC_Order::save(), in call order.
 	 *
@@ -357,6 +363,8 @@ final class WpStubs {
 		self::$compatibility_declarations = array();
 		self::$orders                     = array();
 		self::$post_meta                  = array();
+		self::$woocommerce_text_inputs    = array();
+		self::$woocommerce_selects        = array();
 		self::$saves                      = array();
 		self::$status_notes               = array();
 		self::$option_overrides           = array();

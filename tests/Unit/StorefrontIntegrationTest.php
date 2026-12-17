@@ -15,6 +15,20 @@ use PHPUnit\Framework\TestCase;
 
 final class StorefrontIntegrationTest extends TestCase {
 
+	protected function setUp(): void {
+		WpStubs::$post_meta               = array();
+		WpStubs::$woocommerce_text_inputs = array();
+		WpStubs::$woocommerce_selects     = array();
+		$_POST                            = array();
+	}
+
+	protected function tearDown(): void {
+		WpStubs::$post_meta               = array();
+		WpStubs::$woocommerce_text_inputs = array();
+		WpStubs::$woocommerce_selects     = array();
+		$_POST                            = array();
+	}
+
 	public function test_formats_unit_price_html_for_valid_volume_and_weight(): void {
 		$volume_html = StorefrontIntegration::format_unit_price_html( 250000.0, 500.0, 'ml' );
 		$this->assertStringContainsString( 'bamero-unit-price', $volume_html );
@@ -144,5 +158,245 @@ final class StorefrontIntegrationTest extends TestCase {
 			$_POST[ StorefrontIntegration::META_COVERAGE_M2 ],
 			$_POST[ StorefrontIntegration::META_COVERAGE_SOURCE ]
 		);
+	}
+
+	public function test_renders_product_admin_fields_with_validated_options(): void {
+		StorefrontIntegration::render_product_fields();
+
+		$this->assertCount( 3, WpStubs::$woocommerce_text_inputs );
+		$this->assertSame(
+			array(
+				StorefrontIntegration::META_PACKAGE_QUANTITY,
+				StorefrontIntegration::META_COVERAGE_M2,
+				StorefrontIntegration::META_COVERAGE_SOURCE,
+			),
+			array_column( WpStubs::$woocommerce_text_inputs, 'id' )
+		);
+		$this->assertSame( 'number', WpStubs::$woocommerce_text_inputs[0]['type'] );
+		$this->assertSame(
+			array(
+				'step' => 'any',
+				'min'  => '0',
+			),
+			WpStubs::$woocommerce_text_inputs[0]['custom_attributes']
+		);
+		$this->assertSame( 'number', WpStubs::$woocommerce_text_inputs[1]['type'] );
+		$this->assertSame( 'منبع پوشش‌دهی', WpStubs::$woocommerce_text_inputs[2]['label'] );
+
+		$this->assertCount( 1, WpStubs::$woocommerce_selects );
+		$select = WpStubs::$woocommerce_selects[0];
+		$this->assertSame( StorefrontIntegration::META_PACKAGE_UNIT, $select['id'] );
+		$this->assertSame( array( '', 'ml', 'l', 'g', 'kg' ), array_keys( $select['options'] ) );
+	}
+
+	public function test_append_unit_price_passes_through_missing_or_invalid_price_data(): void {
+		$product = new class() {
+			public function get_id(): int {
+				return 41;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+		};
+
+		$this->assertSame( '', StorefrontIntegration::append_unit_price_html( '', $product ) );
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', new \stdClass() ) );
+
+		$empty_price = new class() {
+			public function get_id(): int {
+				return 42;
+			}
+
+			public function get_price(): string {
+				return '';
+			}
+		};
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', $empty_price ) );
+
+		$negative_price = new class() {
+			public function get_id(): int {
+				return 43;
+			}
+
+			public function get_price(): string {
+				return '-5';
+			}
+		};
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', $negative_price ) );
+
+		WpStubs::$post_meta[44][ StorefrontIntegration::META_PACKAGE_QUANTITY ] = '0';
+		WpStubs::$post_meta[44][ StorefrontIntegration::META_PACKAGE_UNIT ]     = 'l';
+		$invalid_package = new class() {
+			public function get_id(): int {
+				return 44;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+		};
+		$this->assertSame( '<span>x</span>', StorefrontIntegration::append_unit_price_html( '<span>x</span>', $invalid_package ) );
+
+		WpStubs::$post_meta[555][ StorefrontIntegration::META_PACKAGE_QUANTITY ] = '500';
+		WpStubs::$post_meta[555][ StorefrontIntegration::META_PACKAGE_UNIT ]     = 'ml';
+		$fallback_meta = new class() {
+			public function get_id(): int {
+				return 555;
+			}
+
+			public function get_price(): string {
+				return '250000';
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return '';
+			}
+		};
+		$html          = StorefrontIntegration::append_unit_price_html( '<span>x</span>', $fallback_meta );
+		$this->assertStringContainsString( '۵۰۰٬۰۰۰', $html );
+		$this->assertStringContainsString( 'لیتر', $html );
+	}
+
+	public function test_variable_unit_price_handles_invalid_ranges_and_single_weight_price(): void {
+		$no_prices = new class() {
+			public function get_id(): int {
+				return 51;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '500' : 'ml';
+			}
+		};
+		$this->assertSame( '<span>range</span>', StorefrontIntegration::append_unit_price_html( '<span>range</span>', $no_prices ) );
+
+		$empty_prices = new class() {
+			public function get_id(): int {
+				return 52;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '500' : 'ml';
+			}
+
+			/** @return array{price: array<int, string>} */
+			public function get_variation_prices( bool $for_display ): array {
+				return array( 'price' => array() );
+			}
+		};
+		$this->assertSame( '<span>range</span>', StorefrontIntegration::append_unit_price_html( '<span>range</span>', $empty_prices ) );
+
+		$non_numeric = new class() {
+			public function get_id(): int {
+				return 53;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '500' : 'ml';
+			}
+
+			/** @return array{price: array<int, string>} */
+			public function get_variation_prices( bool $for_display ): array {
+				return array( 'price' => array( 7 => 'not-a-number' ) );
+			}
+		};
+		$this->assertSame( '<span>range</span>', StorefrontIntegration::append_unit_price_html( '<span>range</span>', $non_numeric ) );
+
+		$invalid_calc = new class() {
+			public function get_id(): int {
+				return 54;
+			}
+
+			public function get_price(): string {
+				return '100000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '0' : 'l';
+			}
+
+			/** @return array{price: array<int, string>} */
+			public function get_variation_prices( bool $for_display ): array {
+				return array( 'price' => array( 7 => '320000' ) );
+			}
+		};
+		$this->assertSame( '<span>range</span>', StorefrontIntegration::append_unit_price_html( '<span>range</span>', $invalid_calc ) );
+
+		$single_weight = new class() {
+			public function get_id(): int {
+				return 55;
+			}
+
+			public function get_price(): string {
+				return '500000';
+			}
+
+			public function is_type( string $type ): bool {
+				return 'variable' === $type;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '1' : 'kg';
+			}
+
+			/** @return array{price: array<int, string>} */
+			public function get_variation_prices( bool $for_display ): array {
+				return array( 'price' => array( 7 => '500000' ) );
+			}
+		};
+		$html          = StorefrontIntegration::append_unit_price_html( '<span>range</span>', $single_weight );
+		$this->assertStringContainsString( '(۵۰۰٬۰۰۰ به ازای هر کیلوگرم)', $html );
+		$this->assertStringNotContainsString( ' تا ', $html );
+	}
+
+	public function test_admin_save_sanitizes_source_and_rejects_non_scalar_values(): void {
+		WpStubs::$can_edit_posts = true;
+		$_POST                   = array(
+			StorefrontIntegration::META_PACKAGE_QUANTITY => array( '2' ),
+			StorefrontIntegration::META_PACKAGE_UNIT     => 'l',
+			StorefrontIntegration::META_COVERAGE_M2      => '',
+			StorefrontIntegration::META_COVERAGE_SOURCE  => "  <b>Manufacturer</b>\n datasheet  ",
+		);
+
+		StorefrontIntegration::save_product_fields( 95 );
+
+		$this->assertSame( '', WpStubs::$post_meta[95][ StorefrontIntegration::META_PACKAGE_QUANTITY ] );
+		$this->assertSame( 'l', WpStubs::$post_meta[95][ StorefrontIntegration::META_PACKAGE_UNIT ] );
+		$this->assertSame( '', WpStubs::$post_meta[95][ StorefrontIntegration::META_COVERAGE_M2 ] );
+		$this->assertSame( 'Manufacturer datasheet', WpStubs::$post_meta[95][ StorefrontIntegration::META_COVERAGE_SOURCE ] );
+	}
+
+	public function test_build_coverage_calculator_html_formats_weight_unit(): void {
+		$html = StorefrontIntegration::build_coverage_calculator_html( 6.5, 2.0, 'kg', 'Technical sheet' );
+		$this->assertStringContainsString( 'data-unit="کیلوگرم"', $html );
+		$this->assertStringContainsString( 'Technical sheet.</p>', $html );
 	}
 }

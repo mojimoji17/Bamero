@@ -1018,6 +1018,28 @@ if ( ! function_exists( 'wc_price' ) ) {
 	}
 }
 
+if ( ! function_exists( 'woocommerce_wp_text_input' ) ) {
+	/**
+	 * Record a WooCommerce product text field definition.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 */
+	function woocommerce_wp_text_input( array $field ): void {
+		WpStubs::$woocommerce_text_inputs[] = $field;
+	}
+}
+
+if ( ! function_exists( 'woocommerce_wp_select' ) ) {
+	/**
+	 * Record a WooCommerce product select field definition.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 */
+	function woocommerce_wp_select( array $field ): void {
+		WpStubs::$woocommerce_selects[] = $field;
+	}
+}
+
 if ( ! class_exists( 'WP_Error' ) ) {
 	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double for the WordPress class returned by get_terms()/get_term_link().
 	class WP_Error {

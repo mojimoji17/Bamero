@@ -371,6 +371,132 @@ final class ThemeBootstrapTest extends TestCase {
 	}
 
 	/**
+	 * Variable products must read «از ۱۰٬۹۲۰٬۰۰۰ ریال» — the minimum
+	 * variation price, through the same IRR symbol/format filters, with
+	 * Persian numerals and the Persian thousands separator. A single fixed
+	 * price and an equal min/max range must pass through untouched.
+	 */
+	public function test_variable_products_render_a_persian_starting_price(): void {
+		$range_filter   = WpStubs::$filter_callbacks['woocommerce_get_price_html'][0] ?? null;
+		$persian_filter = WpStubs::$filter_callbacks['woocommerce_get_price_html'][1] ?? null;
+
+		$this->assertTrue( is_callable( $range_filter ), 'The variable price-range filter must be registered on woocommerce_get_price_html.' );
+		$this->assertTrue( is_callable( $persian_filter ), 'The Persian price-digits filter must be registered on woocommerce_get_price_html.' );
+
+		WpStubs::$variation_price_range = array(
+			'min' => '10920000',
+			'max' => '104160000',
+		);
+
+		$ranged = $range_filter( '<span>10,920,000 – 104,160,000</span>', new \WC_Product_Variable() );
+
+		$this->assertStringContainsString( 'bamero-price-from', $ranged, 'The variable product price must be marked as a starting-price range.' );
+		$this->assertStringContainsString( 'از', $ranged, 'The starting price must carry the Persian «از» prefix.' );
+		$this->assertStringContainsString( '10,920,000', $ranged, 'The real minimum variation price from the product must be used.' );
+		$this->assertStringNotContainsString( '104,160,000', $ranged, 'The maximum price must not be printed in the card.' );
+
+		$persian = $persian_filter( $ranged );
+
+		$this->assertStringContainsString( 'از', (string) $persian, 'The Persian prefix must survive the digits pass.' );
+		$this->assertStringContainsString( '۱۰٬۹۲۰٬۰۰۰', (string) $persian, 'Prices must print Persian numerals with U+066C as the thousands separator.' );
+		$this->assertDoesNotMatchRegularExpression( '/[0-9,]/', (string) $persian, 'No Latin numerals or ASCII commas may remain in the displayed price markup.' );
+
+		$fixed = '<span>500,000&nbsp;ریال</span>';
+		$this->assertSame( $fixed, $range_filter( $fixed, null ), 'A fixed-price product must pass through the range filter unchanged.' );
+
+		WpStubs::$variation_price_range = array(
+			'min' => '500000',
+			'max' => '500000',
+		);
+		$this->assertSame( $fixed, $range_filter( $fixed, new \WC_Product_Variable() ), 'An equal min/max range is not a range and must not gain an «از» prefix.' );
+
+		WpStubs::$variation_price_range = array(
+			'min' => '',
+			'max' => '',
+		);
+	}
+
+	/**
+	 * The shop result count must print Persian numerals inside its Persian
+	 * sentence — the fa_IR translation leaves the count in Latin digits.
+	 */
+	public function test_shop_result_count_renders_persian_digits(): void {
+		$filter = WpStubs::$filter_callbacks['render_block_woocommerce/product-results-count'][0] ?? null;
+		$this->assertTrue( is_callable( $filter ), 'The results-count block must be filtered to Persian digits.' );
+
+		$rendered = (string) $filter( '<p class="woocommerce-result-count">نمایش همه 12 نتیجه</p>' );
+
+		$this->assertStringContainsString( 'نمایش همه ۱۲ نتیجه', $rendered, 'Digits inside the results count must be Persian.' );
+		$this->assertStringNotContainsString( '12', $rendered, 'No Latin numerals may remain in the results count.' );
+	}
+
+	/**
+	 * The homepage category section is generated from real product_cat rows,
+	 * never hard-coded cards. Counts use Persian digits, each card links to
+	 * the term archive, the default category is excluded by the query, and
+	 * a term without a resolvable link or an errored query renders nothing.
+	 */
+	public function test_category_shortcode_builds_persian_cards_from_real_terms(): void {
+		$shortcode = WpStubs::$shortcodes['bamero_categories'] ?? null;
+		$this->assertTrue( is_callable( $shortcode ), 'The [bamero_categories] shortcode must be registered.' );
+
+		$paint = new \WP_Term(
+			(object) array(
+				'term_id'  => 12,
+				'name'     => 'رنگ و پوشش',
+				'slug'     => 'paint-coating',
+				'taxonomy' => 'product_cat',
+				'count'    => 7,
+			)
+		);
+
+		$glue = new \WP_Term(
+			(object) array(
+				'term_id'  => 13,
+				'name'     => 'چسب و اتصال',
+				'slug'     => 'adhesive-bonding',
+				'taxonomy' => 'product_cat',
+				'count'    => 3,
+			)
+		);
+
+		WpStubs::$terms      = array( $paint, $glue );
+		WpStubs::$term_links = array(
+			12 => 'https://store.test/product-category/paint-coating/',
+			13 => 'https://store.test/product-category/adhesive-bonding/',
+		);
+
+		$html = (string) $shortcode();
+
+		$this->assertStringContainsString( 'bamero-category-grid', $html, 'The shortcode must render the category grid list.' );
+		$this->assertStringContainsString( 'رنگ و پوشش', $html, 'Real term names must be rendered.' );
+		$this->assertStringContainsString( '۷ محصول', $html, 'Product counts must use Persian digits and the translated «محصول» unit.' );
+		$this->assertStringContainsString( '۳ محصول', $html, 'The second term count must also be converted.' );
+		$this->assertStringContainsString( 'href="https://store.test/product-category/paint-coating/"', $html, 'Each card must link to the real term archive.' );
+		$this->assertStringContainsString( 'marker--primary', $html, 'The first card gets the primary marker tone.' );
+		$this->assertStringContainsString( 'marker--accent', $html, 'The second card gets the accent marker tone.' );
+
+		// A term whose link cannot be resolved is skipped, not printed as href="".
+		WpStubs::$terms      = array( $paint, $glue );
+		WpStubs::$term_links = array( 12 => 'https://store.test/product-category/paint-coating/' );
+
+		$partial = (string) $shortcode();
+		$this->assertStringContainsString( 'رنگ و پوشش', $partial );
+		$this->assertStringNotContainsString( 'چسب و اتصال', $partial, 'A term without a resolvable link must be skipped.' );
+
+		// A WP_Error from get_terms() renders nothing rather than a broken list.
+		WpStubs::$terms_error = new \WP_Error( 'db', 'failed' );
+		$this->assertSame( '', $shortcode(), 'An errored get_terms() result must return an empty string.' );
+		WpStubs::$terms_error = null;
+
+		WpStubs::$terms      = array( $paint, $glue );
+		WpStubs::$term_links = array(
+			12 => 'https://store.test/product-category/paint-coating/',
+			13 => 'https://store.test/product-category/adhesive-bonding/',
+		);
+	}
+
+	/**
 	 * @return array<string, array{string, list<array{0: string, 1: string, 2: string}>}>
 	 */
 	public static function pattern_provider(): array {

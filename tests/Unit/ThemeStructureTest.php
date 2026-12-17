@@ -361,6 +361,41 @@ final class ThemeStructureTest extends TestCase {
 		);
 	}
 
+	public function test_single_product_template_uses_the_pdp_layout_and_persian_meta_prefixes(): void {
+		$html = (string) file_get_contents( self::path( self::THEME . '/templates/single-product.html' ) );
+
+		$this->assertStringContainsString( 'bamero-pdp', $html, 'single-product.html must use the two-column .bamero-pdp grid.' );
+		$this->assertStringContainsString( 'bamero-pdp-summary', $html, 'The purchase column must carry .bamero-pdp-summary.' );
+		$this->assertStringContainsString( '"prefix":"کد کالا: "', $html, 'The SKU block must print the Persian «کد کالا:» prefix instead of WooCommerce\'s English default.' );
+		$this->assertStringContainsString( '"term":"product_cat","prefix":"دسته‌بندی: "', $html, 'Category terms must use a Persian prefix.' );
+		$this->assertStringNotContainsString( 'SKU:', $html, 'No raw English SKU prefix may remain in the template.' );
+	}
+
+	public function test_cart_checkout_and_account_templates_use_the_site_header_footer_and_page_shell(): void {
+		foreach ( array( 'page-cart.html', 'page-checkout.html', 'page-my-account.html' ) as $template ) {
+			$html = (string) file_get_contents( self::path( self::THEME . '/templates/' . $template ) );
+
+			$this->assertStringContainsString( '{"slug":"header"}', $html, "$template must use the site header template part." );
+			$this->assertStringContainsString( '{"slug":"footer"}', $html, "$template must use the site footer template part." );
+			$this->assertStringContainsString( 'bamero-page', $html, "$template must use the .bamero-page shell." );
+			$this->assertStringNotContainsString( 'checkout-header', $html, "$template must not swap the site header for WooCommerce's header, which dropped the footer." );
+		}
+	}
+
+	public function test_header_navigation_links_to_real_destinations_with_custom_types(): void {
+		$header = (string) file_get_contents( self::path( self::THEME . '/parts/header.html' ) );
+
+		foreach ( array( '/', '/shop/', '/selection-guide/', '/about-bamero/', '/my-account/' ) as $url ) {
+			$this->assertStringContainsString(
+				'"url":"' . $url . '","type":"custom"',
+				$header,
+				"Header navigation is missing its real destination $url as a custom link."
+			);
+		}
+
+		$this->assertStringNotContainsString( 'href="#"', $header, 'Navigation must not contain dead placeholder links.' );
+	}
+
 	public function test_theme_json_files_parse_and_declare_version(): void {
 		foreach ( array( self::THEME, self::CHILD ) as $dir ) {
 			$json = (string) file_get_contents( self::path( $dir . '/theme.json' ) );

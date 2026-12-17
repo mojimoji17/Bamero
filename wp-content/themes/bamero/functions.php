@@ -100,6 +100,220 @@ function bamero_price_format( string $format ): string {
 add_filter( 'woocommerce_price_format', 'bamero_price_format' );
 
 /**
+ * Wrap the minimum price of a variable product range with its Persian prefix.
+ *
+ * The owner-facing storefront reads «از 10,920,000 ریال» instead of the
+ * WooCommerce default range «10,920,000 ریال – 104,160,000 ریال», which
+ * wrapped onto two lines inside product cards and buried the entry price.
+ * The value is still the real minimum variation price produced by wc_price(),
+ * so currency symbol and amount order filters stay in charge.
+ *
+ * @param string $min_price_html Already formatted minimum price HTML.
+ *
+ * @return string Price HTML with the «از» prefix.
+ */
+function bamero_price_range_markup( string $min_price_html ): string {
+	return sprintf(
+		'<span class="bamero-price-from">%1$s</span> %2$s',
+		esc_html__( 'از', 'bamero' ),
+		$min_price_html
+	);
+}
+
+/**
+ * Render a variable product price range as its starting price.
+ *
+ * Runs on the standard woocommerce_get_price_html filter, so product cards,
+ * the single product summary and the Store API all read the same value.
+ * Single-price products, variations and non-WooCommerce values are returned
+ * unchanged.
+ *
+ * @param string $price_html Price HTML rendered by WooCommerce.
+ * @param mixed  $product    Product object supplied by the filter.
+ *
+ * @return string Filtered price HTML.
+ */
+function bamero_variable_price_range_html( string $price_html, mixed $product = null ): string {
+	if ( ! $product instanceof \WC_Product_Variable || ! function_exists( 'wc_price' ) ) {
+		return $price_html;
+	}
+
+	$min = (string) $product->get_variation_price( 'min', true );
+	$max = (string) $product->get_variation_price( 'max', true );
+
+	if ( '' === $min || '' === $max || (float) $min === (float) $max ) {
+		return $price_html;
+	}
+
+	return bamero_price_range_markup( wc_price( (float) $min ) );
+}
+add_filter( 'woocommerce_get_price_html', 'bamero_variable_price_range_html', 10, 2 );
+
+/**
+ * Print price HTML with Persian digits and the Persian thousands separator.
+ *
+ * Runs after the variable-range filter at priority 20 so the «از» entry price
+ * reads «از ۱۰٬۹۲۰٬۰۰۰ ریال» instead of mixing Persian words with Latin
+ * numerals. Only the display HTML changes: raw price amounts used by the
+ * Store API, schema and order calculations stay untouched.
+ *
+ * @param string $price_html Price HTML rendered by WooCommerce.
+ *
+ * @return string Price HTML with Persian numerals.
+ */
+function bamero_persian_price_html( string $price_html ): string {
+	return strtr(
+		$price_html,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+			',' => '٬',
+		)
+	);
+}
+add_filter( 'woocommerce_get_price_html', 'bamero_persian_price_html', 20 );
+
+/**
+ * Convert non-negative integers to Persian digits for storefront counts.
+ *
+ * @param int $number Number to convert.
+ *
+ * @return string Persian-digit string.
+ */
+function bamero_persian_digits( int $number ): string {
+	return strtr(
+		(string) $number,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+		)
+	);
+}
+
+/**
+ * Print the shop's product-results count with Persian numerals.
+ *
+ * The fa_IR translation supplies the Persian sentence but leaves the count
+ * in Latin digits. Convert the digits in the rendered block only; the
+ * interactive Store API payload is unaffected.
+ *
+ * @param string $block_content Rendered results-count block HTML.
+ *
+ * @return string Block HTML with Persian digits.
+ */
+function bamero_persianize_result_count( string $block_content ): string {
+	return strtr(
+		$block_content,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+		)
+	);
+}
+add_filter( 'render_block_woocommerce/product-results-count', 'bamero_persianize_result_count' );
+
+/**
+ * Build the category card list from real product-category rows.
+ *
+ * @param list<array{name: string, url: string, count: int}> $categories Category rows.
+ *
+ * @return string Escaped list markup, or an empty string without categories.
+ */
+function bamero_categories_markup( array $categories ): string {
+	if ( array() === $categories ) {
+		return '';
+	}
+
+	$tones = array( 'primary', 'accent', 'success' );
+	$items = '';
+
+	foreach ( $categories as $index => $category ) {
+		$tone  = $tones[ $index % count( $tones ) ];
+		$count = sprintf(
+			/* translators: %s: number of published products in the category. */
+			esc_html__( '%s محصول', 'bamero' ),
+			esc_html( bamero_persian_digits( $category['count'] ) )
+		);
+		$items .= sprintf(
+			'<li class="bamero-category-item"><a class="bamero-category-card" href="%1$s"><span class="bamero-category-card__marker bamero-category-card__marker--%2$s" aria-hidden="true"></span><span class="bamero-category-card__name">%3$s</span><span class="bamero-category-card__meta"><span class="bamero-category-card__count">%4$s</span><span class="bamero-category-card__arrow" aria-hidden="true">←</span></span></a></li>',
+			esc_url( $category['url'] ),
+			esc_attr( $tone ),
+			esc_html( $category['name'] ),
+			$count
+		);
+	}
+
+	return '<ul class="bamero-category-grid">' . $items . '</ul>';
+}
+
+/**
+ * Shortcode callback for the homepage category section.
+ *
+ * @return string Real product categories with published product counts.
+ */
+function bamero_categories_shortcode(): string {
+	if ( ! taxonomy_exists( 'product_cat' ) ) {
+		return '';
+	}
+
+	$terms = get_terms(
+		array(
+			'taxonomy'   => 'product_cat',
+			'hide_empty' => true,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+			'exclude'    => array( (int) get_option( 'default_product_cat', 0 ) ),
+		)
+	);
+
+	if ( is_wp_error( $terms ) ) {
+		return '';
+	}
+
+	$categories = array();
+
+	foreach ( $terms as $term ) {
+		$link = get_term_link( $term );
+		if ( is_wp_error( $link ) ) {
+			continue;
+		}
+
+		$categories[] = array(
+			'name'  => $term->name,
+			'url'   => $link,
+			'count' => (int) $term->count,
+		);
+	}
+
+	return bamero_categories_markup( $categories );
+}
+add_shortcode( 'bamero_categories', 'bamero_categories_shortcode' );
+
+/**
  * Constant store description used for Organization schema.
  *
  * Organization identity must not change per page: on product views the

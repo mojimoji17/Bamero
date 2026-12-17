@@ -1,14 +1,13 @@
 # Bamero — Operations Runbook
 
-**Status: partial, and deliberately marked so.** This file is the *Runbook* deliverable
-of **Gate 6** (backlog `C-11`). It documents only what this repository can honestly
-document today. Anything that needs a runtime this repository does not have is written
-as `UNKNOWN: <what>` rather than guessed — `AGENTS.md` §8 requires stopping and asking
-instead of approximating.
+**Status: partial.** This runbook records only operational procedures supported by
+repository evidence. Host/runtime facts that are unavailable are marked
+`UNKNOWN` rather than inferred.
 
-**Still not delivered under `C-11`:** monitoring/alerting configuration and an
-executed backup → restore drill. Both need staging/production access, which is
-`UNKNOWN`. **Gate 6 therefore remains blocked**, and so does Gate 7.
+**Operational readiness is incomplete:** monitoring/alerting configuration and
+an executed backup/restore drill have not been verified because staging/production
+access is UNKNOWN. Production release approval remains blocked until the applicable
+operational controls are verified.
 
 ---
 
@@ -19,16 +18,16 @@ repository does not hold.
 
 | `UNKNOWN:` | Directly blocks |
 |---|---|
-| Staging URL / DB credentials | deploy, Gate 2/3 runtime verification, Gate 5, Gate 6 |
+| Staging URL / DB credentials | deploy, live commerce verification, UAT and operational readiness |
 | How a build reaches the server — **no deploy workflow exists** (`.github/workflows/` holds only `ci.yml`) | §3 Deploy |
-| Production vs staging — set `WP_ENVIRONMENT_TYPE` in `wp-config.php` (`staging` on staging; unset or `production` on production hides the gateway while `merchant` is still sandbox `zibal`) | Gate 3 staging run |
+| Production vs staging — set `WP_ENVIRONMENT_TYPE` in `wp-config.php` (`staging` on staging; unset or `production` on production hides the gateway while `merchant` is still sandbox `zibal`) | live payment verification |
 | Format of a real Zibal merchant ID | any validation of `merchant` |
-| Store currency, tax/shipping/inventory rules | Gate 2 store configuration |
+| Store currency, tax/shipping/inventory rules | store configuration and checkout acceptance |
 | Whether the deployment loads Composer's autoloader | runtime loading path |
 | Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
-| Monitoring & alerting stack — **none configured in this repository** | Gate 6 |
-| Backup & restore drill — **never executed** | Gate 6 |
-| Source of the `[citation:N]` markers in `AGENTS.md` | nothing operational; `AGENTS.md` is deliberately untouched |
+| Monitoring & alerting stack — **none configured in this repository** | operational readiness |
+| Backup & restore drill — **never executed** | verified backup/restore capability (`docs/RELEASE-GATES.md` §3, Operations & release) |
+| Exact production deployment mechanism | deploy procedure; no deployment pipeline is present in this repository |
 
 ---
 
@@ -42,7 +41,7 @@ repository does not hold.
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
 - **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
-- **Stack baseline:** PHP 8.2+, PHPStan level 6, PHPUnit 11 (ADR-004).
+- **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
 
@@ -104,34 +103,68 @@ CI runs those six jobs on every push and every pull request:
 | `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
 | `Composer dependency audit (composer audit)` | every package in `composer.lock` checked against Packagist's security advisories; `composer audit` exits 1 on a finding, so a known-vulnerable dependency fails the run |
 
-> **Do not deploy a commit whose CI run is red — or absent.** GitHub will not stop
-> you: `main` has **no required status checks** (backlog `H-03`, an owner decision).
-> That setting has already let one payment-security PR merge with **zero checks
+> **Do not deploy a commit whose CI run is red — or absent.** Six status checks
+> are required on `main` (verified via API, 2026-12-14; backlog `H-03`). Before
+> that setting existed, one payment-security PR merged with **zero checks
 > attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
 
 ---
 
 ## 4. Rollback
 
-`README.md`'s four steps, expanded with the exact commands.
+The five steps below are the operational sequence. Database restoration is not
+the default rollback for an online store: it can erase orders, customer changes
+or payment records created after the snapshot and leave WooCommerce out of sync
+with Zibal.
 
-1. **Restore the database from the pre-deploy snapshot.**
-   *The drill for this has never been executed* — `UNKNOWN` whether a snapshot
-   exists and restores. Treat step 1 as unproven until Gate 6's restore drill runs.
-2. **Revert theme/plugin files via git.**
-   ```sh
-   git revert -m 1 <squash-sha>     # undo one PR from a merge commit
-   git revert <tag>                 # undo everything since a release tag
-   ```
-3. **Verify HPOS table integrity:** `wp wc hpos status` → expect
-   *Unsynced orders: 0* (or `wp wc hpos count_unmigrated` → *There are 0
-   orders to be synced.*).
-4. **Smoke test:** add product → checkout → Zibal redirect.
+1. **Stop the harmful operation.** For a payment incident, disable the Zibal
+   gateway in WooCommerce before attempting code or database recovery.
+2. **Preserve evidence.** Retain logs, order IDs, Zibal track IDs, timestamps
+   and the current deployment/configuration state. Never copy credentials or
+   customer secrets into the incident record.
+3. **Establish data impact.** Identify orders, payments, refunds, account changes
+   and other writes created after the last known-good point.
+4. **Use the narrowest safe recovery.** Prefer disabling the affected feature,
+   reverting application code/configuration or applying a tested forward fix.
+   A Git revert does not reverse database migrations or external provider actions.
+5. **Reconcile and verify.** Reconcile WooCommerce orders with provider state,
+   run the relevant smoke tests and verify HPOS synchronization where order
+   state is affected before resuming operations.
 
-Per-gate rollback procedures (including *disable gateway in WC settings* and
-*reconcile pending orders via `inquiry()` `status`*) live in
-`docs/RELEASE-GATES.md`'s gate table — that table is authoritative for gates;
-this file is authoritative for day-to-day operations.
+### 4.1 Code rollback
+
+Use the repository's reviewed Git history to revert the specific deployment
+commit/PR, then rebuild and deploy through the verified deployment mechanism.
+Do not assume this repository has a deployment pipeline: §3 records that it
+currently does not.
+
+### 4.2 Database restore — exceptional path only
+
+Restore a database snapshot only when the incident cannot be safely recovered
+by disabling/reverting code or by a targeted data repair, and only after the
+owner approves the data-loss implications. Before restoring:
+
+- establish the snapshot time and prove the backup is restorable;
+- identify all orders, payments, refunds, user changes and other writes since
+  that point;
+- export/preserve those newer records and establish a reconciliation plan with
+  WooCommerce and Zibal;
+- confirm the restore will not create duplicate charges, erase paid orders or
+  falsely mark unpaid orders as paid;
+- record the exact restore command, expected impact and post-restore checks.
+
+If any prerequisite is UNKNOWN, do not execute the restore. Escalate and
+preserve the current data.
+
+### 4.3 Verification after recovery
+
+- Confirm the affected feature behaves as expected.
+- Run the relevant checkout/payment/account smoke test.
+- Check `wp wc hpos status` and `wp wc hpos count_unmigrated` where HPOS/order
+  state is in scope.
+- Reconcile every affected Zibal transaction using provider state and the
+  WooCommerce order record.
+- Record Input / Action / Expected / Actual / Evidence and remaining risks.
 
 ---
 
@@ -234,7 +267,9 @@ the audit log before touching the order.
   treat it as a goal, not a measurement, until instrumentation exists. (`M-07`, the
   30 s cURL timeout against a < 3 s target, is a product decision and still open.)
 - **No backup or restore drill.** `README.md`'s *Database backup verified
-  restorable* is unticked and Gate 6 requires an **executed** restore drill.
+  restorable* is unticked. The release requirement is verified backup/restore
+  capability (`docs/RELEASE-GATES.md` §3, Operations & release), and this
+  repository holds no evidence of it.
   `UNKNOWN:` backup mechanism, retention, and last successful restore.
 
 ---
@@ -259,8 +294,9 @@ These are recorded because each one has actually happened in this repository.
    re-check** before reaching for `gh workflow run CI --ref <branch>` — a
    `workflow_dispatch` run is fine for proving a SHA is green, but it reports
    nothing back to the PR, so the PR will show no checks.
-5. **`main` has no required status checks (`H-03`).** Nothing prevents merging a
-   red PR. The discipline in `CONTRIBUTING.md` is the only thing enforcing it.
+5. **Required checks are configured on `main` (`H-03`, verified via API
+   2026-12-14); required approving reviews are still 0.** A red required check
+   blocks the merge; review discipline still rests on `CONTRIBUTING.md`.
 
 ---
 
@@ -347,8 +383,8 @@ so a partial run cannot be read as a pass.
 
 ## Related documents
 
-- `docs/RELEASE-GATES.md` — the 8-gate model, ADRs, and the authoritative backlog.
+- `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
 - `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-041).
-- `README.md` — deployment gate checklist and the four rollback steps.
+- `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

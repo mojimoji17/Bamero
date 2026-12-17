@@ -2,20 +2,37 @@
 
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
+## Live Deployment
+
+| Item | Detail |
+|---|---|
+| URL | http://176.97.218.185 |
+| Server | Debian 13 · Nginx · PHP 8.4 · MariaDB 11.8 |
+| Commit | `339b584` (main) |
+| Deployed | 2026-12-16 |
+
+SSH access and deploy commands are recorded on the server.
+See `docs/RUNBOOK.md` §3 for the deploy procedure.
+
+WordPress admin panel at the URL above (user: `bamero_admin`).
+
+CI: 7 GitHub Actions jobs — lint, phpcs, phpstan(L6), phpunit,
+composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.com/mojimoji17/Bamero/actions).
+
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
 - Decision: customer login and registration will use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
 - Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
-- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Gate 4 implementation and verification remain open.
+- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Authentication implementation and verification remain open.
 
 ## Standards audit
 - Current source-based standards, security, accessibility, responsive and release-gap review: [docs/STANDARDS-AND-COVERAGE-AUDIT.md](docs/STANDARDS-AND-COVERAGE-AUDIT.md).
 
-## Release Engineering & Gates
-- Delivery follows the 8-Gate model (`Gate 0` through `Gate 7`) documented in `docs/RELEASE-GATES.md`.
+## Release readiness
+- Release readiness uses risk-based criteria in `docs/RELEASE-GATES.md`; only gates relevant to the candidate's changed features and risks apply.
 - Day-to-day operations, incident response and rollback: `docs/RUNBOOK.md` — partial; its `UNKNOWN` register lists everything that still needs a runtime.
 
-## Performance Target (10K MAU)
+## Performance goals (not yet measurable)
 - Checkout P95 < 3s — **not measurable from this code today.** There is no
   timing instrumentation in the runtime code: `wp-content/` contains **zero**
   `microtime(` and **zero** `hrtime(` calls, and the payment audit records
@@ -56,8 +73,13 @@ Before production:
 [ ] Database backup verified restorable
 
 ## Rollback
-1. Restore database from pre-deploy snapshot
-2. Revert theme/plugin files via git
-3. Verify HPOS table integrity: `wp wc hpos status` → expect `Unsynced orders: 0`
-   (count of pending orders alone: `wp wc hpos count_unmigrated`)
-4. Smoke test: add product → checkout → Zibal redirect
+
+1. Stop the affected operation; for payment incidents, disable the Zibal gateway.
+2. Preserve logs, order IDs, provider track IDs and all customer/order/payment data.
+3. Disable or revert the affected code/configuration through the reviewed deployment path.
+4. Reconcile WooCommerce orders with Zibal provider state before changing payment status.
+5. Verify HPOS synchronization where order state is affected, then run the relevant checkout/payment smoke test.
+
+Restoring a pre-deploy database is an exceptional, owner-approved recovery action,
+not the default rollback: it may erase orders or payment records created after
+the snapshot. Follow the data-preservation procedure in `docs/RUNBOOK.md` §4.

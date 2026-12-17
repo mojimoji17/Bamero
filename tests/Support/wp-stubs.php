@@ -785,3 +785,282 @@ function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.Fu
 		}
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Query-context stubs for the theme SEO head (bamero_seo_head). Defaults
+// describe the front page; tests flip the WpStubs flags explicitly.
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'is_singular' ) ) {
+	function is_singular(): bool {
+		return WpStubs::$is_singular;
+	}
+}
+
+if ( ! function_exists( 'is_product' ) ) {
+	function is_product(): bool {
+		return WpStubs::$is_product;
+	}
+}
+
+if ( ! function_exists( 'is_tax' ) ) {
+	function is_tax(): bool {
+		return WpStubs::$is_tax;
+	}
+}
+
+if ( ! function_exists( 'is_category' ) ) {
+	function is_category(): bool {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'is_tag' ) ) {
+	function is_tag(): bool {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'get_the_excerpt' ) ) {
+	function get_the_excerpt(): string {
+		return WpStubs::$excerpt;
+	}
+}
+
+if ( ! function_exists( 'term_description' ) ) {
+	function term_description(): string {
+		return WpStubs::$term_description_text;
+	}
+}
+
+if ( ! function_exists( 'get_the_ID' ) ) {
+	function get_the_ID(): int { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Mirrors core get_the_ID().
+		return 1;
+	}
+}
+
+if ( ! function_exists( 'wc_get_product' ) ) {
+	function wc_get_product( $product_id = false ) {
+		return new class() {
+			public function get_short_description(): string {
+				return WpStubs::$product_short_description;
+			}
+		};
+	}
+}
+
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	function get_bloginfo( string $show = '' ): string {
+		return WpStubs::$blog_name;
+	}
+}
+
+if ( ! function_exists( 'wp_get_document_title' ) ) {
+	function wp_get_document_title(): string {
+		return WpStubs::$document_title;
+	}
+}
+
+if ( ! function_exists( 'esc_url' ) ) {
+	function esc_url( string $url ): string {
+		return trim( $url );
+	}
+}
+
+if ( ! function_exists( 'get_permalink' ) ) {
+	function get_permalink( $post_id = 0 ): string {
+		return WpStubs::$current_url;
+	}
+}
+
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $value ): string {
+		return (string) json_encode( $value );
+	}
+}
+
+if ( ! function_exists( 'is_user_logged_in' ) ) {
+	function is_user_logged_in(): bool {
+		return WpStubs::$logged_in;
+	}
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	function current_user_can( string $capability ): bool {
+		return 'edit_users' === $capability && WpStubs::$can_edit_users;
+	}
+}
+
+
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'get_the_post_thumbnail_url' ) ) {
+	function get_the_post_thumbnail_url( $post = null, $size = 'post-thumbnail' ) {
+		return '';
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Theme storefront helpers: shortcode registration, product categories, price
+// formatting and WP_Term/WP_Error doubles for functions.php.
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'add_shortcode' ) ) {
+	/**
+	 * @param callable $callback
+	 */
+	function add_shortcode( string $tag, callable $callback ): bool {
+		WpStubs::$shortcodes[ $tag ] = $callback;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'taxonomy_exists' ) ) {
+	function taxonomy_exists( string $taxonomy ): bool {
+		return in_array( $taxonomy, WpStubs::$taxonomies, true );
+	}
+}
+
+if ( ! function_exists( 'get_terms' ) ) {
+	/**
+	 * @param array<string, mixed> $args
+	 * @return array<int, mixed>|\WP_Error
+	 */
+	function get_terms( array $args = array() ): array|\WP_Error {
+		if ( null !== WpStubs::$terms_error ) {
+			return WpStubs::$terms_error;
+		}
+
+		return WpStubs::$terms;
+	}
+}
+
+if ( ! function_exists( 'get_term_link' ) ) {
+	/**
+	 * @param \WP_Term|int|string $term
+	 * @return string|\WP_Error
+	 */
+	function get_term_link( $term ): string|\WP_Error {
+		$id = $term instanceof \WP_Term ? (int) $term->term_id : (int) $term;
+
+		if ( ! isset( WpStubs::$term_links[ $id ] ) ) {
+			return new \WP_Error( 'missing_term_link', 'No term link registered for the double.' );
+		}
+
+		return WpStubs::$term_links[ $id ];
+	}
+}
+
+if ( ! function_exists( 'is_wp_error' ) ) {
+	function is_wp_error( mixed $thing ): bool {
+		return $thing instanceof \WP_Error;
+	}
+}
+
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( string $option, mixed $default_value = false ): mixed {
+		return array_key_exists( $option, WpStubs::$options ) ? WpStubs::$options[ $option ] : $default_value;
+	}
+}
+
+if ( ! function_exists( 'wc_price' ) ) {
+	/**
+	 * Minimal WooCommerce price formatter for unit tests: the real function
+	 * applies the currency symbol and price format filters registered by the
+	 * theme (verified live), so the double only needs deterministic HTML.
+	 *
+	 * @param float|string        $price
+	 * @param array<string,mixed> $args
+	 */
+	function wc_price( $price, $args = array() ): string {
+		return '<span class="woocommerce-Price-amount amount">' . number_format( (float) $price, 0, '.', ',' ) . '&nbsp;<span class="woocommerce-Price-currencySymbol">ریال</span></span>';
+	}
+}
+
+if ( ! class_exists( 'WP_Error' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double for the WordPress class returned by get_terms()/get_term_link().
+	class WP_Error {
+
+		/** @var string */
+		private string $code;
+
+		/** @var string */
+		private string $message;
+
+		public function __construct( string $code = '', string $message = '' ) {
+			$this->code    = $code;
+			$this->message = $message;
+		}
+
+		public function get_error_code(): string {
+			return $this->code;
+		}
+
+		public function get_error_message(): string {
+			return $this->message;
+		}
+	}
+}
+
+if ( ! class_exists( 'WP_Term' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double for the WordPress term object consumed by bamero_categories_shortcode().
+	class WP_Term {
+
+		/** @var int */
+		public $term_id = 0;
+
+		/** @var string */
+		public $name = '';
+
+		/** @var string */
+		public $slug = '';
+
+		/** @var string */
+		public $taxonomy = '';
+
+		/** @var int */
+		public $count = 0;
+
+		/**
+		 * Mirrors WP_Term::__construct($term) for terms read back from the DB.
+		 *
+		 * @param object|null $term Raw term row.
+		 */
+		public function __construct( ?object $term = null ) {
+			if ( null === $term ) {
+				return;
+			}
+
+			$this->term_id  = (int) ( $term->term_id ?? 0 );
+			$this->name     = (string) ( $term->name ?? '' );
+			$this->slug     = (string) ( $term->slug ?? '' );
+			$this->taxonomy = (string) ( $term->taxonomy ?? '' );
+			$this->count    = (int) ( $term->count ?? 0 );
+		}
+	}
+}
+
+if ( ! class_exists( 'WC_Product_Variable' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- test double for the WooCommerce variable product checked by bamero_variable_price_range_html().
+	class WC_Product_Variable {
+
+		/**
+		 * @param string $min_or_max
+		 * @param bool   $for_display
+		 */
+		public function get_variation_price( $min_or_max = 'min', $for_display = false ) {
+			return WpStubs::$variation_price_range[ 'min' === $min_or_max ? 'min' : 'max' ] ?? '';
+		}
+	}
+}

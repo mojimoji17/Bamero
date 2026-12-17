@@ -5,16 +5,16 @@
 	<!-- wp:woocommerce/breadcrumbs /-->
 	<!-- wp:woocommerce/store-notices /-->
 
-	<!-- wp:columns {"align":"wide"} -->
-	<div class="wp-block-columns alignwide">
-		<!-- wp:column {"width":"512px"} -->
-		<div class="wp-block-column" style="flex-basis:512px">
+	<!-- wp:columns {"align":"wide","className":"bamero-pdp"} -->
+	<div class="wp-block-columns alignwide bamero-pdp">
+		<!-- wp:column {"width":"54%"} -->
+		<div class="wp-block-column" style="flex-basis:54%">
 			<!-- wp:woocommerce/product-image-gallery /-->
 		</div>
 		<!-- /wp:column -->
 
-		<!-- wp:column -->
-		<div class="wp-block-column">
+		<!-- wp:column {"className":"bamero-pdp-summary"} -->
+		<div class="wp-block-column bamero-pdp-summary">
 			<!-- wp:post-title {"level": 1, "__woocommerceNamespace":"woocommerce/product-title"} /-->
 
 			<!-- wp:woocommerce/product-rating /-->
@@ -27,9 +27,9 @@
 
 			<!-- wp:woocommerce/product-meta -->
 			<div class="wp-block-woocommerce-product-meta">
-				<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} -->
+				<!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
 				<div class="wp-block-group">
-					<!-- wp:woocommerce/product-sku /-->
+					<!-- wp:woocommerce/product-sku {"prefix":"کد کالا: "} /-->
 
 					<!-- wp:post-terms {"term":"product_cat","prefix":"دسته‌بندی: "} /-->
 
@@ -44,7 +44,7 @@
 	</div>
 	<!-- /wp:columns -->
 
-	<!-- wp:woocommerce/product-details {"align":"wide","className":"is-style-minimal"} /-->
+	<!-- wp:woocommerce/product-details {"align":"wide","className":"bamero-pdp-details"} /-->
 
 	<!-- wp:pattern {"slug":"woocommerce-blocks/related-products"} /-->
 </main>

@@ -98,3 +98,373 @@ function bamero_price_format( string $format ): string {
 	return '%2$s&nbsp;%1$s';
 }
 add_filter( 'woocommerce_price_format', 'bamero_price_format' );
+
+/**
+ * Wrap the minimum price of a variable product range with its Persian prefix.
+ *
+ * The owner-facing storefront reads «از 10,920,000 ریال» instead of the
+ * WooCommerce default range «10,920,000 ریال – 104,160,000 ریال», which
+ * wrapped onto two lines inside product cards and buried the entry price.
+ * The value is still the real minimum variation price produced by wc_price(),
+ * so currency symbol and amount order filters stay in charge.
+ *
+ * @param string $min_price_html Already formatted minimum price HTML.
+ *
+ * @return string Price HTML with the «از» prefix.
+ */
+function bamero_price_range_markup( string $min_price_html ): string {
+	return sprintf(
+		'<span class="bamero-price-from">%1$s</span> %2$s',
+		esc_html__( 'از', 'bamero' ),
+		$min_price_html
+	);
+}
+
+/**
+ * Render a variable product price range as its starting price.
+ *
+ * Runs on the standard woocommerce_get_price_html filter, so product cards,
+ * the single product summary and the Store API all read the same value.
+ * Single-price products, variations and non-WooCommerce values are returned
+ * unchanged.
+ *
+ * @param string $price_html Price HTML rendered by WooCommerce.
+ * @param mixed  $product    Product object supplied by the filter.
+ *
+ * @return string Filtered price HTML.
+ */
+function bamero_variable_price_range_html( string $price_html, mixed $product = null ): string {
+	if ( ! $product instanceof \WC_Product_Variable || ! function_exists( 'wc_price' ) ) {
+		return $price_html;
+	}
+
+	$min = (string) $product->get_variation_price( 'min', true );
+	$max = (string) $product->get_variation_price( 'max', true );
+
+	if ( '' === $min || '' === $max || (float) $min === (float) $max ) {
+		return $price_html;
+	}
+
+	return bamero_price_range_markup( wc_price( (float) $min ) );
+}
+add_filter( 'woocommerce_get_price_html', 'bamero_variable_price_range_html', 10, 2 );
+
+/**
+ * Print price HTML with Persian digits and the Persian thousands separator.
+ *
+ * Runs after the variable-range filter at priority 20 so the «از» entry price
+ * reads «از ۱۰٬۹۲۰٬۰۰۰ ریال» instead of mixing Persian words with Latin
+ * numerals. Only the display HTML changes: raw price amounts used by the
+ * Store API, schema and order calculations stay untouched.
+ *
+ * @param string $price_html Price HTML rendered by WooCommerce.
+ *
+ * @return string Price HTML with Persian numerals.
+ */
+function bamero_persian_price_html( string $price_html ): string {
+	return strtr(
+		$price_html,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+			',' => '٬',
+		)
+	);
+}
+add_filter( 'woocommerce_get_price_html', 'bamero_persian_price_html', 20 );
+
+/**
+ * Convert non-negative integers to Persian digits for storefront counts.
+ *
+ * @param int $number Number to convert.
+ *
+ * @return string Persian-digit string.
+ */
+function bamero_persian_digits( int $number ): string {
+	return strtr(
+		(string) $number,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+		)
+	);
+}
+
+/**
+ * Print the shop's product-results count with Persian numerals.
+ *
+ * The fa_IR translation supplies the Persian sentence but leaves the count
+ * in Latin digits. Convert the digits in the rendered block only; the
+ * interactive Store API payload is unaffected.
+ *
+ * @param string $block_content Rendered results-count block HTML.
+ *
+ * @return string Block HTML with Persian digits.
+ */
+function bamero_persianize_result_count( string $block_content ): string {
+	return strtr(
+		$block_content,
+		array(
+			'0' => '۰',
+			'1' => '۱',
+			'2' => '۲',
+			'3' => '۳',
+			'4' => '۴',
+			'5' => '۵',
+			'6' => '۶',
+			'7' => '۷',
+			'8' => '۸',
+			'9' => '۹',
+		)
+	);
+}
+add_filter( 'render_block_woocommerce/product-results-count', 'bamero_persianize_result_count' );
+
+/**
+ * Build the category card list from real product-category rows.
+ *
+ * @param list<array{name: string, url: string, count: int}> $categories Category rows.
+ *
+ * @return string Escaped list markup, or an empty string without categories.
+ */
+function bamero_categories_markup( array $categories ): string {
+	if ( array() === $categories ) {
+		return '';
+	}
+
+	$tones = array( 'primary', 'accent', 'success' );
+	$items = '';
+
+	foreach ( $categories as $index => $category ) {
+		$tone  = $tones[ $index % count( $tones ) ];
+		$count = sprintf(
+			/* translators: %s: number of published products in the category. */
+			esc_html__( '%s محصول', 'bamero' ),
+			esc_html( bamero_persian_digits( $category['count'] ) )
+		);
+		$items .= sprintf(
+			'<li class="bamero-category-item"><a class="bamero-category-card" href="%1$s"><span class="bamero-category-card__marker bamero-category-card__marker--%2$s" aria-hidden="true"></span><span class="bamero-category-card__name">%3$s</span><span class="bamero-category-card__meta"><span class="bamero-category-card__count">%4$s</span><span class="bamero-category-card__arrow" aria-hidden="true">←</span></span></a></li>',
+			esc_url( $category['url'] ),
+			esc_attr( $tone ),
+			esc_html( $category['name'] ),
+			$count
+		);
+	}
+
+	return '<ul class="bamero-category-grid">' . $items . '</ul>';
+}
+
+/**
+ * Shortcode callback for the homepage category section.
+ *
+ * @return string Real product categories with published product counts.
+ */
+function bamero_categories_shortcode(): string {
+	if ( ! taxonomy_exists( 'product_cat' ) ) {
+		return '';
+	}
+
+	$terms = get_terms(
+		array(
+			'taxonomy'   => 'product_cat',
+			'hide_empty' => true,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+			'exclude'    => array( (int) get_option( 'default_product_cat', 0 ) ),
+		)
+	);
+
+	if ( is_wp_error( $terms ) ) {
+		return '';
+	}
+
+	$categories = array();
+
+	foreach ( $terms as $term ) {
+		$link = get_term_link( $term );
+		if ( is_wp_error( $link ) ) {
+			continue;
+		}
+
+		$categories[] = array(
+			'name'  => $term->name,
+			'url'   => $link,
+			'count' => (int) $term->count,
+		);
+	}
+
+	return bamero_categories_markup( $categories );
+}
+add_shortcode( 'bamero_categories', 'bamero_categories_shortcode' );
+
+/**
+ * Constant store description used for Organization schema.
+ *
+ * Organization identity must not change per page: on product views the
+ * page description is the product text, which previously leaked into the
+ * Organization node. Schema identity stays page-invariant here.
+ *
+ * @return string Store description.
+ */
+function bamero_store_description(): string {
+	return esc_html__( 'بامرو — فروشگاه تخصصی رنگ، چسب، عایق و ملزومات اجرای پروژه‌های ساختمانی و صنعتی با مشخصات فنی واقعی سازنده.', 'bamero' );
+}
+
+/**
+ * Sitewide default meta description (Persian, factual).
+ *
+ * Singular views prefer the excerpt / product short description; archives
+ * prefer the term description; everything else falls back to the store
+ * line. Output is trimmed to a search-snippet length and escaped for an
+ * attribute context.
+ *
+ * @return string Description text, never empty.
+ */
+function bamero_meta_description(): string {
+	$default = bamero_store_description();
+
+	$text = '';
+	if ( is_singular() ) {
+		if ( function_exists( 'is_product' ) && is_product() ) {
+			$product = wc_get_product( get_the_ID() );
+			if ( $product ) {
+				$text = wp_strip_all_tags( (string) $product->get_short_description() );
+			}
+		}
+		if ( '' === $text ) {
+			$text = wp_strip_all_tags( get_the_excerpt() );
+		}
+	} elseif ( is_tax() || is_category() || is_tag() ) {
+		$text = wp_strip_all_tags( (string) term_description() );
+	}
+
+	if ( '' === trim( $text ) ) {
+		return $default;
+	}
+
+	$text = trim( preg_replace( '/\s+/u', ' ', $text ) );
+	if ( function_exists( 'mb_strlen' ) && mb_strlen( $text ) > 160 ) {
+		$text = mb_substr( $text, 0, 157 ) . '…';
+	}
+
+	return $text;
+}
+
+/**
+ * SEO/GEO head block: meta description, Open Graph, Twitter card and
+ * Organization/WebSite JSON-LD (with sitelinks SearchAction).
+ *
+ * Product/Offer schema stays with WooCommerce core on product pages;
+ * nothing here invents ratings, prices or reviews. All echoed values are
+ * escaped for their context; JSON is encoded with wp_json_encode.
+ */
+function bamero_seo_head(): void {
+	$description = bamero_meta_description();
+	$url         = esc_url( home_url( '/' ) );
+	$current_url = esc_url( (string) get_permalink() );
+	$type        = ( function_exists( 'is_product' ) && is_product() ) ? 'product' : 'website';
+	$title       = wp_get_document_title();
+
+	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
+	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $type ) );
+	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
+	printf( '<meta property="og:title" content="%s">' . "\n", esc_attr( $title ) );
+	printf( '<meta property="og:description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $current_url ? $current_url : $url ) );
+	printf( '<meta name="twitter:card" content="summary">' . "\n" );
+	$og_image = get_the_post_thumbnail_url( null, 'full' );
+	if ( ! $og_image ) {
+		$og_image = get_template_directory_uri() . '/assets/logo/og-image.png';
+	}
+	printf( '<meta property="og:image" content="%s">' . "\n", esc_url( $og_image ) );
+	printf( '<meta name="twitter:title" content="%s">' . "\n", esc_attr( $title ) );
+	printf( '<meta name="twitter:description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta name="twitter:image" content="%s">' . "\n", esc_url( $og_image ) );
+
+	$graph = array(
+		array(
+			'@type'        => 'Organization',
+			'@id'          => $url . '#organization',
+			'name'         => get_bloginfo( 'name' ),
+			'url'          => $url,
+			'description'  => bamero_store_description(),
+			'inLanguage'   => 'fa-IR',
+			'areaServed'   => 'IR',
+			'contactPoint' => array(
+				'@type'             => 'ContactPoint',
+				'contactType'       => 'customer support',
+				'availableLanguage' => array( 'fa' ),
+			),
+		),
+		array(
+			'@type'           => 'WebSite',
+			'@id'             => $url . '#website',
+			'url'             => $url,
+			'name'            => get_bloginfo( 'name' ),
+			'publisher'       => array( '@id' => $url . '#organization' ),
+			'inLanguage'      => 'fa-IR',
+			'potentialAction' => array(
+				'@type'       => 'SearchAction',
+				'target'      => array(
+					'@type'       => 'EntryPoint',
+					'urlTemplate' => $url . '?s={search_term_string}',
+				),
+				'query-input' => 'required name=search_term_string',
+			),
+		),
+	);
+
+	printf(
+		'<script type="application/ld+json">%s</script>' . "\n",
+		wp_json_encode(
+			array(
+				'@context' => 'https://schema.org',
+				'@graph'   => $graph,
+			)
+		)
+	);
+}
+add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Remove the public users REST routes for unauthenticated requests.
+ *
+ * /wp/v2/users exposes account names and is a standard enumeration
+ * surface. Logged-in users who can edit users keep full access; the
+ * storefront never needs the collection (author archives are not used).
+ *
+ * @param array<string, mixed> $endpoints Registered REST endpoints.
+ *
+ * @return array<string, mixed> Filtered endpoints.
+ */
+function bamero_restrict_users_endpoint( array $endpoints ): array {
+	if ( is_user_logged_in() && current_user_can( 'edit_users' ) ) {
+		return $endpoints;
+	}
+
+	foreach ( array_keys( $endpoints ) as $route ) {
+		if ( '/wp/v2/users' === $route || str_starts_with( (string) $route, '/wp/v2/users/' ) ) {
+			unset( $endpoints[ $route ] );
+		}
+	}
+
+	return $endpoints;
+}
+add_filter( 'rest_endpoints', 'bamero_restrict_users_endpoint' );

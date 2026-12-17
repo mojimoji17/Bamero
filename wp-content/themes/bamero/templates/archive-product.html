@@ -1,32 +1,32 @@
 <!-- wp:template-part {"slug":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"inherit":true,"type":"constrained"}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"bamero-shop-page","layout":{"inherit":true,"type":"constrained"}} -->
+<main class="wp-block-group bamero-shop-page">
 	<!-- wp:woocommerce/breadcrumbs /-->
 
-	<!-- wp:query-title {"type":"archive","showPrefix":false,"align":"wide"} /-->
-
-	<!-- wp:term-description {"align":"wide"} /-->
+	<!-- wp:group {"className":"bamero-shop-head","layout":{"type":"constrained"}} -->
+	<div class="wp-block-group bamero-shop-head">
+		<!-- wp:query-title {"type":"archive","showPrefix":false,"align":"wide"} /-->
+		<!-- wp:term-description {"align":"wide"} /-->
+	</div>
+	<!-- /wp:group -->
 
 	<!-- wp:woocommerce/store-notices /-->
 
-	<!-- wp:columns {"align":"wide","style":{"spacing":{"margin":{"top":"var:preset|spacing|50","bottom":"0"}}}} -->
-	<div class="wp-block-columns alignwide" style="margin-top:var(--wp--preset--spacing--50);margin-bottom:0">
-
+	<!-- wp:columns {"align":"wide","isStackedOnMobile":true,"className":"bamero-shop-layout"} -->
+	<div class="wp-block-columns alignwide bamero-shop-layout">
 		<!-- wp:column {"width":"24%","className":"bamero-filter-sidebar"} -->
 		<div class="wp-block-column bamero-filter-sidebar" style="flex-basis:24%">
-
-			<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|30"}}},"fontSize":"small","textColor":"contrast"} -->
-			<h2 class="wp-block-heading has-contrast-color has-text-color has-small-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--30)">فیلتر محصولات</h2>
+			<!-- wp:heading {"level":2} -->
+			<h2 class="wp-block-heading">فیلتر محصولات</h2>
 			<!-- /wp:heading -->
 
-			<!-- wp:woocommerce/product-filters {"style":{"position":{"type":"sticky","top":"100px"}}} -->
+			<!-- wp:woocommerce/product-filters -->
 			<div class="wp-block-woocommerce-product-filters wc-block-product-filters">
-
 				<!-- wp:woocommerce/product-filter-price -->
 				<div class="wp-block-woocommerce-product-filter-price">
-					<!-- wp:heading {"level":3,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}},"fontSize":"small"} -->
-					<h3 class="wp-block-heading has-small-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)">محدوده قیمت</h3>
+					<!-- wp:heading {"level":3} -->
+					<h3 class="wp-block-heading">محدوده قیمت</h3>
 					<!-- /wp:heading -->
 					<!-- wp:woocommerce/product-filter-price-slider /-->
 				</div>
@@ -34,8 +34,8 @@
 
 				<!-- wp:woocommerce/product-filter-status -->
 				<div class="wp-block-woocommerce-product-filter-status">
-					<!-- wp:heading {"level":3,"style":{"spacing":{"margin":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|20"}}},"fontSize":"small"} -->
-					<h3 class="wp-block-heading has-small-font-size" style="margin-top:var(--wp--preset--spacing--30);margin-bottom:var(--wp--preset--spacing--20)">وضعیت موجودی</h3>
+					<!-- wp:heading {"level":3} -->
+					<h3 class="wp-block-heading">وضعیت موجودی</h3>
 					<!-- /wp:heading -->
 					<!-- wp:woocommerce/product-filter-checkbox-list /-->
 				</div>
@@ -49,26 +49,23 @@
 					<!-- wp:woocommerce/product-filter-clear-button -->
 					<!-- wp:buttons {"layout":{"type":"flex"}} -->
 					<div class="wp-block-buttons">
-						<!-- wp:button {"className":"wc-block-product-filter-clear-button is-style-outline","style":{"typography":{"fontSize":"0.875em"},"border":{"radius":"4px"},"spacing":{"padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10","left":"var:preset|spacing|20","right":"var:preset|spacing|20"}}}} -->
-						<div class="wp-block-button wc-block-product-filter-clear-button is-style-outline"><a class="wp-block-button__link wp-element-button" style="border-radius:4px;font-size:0.875em;padding-top:var(--wp--preset--spacing--10);padding-bottom:var(--wp--preset--spacing--10);padding-left:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--20)">پاک کردن فیلترها</a></div>
+						<!-- wp:button {"className":"wc-block-product-filter-clear-button is-style-outline"} -->
+						<div class="wp-block-button wc-block-product-filter-clear-button is-style-outline"><a class="wp-block-button__link wp-element-button">پاک کردن فیلترها</a></div>
 						<!-- /wp:button -->
 					</div>
 					<!-- /wp:buttons -->
 					<!-- /wp:woocommerce/product-filter-clear-button -->
 				</div>
 				<!-- /wp:woocommerce/product-filter-active -->
-
 			</div>
 			<!-- /wp:woocommerce/product-filters -->
-
 		</div>
 		<!-- /wp:column -->
 
-		<!-- wp:column {"width":"76%"} -->
-		<div class="wp-block-column" style="flex-basis:76%">
-
-			<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"},"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}}} -->
-			<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--30)">
+		<!-- wp:column {"width":"76%","className":"bamero-shop-results"} -->
+		<div class="wp-block-column bamero-shop-results" style="flex-basis:76%">
+			<!-- wp:group {"className":"bamero-shop-toolbar","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+			<div class="wp-block-group bamero-shop-toolbar">
 				<!-- wp:woocommerce/product-results-count /-->
 				<!-- wp:woocommerce/catalog-sorting /-->
 			</div>
@@ -77,22 +74,22 @@
 			<!-- wp:woocommerce/product-collection {"queryId":0,"query":{"woocommerceAttributes":[],"woocommerceStockStatus":["instock","outofstock","onbackorder"],"taxQuery":{},"isProductCollectionBlock":true,"perPage":12,"pages":0,"offset":0,"postType":"product","order":"asc","orderBy":"title","author":"","search":"","exclude":[],"sticky":"","inherit":true},"tagName":"div","dimensions":{"widthType":"fill","fixedWidth":""},"displayLayout":{"type":"flex","columns":3,"shrinkColumns":true},"convertedFromProducts":false,"queryContextIncludes":["collection"]} -->
 			<div class="wp-block-woocommerce-product-collection">
 				<!-- wp:woocommerce/product-template -->
-				<!-- wp:group {"className":"bamero-product-card","style":{"spacing":{"padding":{"bottom":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100%"}},"layout":{"type":"flex","orientation":"vertical","justifyContent":"stretch"}} -->
-				<div class="wp-block-group bamero-product-card" style="min-height:100%;padding-bottom:var(--wp--preset--spacing--30)">
+				<!-- wp:group {"className":"bamero-product-card","layout":{"type":"flex","orientation":"vertical","justifyContent":"stretch"}} -->
+				<div class="wp-block-group bamero-product-card">
 					<!-- wp:woocommerce/product-image {"showSaleBadge":false,"imageSizing":"thumbnail","style":{"dimensions":{"aspectRatio":"1"}}} -->
 						<!-- wp:woocommerce/product-sale-badge {"align":"right"} /-->
 					<!-- /wp:woocommerce/product-image -->
 
-					<!-- wp:post-title {"level":3,"isLink":true,"textAlign":"center","style":{"spacing":{"margin":{"top":"var:preset|spacing|20","bottom":"0"}}},"fontSize":"small","__woocommerceNamespace":"woocommerce/product-collection/product-title"} /-->
+					<!-- wp:post-title {"level":3,"isLink":true,"fontSize":"small","__woocommerceNamespace":"woocommerce/product-collection/product-title"} /-->
 
-					<!-- wp:woocommerce/product-price {"textAlign":"center","fontSize":"small","style":{"spacing":{"margin":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|20"}}}} /-->
+					<!-- wp:woocommerce/product-price {"fontSize":"small"} /-->
 
 					<!-- wp:woocommerce/product-button {"width":100,"textAlign":"center","fontSize":"small"} /-->
 				</div>
 				<!-- /wp:group -->
 				<!-- /wp:woocommerce/product-template -->
 
-				<!-- wp:query-pagination {"layout":{"type":"flex","justifyContent":"center"},"style":{"spacing":{"margin":{"top":"var:preset|spacing|50"}}}} -->
+				<!-- wp:query-pagination {"layout":{"type":"flex","justifyContent":"center"}} -->
 				<!-- wp:query-pagination-previous /-->
 				<!-- wp:query-pagination-numbers /-->
 				<!-- wp:query-pagination-next /-->
@@ -107,13 +104,10 @@
 				<!-- /wp:woocommerce/product-collection-no-results -->
 			</div>
 			<!-- /wp:woocommerce/product-collection -->
-
 		</div>
 		<!-- /wp:column -->
-
 	</div>
 	<!-- /wp:columns -->
-
 </main>
 <!-- /wp:group -->
 

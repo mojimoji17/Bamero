@@ -3021,3 +3021,58 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 		transform: none;
 	}
 }
+
+/* --- Bamero Commerce: Unit Price & Coverage Estimator --- */
+.bamero-unit-price {
+	color: var(--wp--preset--color--contrast);
+	display: inline-block;
+	font-size: 0.875em;
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+	margin-inline-start: 0.35rem;
+}
+
+.bamero-coverage-estimator {
+	background-color: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-md);
+	color: var(--wp--preset--color--contrast);
+	margin-block: 1.25rem;
+	padding: 1rem 1.25rem;
+}
+
+.bamero-coverage-title {
+	color: var(--wp--preset--color--primary);
+	font-size: 1.05rem;
+	margin-block: 0 0.75rem;
+}
+
+.bamero-coverage-label {
+	display: block;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	margin-block-end: 0.35rem;
+}
+
+.bamero-coverage-input {
+	background-color: var(--wp--preset--color--base);
+	border: 1px solid var(--bamero-border-strong);
+	border-radius: var(--bamero-radius-sm);
+	color: var(--wp--preset--color--contrast);
+	font-variant-numeric: tabular-nums;
+	max-width: 12rem;
+	min-height: 2.75rem;
+	padding: 0.5rem 0.75rem;
+	width: 100%;
+}
+
+.bamero-coverage-result {
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	margin-block: 0.75rem 0.35rem;
+}
+
+.bamero-coverage-note {
+	font-size: 0.8125rem;
+	margin-block: 0;
+}

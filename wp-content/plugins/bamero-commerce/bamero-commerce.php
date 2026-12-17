@@ -23,3 +23,4 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/includes/RialConverter.php';
 require_once __DIR__ . '/includes/UnitPriceCalculator.php';
 require_once __DIR__ . '/includes/CoverageCalculator.php';
+require_once __DIR__ . '/includes/StorefrontIntegration.php';

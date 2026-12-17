@@ -251,6 +251,52 @@ final class WpStubs {
 	}
 
 	/**
+	 * Shortcode callbacks registered through add_shortcode(), keyed by tag.
+	 *
+	 * @var array<string, callable>
+	 */
+	public static array $shortcodes = array();
+
+	/** @var list<string> Taxonomies reported as existing by taxonomy_exists(). */
+	public static array $taxonomies = array( 'product_cat', 'category', 'post_tag' );
+
+	/**
+	 * Terms returned by get_terms().
+	 *
+	 * @var list<mixed>
+	 */
+	public static array $terms = array();
+
+	/**
+	 * When set, get_terms() returns this WP_Error instead of $terms.
+	 */
+	public static ?\WP_Error $terms_error = null;
+
+	/**
+	 * Term archive links served by get_term_link(), keyed by term id.
+	 *
+	 * @var array<int, string>
+	 */
+	public static array $term_links = array();
+
+	/**
+	 * Options returned by get_option().
+	 *
+	 * @var array<string, mixed>
+	 */
+	public static array $options = array();
+
+	/**
+	 * Min/max values returned by the WC_Product_Variable double.
+	 *
+	 * @var array{min: string, max: string}
+	 */
+	public static array $variation_price_range = array(
+		'min' => '',
+		'max' => '',
+	);
+
+	/**
 	 * Return adapters observed by the registry double.
 	 *
 	 * @return list<object>
@@ -329,6 +375,16 @@ final class WpStubs {
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
 		self::$woocommerce_currency       = 'IRR';
+		self::$shortcodes                 = array();
+		self::$taxonomies                 = array( 'product_cat', 'category', 'post_tag' );
+		self::$terms                      = array();
+		self::$terms_error                = null;
+		self::$term_links                 = array();
+		self::$options                    = array();
+		self::$variation_price_range      = array(
+			'min' => '',
+			'max' => '',
+		);
 		self::$is_singular                = false;
 		self::$is_product                 = false;
 		self::$is_tax                     = false;

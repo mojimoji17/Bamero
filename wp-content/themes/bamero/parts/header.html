@@ -1,13 +1,13 @@
-<!-- wp:group {"tagName":"header","className":"bamero-site-header","style":{"spacing":{"padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10"}}},"layout":{"type":"constrained"}} -->
+<!-- wp:group {"tagName":"header","className":"bamero-site-header","layout":{"type":"constrained"}} -->
 <header class="wp-block-group bamero-site-header">
-	<!-- wp:group {"className":"bamero-header-inner","layout":{"type":"flex","justifyContent":"space-between","flexWrap":"wrap","verticalAlignment":"center"}} -->
+	<!-- wp:group {"className":"bamero-header-inner","layout":{"type":"flex","justifyContent":"space-between","flexWrap":"nowrap","verticalAlignment":"center"}} -->
 	<div class="wp-block-group bamero-header-inner">
 		<!-- wp:group {"className":"bamero-brand","layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
 		<div class="wp-block-group bamero-brand">
-			<!-- wp:site-logo {"width":64,"className":"bamero-brand-mark"} /-->
-			<!-- wp:group {"layout":{"type":"flex","orientation":"vertical"}} -->
+			<!-- wp:site-logo {"width":48,"className":"bamero-brand-mark"} /-->
+			<!-- wp:group {"layout":{"type":"flex","orientation":"vertical","flexWrap":"nowrap"}} -->
 			<div class="wp-block-group">
-				<!-- wp:site-title {"className":"bamero-brand-text"} /-->
+				<!-- wp:site-title {"level":0,"className":"bamero-brand-text"} /-->
 				<!-- wp:paragraph {"className":"bamero-brand-kicker"} -->
 				<p class="bamero-brand-kicker">رنگ، چسب و ملزومات اجرا</p>
 				<!-- /wp:paragraph -->
@@ -16,25 +16,25 @@
 		</div>
 		<!-- /wp:group -->
 
-		<!-- wp:navigation {"layout":{"type":"flex","justifyContent":"left"},"overlayMenu":"mobile","className":"bamero-primary-nav"} -->
+		<!-- wp:navigation {"overlayMenu":"mobile","className":"bamero-primary-nav","layout":{"type":"flex","justifyContent":"right","flexWrap":"nowrap"}} -->
 			<!-- wp:navigation-link {"label":"خانه","url":"/","type":"custom"} /-->
-			<!-- wp:navigation-link {"id":5,"label":"فروشگاه","type":"page"} /-->
-			<!-- wp:navigation-link {"id":6,"label":"سبد خرید","type":"page"} /-->
-			<!-- wp:navigation-link {"id":7,"label":"تسویه حساب","type":"page"} /-->
-			<!-- wp:navigation-link {"id":8,"label":"حساب کاربری","type":"page"} /-->
-			<!-- wp:navigation-link {"id":93,"label":"راهنمای انتخاب","type":"page"} /-->
-			<!-- wp:navigation-link {"id":92,"label":"درباره بامرو","type":"page"} /-->
-			<!-- wp:navigation-link {"id":2,"label":"نمونه صفحه","type":"page"} /-->
+			<!-- wp:navigation-link {"label":"فروشگاه","url":"/shop/","type":"custom"} /-->
+			<!-- wp:navigation-link {"label":"راهنمای انتخاب","url":"/selection-guide/","type":"custom"} /-->
+			<!-- wp:navigation-link {"label":"درباره بامرو","url":"/about-bamero/","type":"custom"} /-->
+			<!-- wp:navigation-link {"label":"حساب کاربری","url":"/my-account/","type":"custom"} /-->
 		<!-- /wp:navigation -->
 
-		<!-- wp:group {"className":"bamero-header-actions","layout":{"type":"flex","justifyContent":"left","flexWrap":"wrap","verticalAlignment":"center"}} -->
+		<!-- wp:search {"label":"جستجوی محصول","showLabel":false,"placeholder":"جستجو در محصولات…","buttonText":"جستجو","buttonUseIcon":true,"query":{"post_type":"product"},"className":"bamero-product-search"} /-->
+
+		<!-- wp:group {"className":"bamero-header-actions","layout":{"type":"flex","justifyContent":"left","flexWrap":"nowrap","verticalAlignment":"center"}} -->
 		<div class="wp-block-group bamero-header-actions">
-			<!-- wp:search {"label":"جستجوی محصول","showLabel":false,"placeholder":"جستجو در محصولات…","width":220,"widthUnit":"px","buttonText":"جستجو","buttonUseIcon":true,"query":{"post_type":"product"},"className":"bamero-product-search"} /-->
-			<!-- wp:woocommerce/mini-cart {"miniCartIcon":"bag","hasHiddenPrice":false,"priceColor":{"color":"#1a1f26","name":"Contrast","slug":"contrast","class":"has-contrast-product-count-color"},"iconColor":{"color":"#143a52","name":"Primary","slug":"primary","class":"has-primary-product-count-color"}} /-->
-			<!-- wp:buttons -->
-			<div class="wp-block-buttons"><!-- wp:button {"className":"bamero-header-cta"} -->
-				<div class="wp-block-button bamero-header-cta"><a class="wp-block-button__link wp-element-button" href="/shop/">مشاهده محصولات</a></div>
-				<!-- /wp:button --></div>
+			<!-- wp:woocommerce/mini-cart {"miniCartIcon":"bag","hasHiddenPrice":false,"priceColor":{"color":"#1a1f26","name":"Contrast","slug":"contrast"},"iconColor":{"color":"#143a52","name":"Primary","slug":"primary"}} /-->
+			<!-- wp:buttons {"className":"bamero-header-cta"} -->
+			<div class="wp-block-buttons bamero-header-cta">
+				<!-- wp:button -->
+				<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="/shop/">مشاهده محصولات</a></div>
+				<!-- /wp:button -->
+			</div>
 			<!-- /wp:buttons -->
 		</div>
 		<!-- /wp:group -->

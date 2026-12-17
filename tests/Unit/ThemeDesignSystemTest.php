@@ -280,7 +280,37 @@ final class ThemeDesignSystemTest extends TestCase {
 
 		$stack = $families[0]['fontFamily'] ?? '';
 		$this->assertIsString( $stack );
-		$this->assertStringStartsWith( 'Vazirmatn,', $stack, 'The Persian storefront font stack must start with bundled Vazirmatn.' );
+		// The owner supplied vazir-font-v16.1.0.zip and asked for it to be
+		// loaded, replacing the previously bundled Vazirmatn fork. The stack
+		// must name the family that the bundled @font-face actually registers.
+		$this->assertStringStartsWith( 'Vazir,', $stack, 'The Persian storefront font stack must start with the owner-supplied bundled Vazir.' );
+	}
+
+	/**
+	 * vazir-font-v16.1.0 contains static 100/300/400/500/700 faces only.
+	 * Design CSS asking for 600/650/750/800/850 would make browsers pick a
+	 * neighbouring file or synthesize a bold, defeating the supplied font.
+	 */
+	public function test_design_css_uses_only_weights_bundled_by_vazir(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		preg_match_all( '/font-weight:\s*([0-9]+)/', $css, $matches );
+
+		$this->assertNotEmpty( $matches[1], 'style.css must declare font weights.' );
+
+		foreach ( array_unique( $matches[1] ) as $weight ) {
+			$this->assertContains(
+				$weight,
+				array( '100', '300', '400', '500', '700' ),
+				"style.css requests font-weight $weight, but vazir-font-v16.1.0 only ships 100/300/400/500/700."
+			);
+		}
+
+		$this->assertStringNotContainsString(
+			'Vazirmatn',
+			$css,
+			'style.css must not keep the replaced Vazirmatn family in its font stacks.'
+		);
 	}
 
 	public function test_header_contains_brand_mark_storefront_cta_and_cart(): void {
@@ -335,5 +365,49 @@ final class ThemeDesignSystemTest extends TestCase {
 		) {
 			$this->assertStringContainsString( $required_rule, $css, "Visual polish layer is missing $required_rule." );
 		}
+	}
+
+	/**
+	 * Regression guards for the mobile header, product gallery and content
+	 * button defects found by the live viewport audit.
+	 */
+	public function test_mobile_header_gallery_and_content_button_fixes_stay_in_place(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/@media \(max-width: 1199px\)\s*\{[\s\S]*?\.bamero-header-cta\s*\{[^}]*display:\s*none\s*!important/s',
+			$css,
+			'The header CTA must be hidden below 1200px with enough precedence to beat layout utilities.'
+		);
+
+		$this->assertMatchesRegularExpression(
+			'/\.woocommerce-product-gallery \.zoomImg\s*\{[^}]*display:\s*none\s*!important/s',
+			$css,
+			'The broken WooCommerce zoom overlay must stay hidden so the PDP photo is never covered by a blank layer.'
+		);
+
+		$this->assertStringContainsString(
+			'main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-button, .wc-block-components-button))',
+			$css,
+			'Content link colours must not override the global button fill and text colour.'
+		);
+
+		$this->assertStringContainsString(
+			'.wp-block-woocommerce-empty-cart-block .wc-block-grid.has-4-columns .wc-block-grid__products',
+			$css,
+			'The empty-cart product list must stay styled as a compact responsive card grid.'
+		);
+
+		$this->assertMatchesRegularExpression(
+			'/\.woocommerce-cart \.bamero-header-actions \.wp-block-woocommerce-mini-cart,\s*\.woocommerce-checkout \.bamero-header-actions \.wp-block-woocommerce-mini-cart\s*\{\s*display:\s*none;/s',
+			$css,
+			"The Mini Cart's hidden core placeholder must not reserve space on cart and checkout pages."
+		);
+
+		$this->assertStringContainsString(
+			'.bamero-header-inner > .wp-block-woocommerce-customer-account',
+			$css,
+			'The hooked customer-account block must stay aligned and styled inside the header.'
+		);
 	}
 }

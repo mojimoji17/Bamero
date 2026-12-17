@@ -2,15 +2,18 @@
 /**
  * Guards the bundled webfont (L-09).
  *
- * `theme.json` declared `Vazirmatn` as the storefront's font family long
- * before any font file existed in the repository, so every visitor was
- * silently falling back to Tahoma. These tests make the declaration and the
- * asset depend on each other: neither can be present without the other.
+ * The owner supplied `vazir-font-v16.1.0.zip` and asked for that typeface to
+ * be loaded on the storefront. Earlier revisions declared `Vazirmatn` (a
+ * later fork) and this suite guarded that family; the guards now target the
+ * font that actually ships — `Vazir` — so the declaration and the asset stay
+ * tied together and the licence travels with the redistributed files.
  *
  * There is no staging WordPress runtime yet (UNKNOWN), so what can be proven
  * statically is proven here: the files exist, they are structurally intact,
- * the licence that permits their redistribution ships beside them, and the
- * family the stylesheet requests is one that a `@font-face` actually defines.
+ * the licence that permits their redistribution ships beside them, the
+ * declared weights are the five real Vazir weights (no synthesized 600/800
+ * faces), and the family the stylesheet requests is one that a `@font-face`
+ * actually defines.
  *
  * @package Bamero\Tests\Unit
  */
@@ -26,6 +29,9 @@ final class ThemeFontBundleTest extends TestCase {
 	private const THEME = 'wp-content/themes/bamero';
 
 	private const FONT_DIR = 'wp-content/themes/bamero/assets/fonts';
+
+	/** The only weights shipped in vazir-font-v16.1.0. */
+	private const VAZIR_WEIGHTS = array( '100', '300', '400', '500', '700' );
 
 	private static string $root = '';
 
@@ -49,14 +55,57 @@ final class ThemeFontBundleTest extends TestCase {
 	}
 
 	/**
+	 * WordPress' WP_Font_Face_Resolver reads `fontFace` from inside each
+	 * `fontFamilies` entry, not from `typography.fontFace` at the top level.
+	 * A top-level list is silently ignored and no @font-face reaches the page,
+	 * which is how the replaced Vazirmatn declaration never loaded.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function font_faces(): array {
+		$typography = self::theme_json()['settings']['typography'] ?? array();
+		$faces      = array();
+
+		foreach ( $typography['fontFamilies'] ?? array() as $family ) {
+			if ( ! is_array( $family ) || ! isset( $family['fontFace'] ) || ! is_array( $family['fontFace'] ) ) {
+				continue;
+			}
+
+			foreach ( $family['fontFace'] as $face ) {
+				if ( is_array( $face ) ) {
+					$faces[] = $face;
+				}
+			}
+		}
+
+		return $faces;
+	}
+
+	/**
+	 * The resolver only prints faces nested under a font family. Pins that
+	 * location so a well-meaning move back to the top level fails loudly.
+	 */
+	public function test_font_faces_are_declared_where_wordpress_resolves_them(): void {
+		$typography = self::theme_json()['settings']['typography'] ?? array();
+
+		$this->assertArrayNotHasKey(
+			'fontFace',
+			$typography,
+			'theme.json typography.fontFace at the top level is not read by WP_Font_Face_Resolver; nest it inside the fontFamilies entry.'
+		);
+
+		$faces = self::font_faces();
+		$this->assertNotEmpty( $faces, 'At least one fontFace must be nested in settings.typography.fontFamilies[].fontFace.' );
+	}
+
+	/**
 	 * Every `src` a `fontFace` declares must resolve to a file that is really
 	 * on disk. A `@font-face` pointing at a missing file costs a request and
 	 * still leaves the visitor on the fallback stack — the exact defect this
 	 * test exists to prevent.
 	 */
 	public function test_every_declared_font_face_resolves_to_a_bundled_file(): void {
-		$faces = self::theme_json()['settings']['typography']['fontFace'] ?? array();
-		$this->assertIsArray( $faces, 'theme.json must declare settings.typography.fontFace' );
+		$faces = self::font_faces();
 		$this->assertNotEmpty( $faces, 'At least one fontFace must be declared; an empty list declares nothing to download.' );
 
 		foreach ( $faces as $index => $face ) {
@@ -66,13 +115,16 @@ final class ThemeFontBundleTest extends TestCase {
 
 			foreach ( $srcs as $src ) {
 				$this->assertIsString( $src, "fontFace[$index].src entries must be strings." );
+				// WP_Font_Face_Resolver only rewrites the `file:./` placeholder
+				// into a theme URI. A bare `./assets/...` is printed verbatim
+				// as a page-relative URL and 404s from every non-root page.
 				$this->assertStringStartsWith(
-					'./',
+					'file:./',
 					$src,
-					"fontFace src must be theme-relative ('./…') so WordPress can resolve it, got: $src"
+					"fontFace src must use the 'file:./' placeholder so WordPress resolves it to the theme URL, got: $src"
 				);
 
-				$file = self::path( self::THEME . '/' . substr( $src, 2 ) );
+				$file = self::path( self::THEME . '/' . substr( $src, 7 ) );
 				$this->assertFileExists( $file, "fontFace[$index] declares $src but the file does not exist." );
 			}
 		}
@@ -92,6 +144,9 @@ final class ThemeFontBundleTest extends TestCase {
 		$files = glob( self::path( self::FONT_DIR . '/*.woff2' ) );
 		$this->assertIsArray( $files );
 		$this->assertNotEmpty( $files, 'No .woff2 files are bundled; theme.json would be declaring a font nobody ships.' );
+
+		$faces   = self::font_faces();
+		$shipped = array();
 
 		foreach ( $files as $file ) {
 			$bytes = file_get_contents( $file );
@@ -118,51 +173,118 @@ final class ThemeFontBundleTest extends TestCase {
 				basename( $file ) . ' is truncated: the woff2 header declares '
 					. $declared[1] . ' bytes but only ' . strlen( $bytes ) . ' are present.'
 			);
+
+			$shipped[] = 'file:./assets/fonts/' . basename( $file );
 		}
+
+		$declared_srcs = array();
+		foreach ( $faces as $face ) {
+			foreach ( $face['src'] ?? array() as $src ) {
+				$declared_srcs[] = $src;
+			}
+		}
+
+		sort( $shipped );
+		sort( $declared_srcs );
+
+		$this->assertSame(
+			$declared_srcs,
+			$shipped,
+			'Every bundled .woff2 must be declared by a fontFace and every declared fontFace must ship a file; orphan files waste bytes and undeclared files are never loaded.'
+		);
 	}
 
 	/**
-	 * The SIL Open Font License permits redistribution only alongside the
-	 * licence text. A font in the repository with no licence beside it is a
-	 * compliance defect regardless of how well the theme renders.
+	 * vazir-font-v16.1.0 ships five static faces (Thin 100, Light 300,
+	 * Regular 400, Medium 500, Bold 700). Declaring 600/800/900 would make
+	 * browsers synthesize extra weights; this pins the face map to real files.
+	 */
+	public function test_declared_faces_cover_the_real_vazir_weights(): void {
+		$faces = self::font_faces();
+
+		$declared = array();
+
+		foreach ( $faces as $face ) {
+			$this->assertSame( 'Vazir', $face['fontFamily'] ?? null, 'All bundled faces belong to the Vazir family.' );
+			$this->assertSame( 'normal', $face['fontStyle'] ?? null, 'Persian type has no italic; all faces must be normal.' );
+			$this->assertSame( 'swap', $face['fontDisplay'] ?? null, 'Every face must use font-display: swap so Persian text paints immediately.' );
+
+			$weight = (string) ( $face['fontWeight'] ?? '' );
+			$this->assertContains(
+				$weight,
+				self::VAZIR_WEIGHTS,
+				"Declared weight $weight is not shipped by vazir-font-v16.1.0; browsers would synthesize it."
+			);
+			$this->assertNotContains( $weight, $declared, "Weight $weight is declared twice." );
+			$declared[] = $weight;
+
+			$expected_file = match ( $weight ) {
+				'100'   => 'file:./assets/fonts/Vazir-Thin.woff2',
+				'300'   => 'file:./assets/fonts/Vazir-Light.woff2',
+				'400'   => 'file:./assets/fonts/Vazir.woff2',
+				'500'   => 'file:./assets/fonts/Vazir-Medium.woff2',
+				'700'   => 'file:./assets/fonts/Vazir-Bold.woff2',
+				default => throw new \LogicException( "Unhandled Vazir weight: $weight" ),
+			};
+
+			$this->assertSame(
+				array( $expected_file ),
+				$face['src'] ?? null,
+				"Weight $weight must point at the matching vazir-font-v16.1.0 file."
+			);
+		}
+
+		sort( $declared );
+		$this->assertSame( self::VAZIR_WEIGHTS, $declared, 'All five Vazir weights must be declared.' );
+	}
+
+	/**
+	 * vazir-font-v16.1.0 is distributed without an OFL wrapper: its LICENSE
+	 * combines the public-domain changes by Saber Rastikerdar, Apache-2.0
+	 * Roboto glyph data, and the Bitstream Vera licence. Redistribution
+	 * requires those notices to travel with the font files.
 	 */
 	public function test_font_licence_ships_beside_the_fonts(): void {
-		$licence = self::path( self::FONT_DIR . '/OFL.txt' );
+		$licence = self::path( self::FONT_DIR . '/Vazir-LICENSE.txt' );
 
 		$this->assertFileExists(
 			$licence,
-			'The Vazirmatn OFL.txt must ship next to the font files it governs.'
+			'The Vazir-LICENSE.txt from vazir-font-v16.1.0 must ship next to the font files it governs.'
 		);
 
 		$text = (string) file_get_contents( $licence );
 
 		$this->assertStringContainsString(
-			'SIL Open Font License',
+			'Changes by Saber Rastikerdar are in public domain.',
 			$text,
-			'OFL.txt must actually be the SIL Open Font License.'
+			'Vazir-LICENSE.txt must retain the Vazir author dedication.'
 		);
 		$this->assertStringContainsString(
-			'Vazirmatn Project Authors',
+			'Apache License, Version 2.0',
 			$text,
-			'OFL.txt must retain the copyright line of the font it covers.'
+			'Vazir-LICENSE.txt must retain the Roboto glyph-data licence.'
+		);
+		$this->assertStringContainsString(
+			'Bitstream Vera Fonts Copyright',
+			$text,
+			'Vazir-LICENSE.txt must retain the Bitstream Vera notice.'
 		);
 	}
 
 	/**
-	 * The preset asks the browser for `Vazirmatn, Tahoma, …`. If no
-	 * `@font-face` defines `Vazirmatn`, the browser quietly serves Tahoma and
-	 * the storefront renders in the wrong typeface with no error anywhere —
-	 * which is precisely how L-09 stayed open unnoticed. The first family in
-	 * the stack is therefore checked against the families that are registered.
+	 * The preset asks the browser for `Vazir, Tahoma, …`. If no `@font-face`
+	 * defines `Vazir`, the browser quietly serves Tahoma and the storefront
+	 * renders in the wrong typeface with no error anywhere — which is
+	 * precisely how L-09 stayed open unnoticed. The first family in the stack
+	 * is therefore checked against the families that are registered.
 	 */
 	public function test_every_preset_font_family_is_backed_by_a_font_face(): void {
 		$typography = self::theme_json()['settings']['typography'] ?? array();
 
 		$preset_families = $typography['fontFamilies'] ?? array();
-		$faces           = $typography['fontFace'] ?? array();
+		$faces           = self::font_faces();
 
 		$this->assertIsArray( $preset_families );
-		$this->assertIsArray( $faces );
 		$this->assertNotEmpty( $preset_families, 'No fontFamilies presets are declared.' );
 		$this->assertNotEmpty( $faces, 'No fontFace entries are declared, so every preset family falls back.' );
 
@@ -189,5 +311,11 @@ final class ThemeFontBundleTest extends TestCase {
 					. 'so browsers render the fallback instead.'
 			);
 		}
+
+		$this->assertSame(
+			'Vazir',
+			trim( explode( ',', (string) ( $preset_families[0]['fontFamily'] ?? '' ) )[0], " \t\n\r\0\x0B\"'" ),
+			'The primary preset family must be the owner-supplied Vazir.'
+		);
 	}
 }

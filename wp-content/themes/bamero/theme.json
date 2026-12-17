@@ -13,27 +13,32 @@
 			"palette": [
 				{
 					"slug": "base",
-					"color": "#ffffff",
+					"color": "#FFFFFF",
 					"name": "Base"
 				},
 				{
 					"slug": "surface",
-					"color": "#f4f1ec",
+					"color": "#F3F5F7",
 					"name": "Surface"
 				},
 				{
 					"slug": "contrast",
-					"color": "#1a1f26",
+					"color": "#202832",
 					"name": "Contrast"
 				},
 				{
 					"slug": "primary",
-					"color": "#143a52",
+					"color": "#245B8A",
 					"name": "Primary"
 				},
 				{
+					"slug": "secondary",
+					"color": "#6D9BB8",
+					"name": "Secondary"
+				},
+				{
 					"slug": "accent",
-					"color": "#ba551c",
+					"color": "#C9AE78",
 					"name": "Accent"
 				},
 				{

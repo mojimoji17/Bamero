@@ -142,6 +142,21 @@ final class ThemeDesignSystemTest extends TestCase {
 		);
 	}
 
+	public function test_focus_visible_outline_uses_primary_and_not_accent(): void {
+		$css = file_get_contents( dirname( __DIR__, 2 ) . '/wp-content/themes/bamero/style.css' );
+		$this->assertIsString( $css );
+		$this->assertStringContainsString(
+			'outline: 3px solid var(--wp--preset--color--primary)',
+			$css,
+			'Focus outline must use primary (#245B8A, 7.15:1 on white).'
+		);
+		$this->assertStringNotContainsString(
+			'outline: 3px solid var(--wp--preset--color--accent)',
+			$css,
+			'Focus outline must not use accent (#C9AE78, 2.14:1 on white).'
+		);
+	}
+
 	/**
 	 * Parse #rrggbb or rgba(r, g, b, a) into separate channels plus alpha.
 	 *

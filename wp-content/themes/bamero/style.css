@@ -35,7 +35,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-	outline: 3px solid var(--wp--preset--color--accent);
+	outline: 3px solid var(--wp--preset--color--primary);
 	outline-offset: 3px;
 }
 

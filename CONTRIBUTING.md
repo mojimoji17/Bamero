@@ -13,7 +13,8 @@ This is the practical development workflow. Binding constraints are in
 
 `composer check` is not the complete CI workflow. CI also runs Composer
 validation, the coverage floor and PHPUnit false-green guard, the Zibal sandbox
-contract smoke test, and `composer audit --locked`. CI also runs
+contract smoke test, `composer audit --locked`, and the JavaScript storefront UX
+tests (`node --test tests/js/bamero-commerce-ux.test.mjs`). CI also runs
 `bin/check-coverage-floor.php` (95.00% line floor) and requires a real
 `OK (N tests, N assertions)` summary so an early process exit cannot report a
 false green. Read the workflow result for the exact commit; never infer CI

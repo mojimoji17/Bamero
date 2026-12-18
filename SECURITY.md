@@ -59,21 +59,30 @@ section). Every claim in this file is now checked rather than remembered.
   `wc_add_notice()` with literal translated strings, and admin settings fields
   are rendered by WooCommerce's `WC_Settings_API`. The *theme* — inside this
   document's stated scope, see "Scope of this document" above — **does** print
-  HTML, in the three `wp-content/themes/bamero/patterns/*.php` files, and every
-  one of them escapes per context (`esc_html__` for text; `esc_attr__` for the
-  two block-attribute strings in `404.php`, where an apostrophe would break the
-  JSON the block parser reads). That property is asserted, not remembered, by
+  HTML, in the three `wp-content/themes/bamero/patterns/*.php` files
+  (`wp-content/themes/bamero/patterns/404.php`,
+  `wp-content/themes/bamero/patterns/no-results.php`,
+  `wp-content/themes/bamero/patterns/no-search-results.php`) and in
+  `wp-content/themes/bamero/functions.php`, whose single `echo` delegates to
+  `StorefrontIntegration::build_coverage_calculator_html()`. Every one of them
+  escapes per context (`esc_html__` for pattern text; `esc_attr__` for the two
+  block-attribute strings in `404.php`, where an apostrophe would break the
+  JSON the block parser reads; `esc_html`/`esc_attr` inside the coverage
+  calculator helper). The pattern property is asserted, not remembered, by
   `tests/Unit/ThemeBootstrapTest::test_block_patterns_translate_through_the_right_escaping_function`
-  (evidence `docs/TEST-EVIDENCE.md` **T-020**). **Any future code that prints
-  HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
+  (evidence `docs/TEST-EVIDENCE.md` **T-020**), and the coverage calculator
+  output by `tests/Unit/StorefrontIntegrationTest`. **Any future code that
+  prints HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
 - **No REST endpoints.** The plugin registers none, so the standing rule
   "REST `permission_callback` must never be `__return_true`" currently has
   **nothing to apply to**. It binds the moment an endpoint is added.
-- **No nonce or capability checks in this plugin.** It performs no
-  privileged admin action of its own; gateway settings are saved by
-  `WC_Settings_API`, which performs its own capability handling in core.
-  Form-level nonces are likewise WooCommerce's responsibility at checkout.
-  The rules in AGENTS.md §3 still bind all future state-changing code.
+- **Product editor metadata writes are capability-checked.** The Bamero
+  Commerce fields save package quantity/unit and verified coverage/source
+  metadata only after `current_user_can( 'edit_post', $post_id )` succeeds.
+  WooCommerce verifies `woocommerce_meta_nonce` before firing
+  `woocommerce_process_product_meta`; the callback then unslashes, validates,
+  allowlists and sanitizes its values. No order, price, stock, tax or payment
+  data is written by these fields.
 
 ## Zibal payment security
 
@@ -108,14 +117,15 @@ section). Every claim in this file is now checked rather than remembered.
   **Still UNKNOWN:** a real *successful* verify response has never been
   captured by this repository (no real payment authorised); the parser
   accepts `amount` as an integer or a digit string for that reason.
+
 - **Server-side pricing.** The charged amount is read from the order —
   `$order->get_total()` in `WooOrderGatewayAdapter::get_order_summary()` —
   and reaches `PaymentProcessor::start_payment()` as `$order['amount']`;
-  never from a request. This repository reads **no** `$_POST`/`$_REQUEST` at all
-  (the only superglobals touched are `$_GET` on the gateway return and
-  `$_SERVER['REMOTE_ADDR']`), so no client-supplied price, discount or tax can
-  reach a Zibal amount. The cart, tax and shipping maths is WooCommerce core's
-  and runs on the server.
+  never from a request. The Zibal payment flow does not use `$_POST` or
+  `$_REQUEST` for transaction amounts. Separately, the product editor reads
+  `$_POST` only for WooCommerce product metadata (package quantity/unit and
+  coverage/source); these fields do not write order totals. The cart, tax and
+  shipping maths is WooCommerce core's and runs on the server.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
 - **`inquiry` outcome is determined ONLY by `status`** .
   A `result: 100` returned by an inquiry call means *the inquiry succeeded*,

@@ -468,3 +468,70 @@ function bamero_restrict_users_endpoint( array $endpoints ): array {
 	return $endpoints;
 }
 add_filter( 'rest_endpoints', 'bamero_restrict_users_endpoint' );
+
+/**
+ * Connect Bamero\Commerce\StorefrontIntegration to WooCommerce storefront & admin hooks.
+ */
+function bamero_register_commerce_ux(): void {
+	if ( ! class_exists( \Bamero\Commerce\StorefrontIntegration::class ) ) {
+		return;
+	}
+
+	add_filter(
+		'woocommerce_get_price_html',
+		array( \Bamero\Commerce\StorefrontIntegration::class, 'append_unit_price_html' ),
+		20,
+		2
+	);
+	add_action( 'woocommerce_after_add_to_cart_form', 'bamero_render_coverage_calculator', 20 );
+	add_action( 'wp_enqueue_scripts', 'bamero_enqueue_commerce_ux_assets' );
+	add_action( 'woocommerce_product_options_general_product_data', array( \Bamero\Commerce\StorefrontIntegration::class, 'render_product_fields' ) );
+	add_action( 'woocommerce_process_product_meta', array( \Bamero\Commerce\StorefrontIntegration::class, 'save_product_fields' ) );
+}
+add_action( 'init', 'bamero_register_commerce_ux' );
+
+/**
+ * Enqueue coverage calculator script only on single product pages.
+ */
+function bamero_enqueue_commerce_ux_assets(): void {
+	if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+		return;
+	}
+
+	$rel_path = '/assets/js/bamero-commerce-ux.js';
+	$abs_path = get_template_directory() . $rel_path;
+	if ( ! file_exists( $abs_path ) ) {
+		return;
+	}
+
+	wp_enqueue_script(
+		'bamero-commerce-ux',
+		get_template_directory_uri() . $rel_path,
+		array(),
+		(string) filemtime( $abs_path ),
+		true
+	);
+}
+
+/**
+ * Render coverage calculator on single product page when valid meta exists.
+ */
+function bamero_render_coverage_calculator(): void {
+	global $product;
+	if ( ! is_object( $product ) || ! method_exists( $product, 'get_id' ) ) {
+		return;
+	}
+
+	$coverage = (float) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2 );
+	$quantity = (float) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY );
+	$unit     = (string) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT );
+	$source   = (string) \Bamero\Commerce\StorefrontIntegration::get_product_meta( $product, \Bamero\Commerce\StorefrontIntegration::META_COVERAGE_SOURCE );
+
+	$calc = \Bamero\Commerce\UnitPriceCalculator::calculate( 1.0, $quantity, $unit );
+	if ( null === $calc || $coverage <= 0 || ! is_finite( $coverage ) || '' === trim( $source ) ) {
+		return;
+	}
+
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside StorefrontIntegration::build_coverage_calculator_html().
+	echo \Bamero\Commerce\StorefrontIntegration::build_coverage_calculator_html( $coverage, $calc['normalized_quantity'], $calc['base_unit'], $source );
+}

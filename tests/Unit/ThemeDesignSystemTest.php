@@ -161,6 +161,16 @@ final class ThemeDesignSystemTest extends TestCase {
 		);
 	}
 
+	public function test_theme_does_not_use_navy_or_accent_for_text(): void {
+		$css = strtolower( (string) file_get_contents( self::path( self::THEME . '/style.css' ) ) );
+		$this->assertStringNotContainsString( '#0f2f44', $css, 'Navy is excluded from the approved palette.' );
+		$this->assertDoesNotMatchRegularExpression(
+			'/color\s*:\s*#?c9ae78\b/',
+			$css,
+			'Champagne gold must not be used as text; its contrast on white is below WCAG AA.'
+		);
+	}
+
 	/**
 	 * Parse #rrggbb or rgba(r, g, b, a) into separate channels plus alpha.
 	 *

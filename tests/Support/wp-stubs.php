@@ -757,6 +757,12 @@ function wp_register_script( $handle, $src, $deps = array(), $ver = false, $args
 	return true;
 }
 
+if ( ! function_exists( 'wp_enqueue_script' ) ) {
+	function wp_enqueue_script( string $handle, string $src = '', array $deps = array(), string|false $ver = false, array|bool $args = array() ): void {
+		WpStubs::$registered_scripts[ $handle ] = array( $src, $deps, $ver, $args );
+	}
+}
+
 /**
  * Remove HTML from a payment description.
  *
@@ -886,8 +892,33 @@ if ( ! function_exists( 'is_user_logged_in' ) ) {
 }
 
 if ( ! function_exists( 'current_user_can' ) ) {
-	function current_user_can( string $capability ): bool {
-		return 'edit_users' === $capability && WpStubs::$can_edit_users;
+	function current_user_can( string $capability, mixed ...$args ): bool {
+		WpStubs::$capability_checks[] = array( $capability, $args );
+		if ( 'edit_users' === $capability ) {
+			return WpStubs::$can_edit_users;
+		}
+
+		return 'edit_post' === $capability && WpStubs::$can_edit_posts;
+	}
+}
+
+if ( ! function_exists( 'get_post_meta' ) ) {
+	function get_post_meta( int $post_id, string $key = '', bool $single = false ): mixed {
+		$value = WpStubs::$post_meta[ $post_id ][ $key ] ?? '';
+		return $single ? $value : array( $value );
+	}
+}
+
+if ( ! function_exists( 'wc_get_price_to_display' ) ) {
+	function wc_get_price_to_display( object $product, array $args = array() ): float {
+		return (float) $product->get_price();
+	}
+}
+
+if ( ! function_exists( 'update_post_meta' ) ) {
+	function update_post_meta( int $post_id, string $key, mixed $value ): bool {
+		WpStubs::$post_meta[ $post_id ][ $key ] = $value;
+		return true;
 	}
 }
 
@@ -985,6 +1016,68 @@ if ( ! function_exists( 'wc_price' ) ) {
 	 */
 	function wc_price( $price, $args = array() ): string {
 		return '<span class="woocommerce-Price-amount amount">' . number_format( (float) $price, 0, '.', ',' ) . '&nbsp;<span class="woocommerce-Price-currencySymbol">ریال</span></span>';
+	}
+}
+
+if ( ! function_exists( 'woocommerce_wp_text_input' ) ) {
+	/**
+	 * Record a WooCommerce product text field definition.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 */
+	function woocommerce_wp_text_input( array $field ): void {
+		WpStubs::$woocommerce_text_inputs[] = $field;
+	}
+}
+
+if ( ! function_exists( 'woocommerce_wp_select' ) ) {
+	/**
+	 * Record a WooCommerce product select field definition.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 */
+	function woocommerce_wp_select( array $field ): void {
+		WpStubs::$woocommerce_selects[] = $field;
+	}
+}
+
+if ( ! function_exists( 'wc_clean' ) ) {
+	/**
+	 * Clean variables using sanitize_text_field, recursively for arrays.
+	 *
+	 * Mirrors WooCommerce's wc_clean() for the scalar/array inputs used here.
+	 *
+	 * @param mixed $value Data to sanitize.
+	 * @return mixed
+	 */
+	function wc_clean( mixed $value ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( 'wc_clean', $value );
+		}
+
+		return is_scalar( $value ) ? sanitize_text_field( (string) $value ) : $value;
+	}
+}
+
+if ( ! function_exists( 'wc_format_decimal' ) ) {
+	/**
+	 * Format a decimal string the way WooCommerce does for the default locale.
+	 *
+	 * @param mixed $number Number to format.
+	 * @return string
+	 */
+	function wc_format_decimal( mixed $number ): string {
+		$number = $number ?? '';
+		if ( '' === $number ) {
+			return '';
+		}
+
+		if ( ! is_float( $number ) ) {
+			$formatted = preg_replace( '/\.(?![^.]+$)|[^0-9.-]/', '', (string) wc_clean( $number ) );
+			$number    = is_string( $formatted ) ? $formatted : '';
+		}
+
+		return (string) $number;
 	}
 }
 

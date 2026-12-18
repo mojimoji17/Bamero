@@ -666,4 +666,74 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertArrayHasKey( '/wp/v2/users', $filtered );
 		$this->assertArrayHasKey( '/wp/v2/posts', $filtered );
 	}
+
+	public function test_commerce_ux_filter_is_connected_and_asset_is_product_page_only(): void {
+		WpStubs::$filter_callbacks['woocommerce_get_price_html'] = array();
+		WpStubs::$is_product                                     = false;
+		WpStubs::$registered_scripts                             = array();
+
+		\bamero_register_commerce_ux();
+		$price_callbacks = WpStubs::$filter_callbacks['woocommerce_get_price_html'];
+		$this->assertNotEmpty( $price_callbacks );
+		$this->assertContains( array( \Bamero\Commerce\StorefrontIntegration::class, 'append_unit_price_html' ), $price_callbacks );
+		$this->assertContains( 'woocommerce_product_options_general_product_data', WpStubs::$actions );
+		$this->assertContains( 'woocommerce_process_product_meta', WpStubs::$actions );
+		$this->assertContains( 'woocommerce_after_add_to_cart_form', WpStubs::$actions );
+		$this->assertContains(
+			array( \Bamero\Commerce\StorefrontIntegration::class, 'render_product_fields' ),
+			WpStubs::$action_callbacks['woocommerce_product_options_general_product_data']
+		);
+
+		$product    = new class() {
+			public function get_id(): int {
+				return 717;
+			}
+
+			public function get_price(): string {
+				return '250000';
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				return \Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY === $key ? '500' : 'ml';
+			}
+		};
+		$price_html = WpStubs::apply_filter_with_args( 'woocommerce_get_price_html', '<span>۲۵۰٬۰۰۰</span>', $product );
+		$this->assertStringContainsString( '۵۰۰٬۰۰۰', $price_html );
+		$this->assertStringContainsString( 'لیتر', $price_html );
+
+		\bamero_enqueue_commerce_ux_assets();
+		$this->assertArrayNotHasKey( 'bamero-commerce-ux', WpStubs::$registered_scripts );
+
+		WpStubs::$is_product = true;
+		\bamero_enqueue_commerce_ux_assets();
+		$this->assertArrayHasKey( 'bamero-commerce-ux', WpStubs::$registered_scripts );
+	}
+
+	public function test_coverage_markup_requires_valid_product_data_and_source(): void {
+		global $product;
+		$product = new class() {
+			/** @return int */
+			public function get_id(): int {
+				return 71;
+			}
+
+			public function get_meta( string $key, bool $single ): string {
+				$data = array(
+					\Bamero\Commerce\StorefrontIntegration::META_COVERAGE_M2     => '10',
+					\Bamero\Commerce\StorefrontIntegration::META_PACKAGE_QUANTITY => '4',
+					\Bamero\Commerce\StorefrontIntegration::META_PACKAGE_UNIT     => 'l',
+					\Bamero\Commerce\StorefrontIntegration::META_COVERAGE_SOURCE  => 'برگه فنی سازنده',
+				);
+				return $data[ $key ] ?? '';
+			}
+		};
+
+		ob_start();
+		\bamero_render_coverage_calculator();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-coverage="10"', $html );
+		$this->assertStringContainsString( 'برگه فنی سازنده', $html );
+
+		$product = null;
+	}
 }

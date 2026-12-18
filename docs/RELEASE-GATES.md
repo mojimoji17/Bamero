@@ -1,6 +1,6 @@
 # BAMERO — Release Readiness & Acceptance Criteria
 
-Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-041** (2026-12-12); §8.1 of the Runbook documents prerequisites, input, output and exit codes.
+Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-044** (2026-12-17), covering independent security/code re-review of PR #83 at `40ef743`, final local gates and seven green CI jobs with 96.15% line coverage; browser-flow evidence T-042/T-043 applies to deployed test-host commit `9ac25ad`, and exact-head live browser verification remains UNKNOWN. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
 
 Authority: `AGENTS.md` (its own `Version:` header is the source of truth for the
 current revision); security-reporting policy: `SECURITY.md`.

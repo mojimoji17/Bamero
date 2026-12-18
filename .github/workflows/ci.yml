@@ -138,6 +138,14 @@ jobs:
           # false green as the guard above.
           php bin/check-coverage-floor.php phpunit.out
 
+  js-ux-tests:
+    name: JavaScript storefront UX tests (node --test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run JavaScript storefront UX tests
+        run: node --test tests/js/bamero-commerce-ux.test.mjs
+
   zibal-sandbox-smoke:
     name: Zibal sandbox smoke (request -> verify -> inquiry)
     runs-on: ubuntu-latest

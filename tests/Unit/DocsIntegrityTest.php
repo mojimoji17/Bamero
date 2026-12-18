@@ -277,6 +277,51 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
+	 * The coverage calculator's JavaScript tests must run in CI.
+	 *
+	 * They existed only as a manual command, so a broken calculator could merge
+	 * with every CI job green. Derive the expected test path from the workflow
+	 * step rather than trusting a duplicated command string, and fail if the
+	 * job or the file disappears.
+	 *
+	 * Input:    .github/workflows/ci.yml and tests/js/bamero-commerce-ux.test.mjs
+	 * Action:   find a job step running `node --test` for the JavaScript tests
+	 * Expected: the job exists, the file exists, and the step runs it
+	 * Actual:   see assertions below
+	 */
+	public function test_ci_workflow_runs_javascript_ux_tests(): void {
+		$workflow = \Symfony\Component\Yaml\Yaml::parseFile( self::$root . '/.github/workflows/ci.yml' );
+
+		$this->assertIsArray( $workflow );
+		$this->assertArrayHasKey( 'jobs', $workflow );
+		$this->assertIsArray( $workflow['jobs'] );
+		$this->assertArrayHasKey(
+			'js-ux-tests',
+			$workflow['jobs'],
+			'CI workflow is missing the js-ux-tests job; the coverage calculator tests must not depend on a manual command.'
+		);
+
+		$job = $workflow['jobs']['js-ux-tests'];
+		$this->assertIsArray( $job );
+		$this->assertArrayHasKey( 'steps', $job );
+		$this->assertIsArray( $job['steps'] );
+
+		$runs = array();
+		foreach ( $job['steps'] as $step ) {
+			if ( is_array( $step ) && isset( $step['run'] ) && is_string( $step['run'] ) ) {
+				$runs[] = $step['run'];
+			}
+		}
+		$command = implode( "\n", $runs );
+		$this->assertStringContainsString(
+			'node --test tests/js/bamero-commerce-ux.test.mjs',
+			$command,
+			'The js-ux-tests job must run `node --test tests/js/bamero-commerce-ux.test.mjs`.'
+		);
+		$this->assertFileExists( self::$root . '/tests/js/bamero-commerce-ux.test.mjs' );
+	}
+
+	/**
 	 * The backlog must not cite branch SHAs as evidence.
 	 *
 	 * Batches are squash-merged, so a feature branch's commits are unreachable
@@ -1153,15 +1198,16 @@ final class DocsIntegrityTest extends TestCase {
 	 * output" in a security document is a false statement about code that
 	 * exists, which is the same defect as L-05 in the other direction.
 	 *
-	 * So this derives the answer from the code: every directory under
-	 * wp-content that contains an `echo` must be named in SECURITY.md. When
-	 * nothing prints, there is nothing to name and the assertion is empty -
-	 * the guard then fails again the moment someone adds an unescaped-context
-	 * claim while output exists.
+	 * So this derives the answer from the code: every file under wp-content
+	 * that contains an `echo` must be named in SECURITY.md. When nothing prints,
+	 * there is nothing to name and the assertion is empty - the guard then fails
+	 * again the moment someone adds an unescaped-context claim while output
+	 * exists. Requiring the exact file path, not merely its directory, keeps a
+	 * new printing file in an already-named directory from slipping through.
 	 *
 	 * Input:    every PHP file under wp-content, and SECURITY.md
-	 * Action:   collect the directories containing `echo`, require each to be
-	 *           named, and forbid the retired unqualified claim while any exist
+	 * Action:   collect the files containing `echo`, require each to be named,
+	 *           and forbid the retired unqualified claim while any exist
 	 * Expected: SECURITY.md names all of them and does not say "No HTML output"
 	 * Actual:   see assertions below
 	 */
@@ -1196,16 +1242,13 @@ final class DocsIntegrityTest extends TestCase {
 			'SECURITY.md no longer has the "Verified properties of this codebase" section - the claims this guard audits have moved.'
 		);
 
-		$directories = array();
-		foreach ( $printers as $path ) {
-			$directories[ dirname( $path ) ] = true;
-		}
-		ksort( $directories );
+		$printers = array_values( array_unique( $printers ) );
+		sort( $printers );
 
 		// Nothing prints anywhere: the loop below is empty and the retired
 		// claim is not asserted against, which is the correct answer rather
 		// than a hole - there is genuinely nothing to name.
-		if ( array() !== $directories ) {
+		if ( array() !== $printers ) {
 			$this->assertStringNotContainsString(
 				'**No HTML output.**',
 				$security,
@@ -1213,11 +1256,11 @@ final class DocsIntegrityTest extends TestCase {
 			);
 		}
 
-		foreach ( array_keys( $directories ) as $directory ) {
+		foreach ( $printers as $printer ) {
 			$this->assertStringContainsString(
-				$directory,
+				$printer,
 				$security,
-				"PHP prints under `$directory` but SECURITY.md does not name that directory - the document claims to describe the whole codebase, so every place that outputs must be accounted for."
+				"PHP prints in `$printer` but SECURITY.md does not name that file - the document claims to describe the whole codebase, so every place that outputs must be accounted for."
 			);
 		}
 	}
@@ -1637,14 +1680,20 @@ final class DocsIntegrityTest extends TestCase {
 
 		$this->assertGreaterThan( 0, $files, 'No PHP files were found under wp-content - the structure this guard reads has changed.' );
 
-		$security = $this->read( 'SECURITY.md' );
-		$claim    = 'reads **no** `$_POST`/`$_REQUEST` at all';
+		$security     = $this->read( 'SECURITY.md' );
+		$claim        = 'reads **no** `$_POST`/`$_REQUEST` at all';
+		$scoped_claim = 'product editor reads';
 
 		if ( $reads_request_input ) {
 			$this->assertStringNotContainsString(
 				$claim,
 				$security,
 				'Something under wp-content now reads $_POST or $_REQUEST, so SECURITY.md\'s "reads no $_POST/$_REQUEST at all" is false. Either route the input through sanitisation and rewrite the bullet to say what is read, or remove the read - do not leave an absolute absence claim over code that reads request input.'
+			);
+			$this->assertStringContainsString(
+				$scoped_claim,
+				$security,
+				'SECURITY.md must distinguish product editor metadata input from the payment amount, which remains server-side.'
 			);
 
 			return;
@@ -1885,11 +1934,11 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
-	 * SECURITY.md's three plugin absence claims are checked, not remembered.
+	 * SECURITY.md's plugin absence and capability claims are checked, not remembered.
 	 *
 	 * The document states, in the present tense, that the plugin contains
 	 * **zero** `$wpdb` references, registers **no REST endpoints**, and has
-	 * **no nonce or capability checks of its own**. All three were true when
+	 * **no nonce or capability checks of its own**. The absence claims were true when
 	 * written and none of them was guarded - which is the same hole the
 	 * "five patterns" claim (PR #41) and the "only microtime" claim (PR #42)
 	 * went through: an absolute statement about the code that nothing
@@ -1897,9 +1946,8 @@ final class DocsIntegrityTest extends TestCase {
 	 * still wrong.
 	 *
 	 * Each direction fails on its own, and each failure says what to do:
-	 * - construct appears in the plugin -> the claim must be rewritten to
-	 *   describe what now exists (for `$wpdb`, AGENTS.md §1 makes HPOS the
-	 *   only order store, so removing the query is the real fix);
+	 * - construct appears in the plugin -> the absence claim must be replaced
+	 *   with an accurate description of the active control;
 	 * - construct absent -> the claim must be present, because it is a
 	 *   security property of this codebase worth stating while it holds.
 	 *
@@ -1925,9 +1973,10 @@ final class DocsIntegrityTest extends TestCase {
 				'reason'  => 'The standing rule is that a REST permission_callback must never be __return_true (AGENTS.md section 7). The moment an endpoint exists that rule binds, and this document has to say so instead of telling the reader there is nothing to check.',
 			),
 			'nonce or capability check' => array(
-				'needles' => array( 'wp_verify_nonce', 'check_ajax_referer', 'current_user_can' ),
-				'claim'   => '**No nonce or capability checks in this plugin.**',
-				'reason'  => 'If the plugin starts performing privileged admin actions of its own, AGENTS.md section 7 requires capability checks and nonces, and a document claiming the plugin does neither would misstate the posture - in the safe direction, which is still wrong.',
+				'needles'     => array( 'wp_verify_nonce', 'check_ajax_referer', 'current_user_can' ),
+				'claim'       => '**No nonce or capability checks in this plugin.**',
+				'replacement' => '**Product editor metadata writes are capability-checked.**',
+				'reason'      => 'If the plugin starts performing privileged admin actions of its own, AGENTS.md section 7 requires capability checks and nonces, and a document claiming the plugin does neither would misstate the posture - in the safe direction, which is still wrong.',
 			),
 		);
 
@@ -1979,6 +2028,9 @@ final class DocsIntegrityTest extends TestCase {
 						$spec['reason']
 					)
 				);
+				if ( isset( $spec['replacement'] ) ) {
+					$this->assertStringContainsString( $spec['replacement'], $security );
+				}
 
 				continue;
 			}

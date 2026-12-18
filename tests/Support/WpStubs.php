@@ -63,6 +63,15 @@ final class WpStubs {
 	/** @var array<int, \WC_Order> Registry served by wc_get_order(). */
 	public static array $orders = array();
 
+	/** @var array<int, array<string, mixed>> Product post metadata used by WP meta stubs. */
+	public static array $post_meta = array();
+
+	/** @var list<array<string, mixed>> Field definitions passed to woocommerce_wp_text_input(). */
+	public static array $woocommerce_text_inputs = array();
+
+	/** @var list<array<string, mixed>> Field definitions passed to woocommerce_wp_select(). */
+	public static array $woocommerce_selects = array();
+
 	/**
 	 * Order ids passed to WC_Order::save(), in call order.
 	 *
@@ -339,6 +348,12 @@ final class WpStubs {
 	/** Whether the current user can edit users (current_user_can stub). */
 	public static bool $can_edit_users = false;
 
+	/** Whether the current user can edit product posts in WordPress stubs. */
+	public static bool $can_edit_posts = false;
+
+	/** @var list<array{0: string, 1: array<int, mixed>}> Capability checks made through current_user_can(). */
+	public static array $capability_checks = array();
+
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
@@ -350,6 +365,9 @@ final class WpStubs {
 		self::$action_priorities          = array();
 		self::$compatibility_declarations = array();
 		self::$orders                     = array();
+		self::$post_meta                  = array();
+		self::$woocommerce_text_inputs    = array();
+		self::$woocommerce_selects        = array();
 		self::$saves                      = array();
 		self::$status_notes               = array();
 		self::$option_overrides           = array();
@@ -395,7 +413,9 @@ final class WpStubs {
 		self::$product_short_description  = '';
 		self::$current_url                = 'https://store.test/';
 		self::$logged_in                  = false;
+		self::$can_edit_posts             = false;
 		self::$can_edit_users             = false;
+		self::$capability_checks          = array();
 	}
 
 	/**
@@ -474,6 +494,22 @@ final class WpStubs {
 
 		foreach ( $indexed as $entry ) {
 			$value = $entry['callback']( $value );
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Apply a filter with additional accepted arguments for WooCommerce price hooks.
+	 *
+	 * @param string $hook  Hook name.
+	 * @param mixed  $value Initial value.
+	 * @param mixed  ...$args Additional callback arguments.
+	 * @return mixed Filtered value.
+	 */
+	public static function apply_filter_with_args( string $hook, mixed $value, mixed ...$args ): mixed {
+		foreach ( self::$filter_callbacks[ $hook ] ?? array() as $callback ) {
+			$value = $callback( $value, ...$args );
 		}
 
 		return $value;

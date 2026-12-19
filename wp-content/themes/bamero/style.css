@@ -2392,6 +2392,181 @@ main > .wp-block-post-title,
 	font-weight: 700;
 }
 
+/* SMS OTP authentication, phone-change and logout panels (ADR-005). */
+.bamero-auth {
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-md);
+	box-sizing: border-box;
+	color: var(--wp--preset--color--contrast);
+	margin-block: 1.25rem;
+	padding: clamp(1.1rem, 2.5vw, 1.75rem);
+}
+
+.bamero-auth h2 {
+	font-size: 1.2rem;
+	line-height: 1.5;
+	margin: 0 0 0.5rem;
+}
+
+.bamero-auth h3 {
+	color: var(--wp--preset--color--contrast);
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.6;
+	margin: 0 0 0.75rem;
+}
+
+.bamero-auth-intro,
+.bamero-auth-help {
+	color: var(--bamero-soft);
+	font-size: 0.9rem;
+	line-height: 1.9;
+	margin: 0 0 0.75rem;
+}
+
+.bamero-auth-help {
+	font-size: 0.85rem;
+}
+
+.bamero-auth-step {
+	border-top: 1px solid var(--bamero-border);
+	margin-top: 1rem;
+	padding-top: 1rem;
+}
+
+.bamero-auth-form {
+	display: grid;
+	gap: 0.85rem;
+}
+
+.bamero-auth-field {
+	display: grid;
+	gap: 0.3rem;
+	margin: 0;
+}
+
+.bamero-auth-field label {
+	color: var(--wp--preset--color--contrast);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.7;
+}
+
+.bamero-auth-field input:not([type="checkbox"]) {
+	background: #fff;
+	border: 1px solid var(--bamero-border-strong);
+	border-radius: 0.5rem;
+	box-sizing: border-box;
+	color: var(--wp--preset--color--contrast);
+	font-size: 1rem;
+	min-height: 2.9rem;
+	padding: 0.55rem 0.75rem;
+	width: 100%;
+}
+
+.bamero-auth-field input[dir="ltr"] {
+	direction: ltr;
+	text-align: left;
+}
+
+.bamero-auth-field input:focus-visible,
+.bamero-auth-checkbox input:focus-visible {
+	border-color: var(--wp--preset--color--primary);
+	box-shadow: 0 0 0 3px rgba(36, 91, 138, 0.16);
+	outline: 3px solid var(--wp--preset--color--primary);
+	outline-offset: 2px;
+}
+
+.bamero-auth-checkbox {
+	align-items: center;
+	display: flex;
+	gap: 0.6rem;
+	margin: 0;
+	min-height: 2.75rem;
+}
+
+.bamero-auth-checkbox input {
+	accent-color: var(--wp--preset--color--primary);
+	flex: 0 0 auto;
+	height: 1.25rem;
+	margin: 0;
+	width: 1.25rem;
+}
+
+.bamero-auth-checkbox label {
+	color: var(--wp--preset--color--contrast);
+	cursor: pointer;
+	font-size: 0.875rem;
+	line-height: 1.7;
+}
+
+.bamero-auth-submit {
+	background: var(--wp--preset--color--primary);
+	border: 0;
+	border-radius: 0.5rem;
+	color: #fff;
+	cursor: pointer;
+	font-size: 0.9rem;
+	font-weight: 700;
+	justify-self: start;
+	min-height: 2.75rem;
+	padding: 0.55rem 1.35rem;
+}
+
+.bamero-auth-submit:hover {
+	background: var(--wp--preset--color--primary);
+	color: #fff;
+}
+
+.bamero-auth-submit:focus-visible {
+	outline: 3px solid var(--wp--preset--color--primary);
+	outline-offset: 2px;
+}
+
+.bamero-auth-notice {
+	border-inline-start: 4px solid transparent;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	line-height: 1.8;
+	margin-block: 0.75rem;
+	padding: 0.65rem 0.85rem;
+}
+
+.bamero-auth-notice--success {
+	background: #f0fdf4;
+	border-inline-start-color: #166534;
+	color: #14532d;
+}
+
+.bamero-auth-notice--error {
+	background: #fef2f2;
+	border-inline-start-color: #991b1b;
+	color: #7f1d1d;
+}
+
+.bamero-auth-risk {
+	background: rgba(180, 83, 9, 0.08);
+	border: 1px solid rgba(180, 83, 9, 0.28);
+	border-radius: 0.5rem;
+	color: var(--wp--preset--color--contrast);
+	font-size: 0.8125rem;
+	line-height: 1.85;
+	margin: 1rem 0 0;
+	padding: 0.65rem 0.85rem;
+}
+
+.bamero-auth--logout {
+	margin-top: 1.5rem;
+}
+
+@media (max-width: 30rem) {
+	.bamero-auth-submit {
+		justify-self: stretch;
+		width: 100%;
+	}
+}
+
 /* --- 10. Blog, pages, 404 ----------------------------------------------- */
 
 .wp-block-post-title,

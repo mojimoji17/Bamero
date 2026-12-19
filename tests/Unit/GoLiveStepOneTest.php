@@ -53,7 +53,7 @@ final class GoLiveStepOneTest extends TestCase {
 		}
 	}
 
-	public function test_composer_description_does_not_claim_deferred_auth_exists(): void {
+	public function test_composer_description_reports_candidate_auth_verification_pending(): void {
 		$composer = json_decode(
 			$this->read( 'composer.json' ),
 			true,
@@ -64,8 +64,10 @@ final class GoLiveStepOneTest extends TestCase {
 		$this->assertIsArray( $composer );
 		$description = (string) ( $composer['description'] ?? '' );
 
-		$this->assertStringContainsString( 'Authentication is DEFERRED', $description );
-		$this->assertStringContainsString( 'intentionally not implemented', $description );
+		$this->assertStringContainsString( 'customer SMS OTP authentication via Melipayamak', $description );
+		$this->assertStringContainsString( 'provider staging verification pending', $description );
+		$this->assertStringNotContainsString( 'Authentication is DEFERRED', $description );
+		$this->assertStringNotContainsString( 'intentionally not implemented', $description );
 		$this->assertStringNotContainsString( 'SMS OTP + TOTP authentication', $description );
 	}
 

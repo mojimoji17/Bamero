@@ -43,7 +43,7 @@ The inspected Git tree contains 132 entries and the following storefront templat
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Vazirmatn variable font, a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. Customer authentication is still not implemented.
+The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Vazirmatn variable font, a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. A candidate `wp-content/plugins/bamero-auth/` plugin with deterministic unit tests exists in the release-finalization branch; it is not merged/deployed and live provider/staging verification remains `UNKNOWN`.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 
@@ -52,7 +52,7 @@ The tracked templates cover the page types listed above at source level. This do
 ### Security and data integrity
 
 - The Zibal plugin declares HPOS compatibility.
-- The inspected payment code uses WooCommerce order abstractions and the security record reports zero direct `$wpdb` references in the plugin.
+- The inspected payment code uses WooCommerce order abstractions; the only direct SQL is parameterized compare-and-delete against WordPress' own options table for atomic payment/OTP/rate-limit locks.
 - Payment callback processing checks the stored `trackId` and performs server-to-server verification before marking an order paid.
 - Verification and inquiry outcomes are deliberately separated; inquiry payment state is determined from `status`, not `result`.
 - Settled amount reconciliation is implemented before marking an order paid.
@@ -85,7 +85,7 @@ The following are not to be silently changed because they touch owner decisions,
 
 | ID / area | Current evidence | Required action | Status |
 |---|---|---|---|
-| ADR-005 authentication | SMS-only through Melipayamak is approved; no auth plugin exists | Implement the approved phone OTP flow and verify it on staging. Provider account, sender/pattern, and staging credentials are still needed for live sends | BLOCKED: implementation and provider setup |
+| ADR-005 authentication | SMS-only through Melipayamak is approved; candidate `bamero-auth` exists in the release-finalization branch with deterministic stub-based tests | Verify the phone OTP flow on a staging WordPress/WooCommerce runtime. Provider account, sender/pattern, credentials, browser/device checks and owner UAT are still needed | PENDING STAGING / OWNER APPROVAL |
 | M-06 payment reconciliation | Inquiry code exists but no scheduled reconciliation job is wired | Requires an approved payment-state transition policy, duplicate/concurrency handling, HPOS runtime tests, operational alerting, and owner approval because it changes payment/order behavior | BLOCKED: owner approval |
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |

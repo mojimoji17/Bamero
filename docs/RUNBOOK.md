@@ -26,6 +26,8 @@ repository does not hold.
 | Whether the deployment loads Composer's autoloader | runtime loading path |
 | Reverse proxy / CDN in front of the store | M-01 per-IP budget tuning |
 | Monitoring & alerting stack — **none configured in this repository** | operational readiness |
+| Melipayamak sender line, credentials and staging account | live SMS OTP delivery and staging authentication acceptance |
+| Staging WordPress/WooCommerce runtime behavior for `bamero-auth` (plugin load, template override, browser/device rendering) | authentication UAT and production approval |
 | Backup & restore drill — **never executed** | verified backup/restore capability (`docs/RELEASE-GATES.md` §3, Operations & release) |
 | Exact production deployment mechanism | deploy procedure; no deployment pipeline is present in this repository |
 
@@ -41,6 +43,10 @@ repository does not hold.
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
 - **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
+- **Customer authentication:** candidate `bamero-auth` plugin (ADR-005) using
+  native WordPress auth/session APIs and Melipayamak SMS OTP; deterministic unit
+  tests use stubs only. Live provider delivery and staging verification are
+  `UNKNOWN`.
 - **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
@@ -54,9 +60,16 @@ An item that cannot be ticked from this repository is not ticked.
       (no staging access). CI runs a `Zibal sandbox smoke (request → verify → inquiry)`
       job on every run against `merchant="zibal"`; that proves **Zibal's API contract**,
       not a store checkout. Do not read it as the latter.
-- [ ] **SMS OTP consumption race test** — required only if the future
-      `bamero-auth` plugin is included; currently not applicable because the
-      plugin is not implemented in this repository.
+- [ ] **SMS OTP consumption race test** — before deploying the candidate
+      `bamero-auth` plugin, run the two-parallel-request race test on staging and
+      capture exactly one success; deterministic unit tests cover only the
+      modeled option-lock and store behavior and are not staging, WordPress-runtime
+      or provider proof.
+- [ ] **Melipayamak live configuration** — `BAMERO_MELIPAYAMAK_USERNAME`,
+      `BAMERO_MELIPAYAMAK_PASSWORD` and `BAMERO_MELIPAYAMAK_SENDER` present in
+      server-side deployment secrets, sender line approved, and a real staging
+      send/verify verified: `UNKNOWN` from this repository (the provider fails
+      closed when these are absent).
 - [ ] **HPOS sync status = "No pending orders"** — `wp wc hpos count_unmigrated`
       (expect `There are 0 orders to be synced.`; full overview:
       `wp wc hpos status`) — needs a WP runtime: `UNKNOWN` from this machine.
@@ -389,7 +402,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-044).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-045).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

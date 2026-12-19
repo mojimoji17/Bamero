@@ -3,7 +3,7 @@
 - **Status:** ACCEPTED — explicit project-owner decision
 - **Decision date:** 2026-12-10
 - **Scope:** Customer sign-in, account creation/linking, and phone-number verification
-- **Implementation status:** NOT IMPLEMENTED; the `Identity & access` release gate (`docs/RELEASE-GATES.md` §3) remains open
+- **Implementation status:** candidate code exists in `wp-content/plugins/bamero-auth/` with deterministic stub-based tests; not merged or deployed; staging/provider/browser verification and owner UAT remain pending
 - **Provider:** Melipayamak (ملی پیامک), Iran
 
 ## Context
@@ -39,13 +39,19 @@ The project MUST NOT claim ASVS V6.6.1 or ASVS Level 2 authentication conformanc
 
 Reference: [OWASP ASVS 5.0.0 V6.6.1](https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md).
 
+## Candidate implementation notes (2026-12-18)
+
+- `wp-content/plugins/bamero-auth/` implements the customer SMS OTP flow on native WordPress auth/session APIs, with 14 explicit includes loaded on `plugins_loaded`.
+- OTP challenges are 6-digit `random_int()` codes, 120 s TTL, single-use, purpose-bound HMAC-SHA256 hashes in WordPress options, 5-attempt cap, 60 s resend cooldown, and locked per-phone/per-IP/global send and verify rate limits.
+- Login and phone-change forms use per-action nonces, validation and escaping; phone change requires fresh login (15 min) plus verification of the new number. Staff/admin accounts are excluded from OTP login and customer password login is blocked, while native admin/staff authentication stays unchanged.
+- Deterministic unit tests cover the above with stubs; they do not prove live provider delivery, actual WordPress/WooCommerce runtime behavior, or browser/device visuals.
+
 ## `Identity & access` release gate — acceptance evidence
 
-- Official Melipayamak API and sender-line contract reviewed and captured.
-- Credentials stored in staging secrets, never repository files.
-- Tests prove OTP expiry, one-time use, replay rejection, atomic concurrent consumption, brute-force limits, resend throttling, provider timeout/failure, enumeration resistance, and phone-change verification.
-- Session fixation, CSRF, capability, nonce, and account-recovery reviews pass.
-- Security review records the V6.6.1 deviation and residual risks.
-- Owner UAT passes on staging with evidence and rollback plan.
+- Official Melipayamak REST `SendOtp` endpoint and field names are transcribed in `MelipayamakProvider`; actual response/result behavior, sender-line contract and provider limits remain **UNKNOWN** until captured from an authorized staging account.
+- Credentials are read only from server-side constants; no credentials are committed. Actual staging secret provisioning remains **UNKNOWN**.
+- Deterministic tests cover OTP expiry, one-time use, replay rejection, atomic consume via option locks, brute-force limits, resend throttling, provider timeout/failure fail-closed behavior, enumeration resistance, phone-change verification, privilege isolation and native session/logout calls; live staging/concurrency verification remains **UNKNOWN**.
+- Source review and tests cover nonces, POST-only handlers, redirect validation, escaping and capability/role isolation; browser UAT and security review sign-off remain **UNKNOWN**.
+- V6.6.1 deviation and residual SMS risks are recorded here and in `SECURITY.md`; a support-assisted recovery process with identity checks/audit and owner UAT on staging remain **UNKNOWN**.
 
-Until all exit criteria pass, authentication remains unimplemented and production release is not approved.
+Until all exit criteria pass, the candidate must not be treated as production-verified and production release is not approved.

@@ -72,7 +72,12 @@ function bamero_price_currency_symbol( string $currency_symbol, string $currency
 		return $currency_symbol;
 	}
 
-	return esc_html__( 'ریال', 'bamero' );
+	// IRT is Toman: RialConverter multiplies IRT amounts by 10 to reach Rial, so
+	// a Toman amount must never wear the Rial word - otherwise the storefront
+	// understates the charged amount by 10×. IRR stays Rial.
+	return 'IRT' === strtoupper( trim( $currency ) )
+		? esc_html__( 'تومان', 'bamero' )
+		: esc_html__( 'ریال', 'bamero' );
 }
 add_filter( 'woocommerce_currency_symbol', 'bamero_price_currency_symbol', 10, 2 );
 

@@ -354,6 +354,100 @@ final class WpStubs {
 	/** @var list<array{0: string, 1: array<int, mixed>}> Capability checks made through current_user_can(). */
 	public static array $capability_checks = array();
 
+	/** @var array<string, list<string>> Extra capabilities granted to synthetic roles in user_can() tests. */
+	public static array $role_extra_caps = array();
+
+	/** @var array<int, \WP_User> WordPress users served by get_user_by()/get_users(). */
+	public static array $users = array();
+
+	/** @var array<int, array<string, mixed>> User meta served by get_user_meta(). */
+	public static array $user_meta = array();
+
+	/** @var int Next synthetic user ID. */
+	public static int $next_user_id = 100;
+
+	/** @var string Static salt returned by wp_salt(). */
+	public static string $salt = 'bamero-unit-test-auth-salt';
+
+	/** @var int Current WordPress user id served by get_current_user_id(). */
+	public static int $current_user_id = 0;
+
+	/** @var list<array{user_id: int, remember: bool, secure: bool|string, token: string}> Auth cookie calls. */
+	public static array $auth_cookies = array();
+
+	/** @var list<int> User IDs passed to wp_destroy_all_sessions(). */
+	public static array $destroyed_session_users = array();
+
+	/** @var list<int> User IDs logged out through wp_logout(). */
+	public static array $logged_out_users = array();
+
+	/** @var bool Return value of is_ssl(). */
+	public static bool $ssl = true;
+
+	/** @var string Referer returned by wp_get_referer() (empty string means false). */
+	public static string $referer = '';
+
+	/** @var string Base admin URL returned by admin_url(). */
+	public static string $admin_url = 'https://store.test/wp-admin/';
+
+	/** @var list<array{url: string, args: array<string, mixed>}> Outbound HTTP requests. */
+	public static array $http_requests = array();
+
+	/** @var array<string, array<string, mixed>|\WP_Error> Queued wp_remote_post() responses by URL. */
+	public static array $http_responses = array();
+
+	/** @var list<array{0: string, 1: string}> Capability checks made through user_can()/WP_User::has_cap(). */
+	public static array $user_can_checks = array();
+
+	/**
+	 * Build and register a synthetic WordPress user for unit tests.
+	 *
+	 * @param string              $login Login name.
+	 * @param list<string>        $roles Assigned roles.
+	 * @param array<string,mixed> $meta  User meta values.
+	 * @param string              $email Email address.
+	 * @return \WP_User
+	 */
+	public static function create_user( string $login, array $roles = array( 'customer' ), array $meta = array(), string $email = '' ): \WP_User {
+		$id                     = self::$next_user_id++;
+		$user                   = new \WP_User( $id, $login );
+		$user->user_email       = $email;
+		$user->roles            = $roles;
+		self::$users[ $id ]     = $user;
+		self::$user_meta[ $id ] = $meta;
+
+		return $user;
+	}
+
+	/**
+	 * Role capability model for the unit-test WordPress double.
+	 *
+	 * @param list<string> $roles      Roles assigned to a user.
+	 * @param string       $capability Capability name.
+	 * @return bool
+	 */
+	public static function role_has_cap( array $roles, string $capability ): bool {
+		if ( in_array( 'administrator', $roles, true ) ) {
+			return true;
+		}
+
+		if ( in_array( 'shop_manager', $roles, true ) ) {
+			return in_array( $capability, array( 'read', 'manage_woocommerce', 'edit_shop_orders', 'edit_posts', 'edit_users' ), true );
+		}
+
+		if ( in_array( 'editor', $roles, true ) || in_array( 'author', $roles, true ) || in_array( 'contributor', $roles, true ) ) {
+			return in_array( $capability, array( 'read', 'edit_posts' ), true );
+		}
+
+		foreach ( $roles as $role ) {
+			if ( in_array( $capability, self::$role_extra_caps[ $role ] ?? array(), true ) ) {
+				return true;
+			}
+		}
+
+		return 'read' === $capability;
+	}
+
 	public static function reset(): void {
 		self::$redirects                  = array();
 		self::$notices                    = array();
@@ -416,6 +510,21 @@ final class WpStubs {
 		self::$can_edit_posts             = false;
 		self::$can_edit_users             = false;
 		self::$capability_checks          = array();
+		self::$role_extra_caps            = array();
+		self::$users                      = array();
+		self::$user_meta                  = array();
+		self::$next_user_id               = 100;
+		self::$salt                       = 'bamero-unit-test-auth-salt';
+		self::$current_user_id            = 0;
+		self::$auth_cookies               = array();
+		self::$destroyed_session_users    = array();
+		self::$logged_out_users           = array();
+		self::$ssl                        = true;
+		self::$referer                    = '';
+		self::$admin_url                  = 'https://store.test/wp-admin/';
+		self::$http_requests              = array();
+		self::$http_responses             = array();
+		self::$user_can_checks            = array();
 	}
 
 	/**

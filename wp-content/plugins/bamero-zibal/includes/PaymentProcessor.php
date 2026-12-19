@@ -1,6 +1,6 @@
 <?php
 /**
- * Bamero — idempotent Zibal payment orchestrator.
+ * Bamero — idempotent, concurrency-safe Zibal payment orchestrator.
  *
  * @package Bamero\Zibal
  */
@@ -16,9 +16,22 @@ use Bamero\Commerce\RialConverter;
  *
  * Holds no WordPress and no database handle: every side effect goes through
  * OrderGatewayPort and AuditLogger, which is what makes the ordering rules
- * (M-04 already-paid refusal, H-01 trackId-before-paid) unit-testable.
+ * (M-04 already-paid refusal, H-01 trackId-before-paid, F-01 atomic
+ * initiation/callback locks and guarded state transitions) unit-testable.
  */
 final class PaymentProcessor {
+
+	/** Lock scope for start_payment(). */
+	private const SCOPE_INITIATION = 'payment_initiation';
+
+	/** Lock scope for handle_callback(). */
+	private const SCOPE_CALLBACK = 'callback';
+
+	/** Must exceed the 30-second cURL timeout with margin. */
+	private const INITIATION_LOCK_TTL = 45;
+
+	/** Must cover a bounded verify + inquiry pair (two 30-second calls). */
+	private const CALLBACK_LOCK_TTL = 75;
 
 	/**
 	 * Bind the gateway client, the order port and the audit sink.
@@ -37,6 +50,11 @@ final class PaymentProcessor {
 	/**
 	 * Initiate a Zibal payment for an order and return the gateway redirect URL.
 	 *
+	 * F-01: a single atomic order lock serializes initiation across requests,
+	 * so two concurrent checkout submissions can never both open a provider
+	 * transaction. A previously recorded trackId is reused without contacting
+	 * Zibal again, and trackId persistence is write-once.
+	 *
 	 * M-04: refuses an order that is already settled, so a replayed checkout
 	 * submission (double click, stale cart, crafted POST) can never ask Zibal
 	 * for a second amount against a paid order.
@@ -47,55 +65,94 @@ final class PaymentProcessor {
 	 * @return string Hosted payment URL to redirect the customer to.
 	 *
 	 * @throws \InvalidArgumentException On invalid amount, currency, or callback URL.
-	 * @throws \RuntimeException         When the order is already paid, or Zibal rejects the request.
+	 * @throws \RuntimeException         When the order is already paid, initiation is busy, or Zibal rejects the request.
 	 *
 	 * @phpcs:ignore Squiz.Commenting.FunctionCommentThrowTag.WrongNumber -- \InvalidArgumentException is thrown by RialConverter::to_rial() and ZibalClient::request_transaction(), never literally here, so the sniff counts one thrown class against two tags. The tag stays because it is part of this method's contract to its caller.
 	 */
 	public function start_payment( int $order_id, string $callback_url ): string {
-		$order = $this->orders->get_order_summary( $order_id );
-
-		if ( $order['paid'] ) {
+		$lock = $this->orders->acquire_lock( $order_id, self::SCOPE_INITIATION, self::INITIATION_LOCK_TTL );
+		if ( null === $lock ) {
 			$this->audit->log(
 				'warning',
-				'Refused to start a payment for an order that is already paid',
+				'Refused to start a payment: initiation already in progress',
 				array( 'order_id' => $order_id )
 			);
 
-			throw new \RuntimeException( sprintf( 'Order #%d is already paid', $order_id ) );
+			throw new \RuntimeException( sprintf( 'Payment initiation already in progress for order #%d', $order_id ) );
 		}
 
-		$amount_rial = RialConverter::to_rial( $order['amount'], $order['currency'] );
+		try {
+			$order = $this->orders->get_order_summary( $order_id );
 
-		$response = $this->client->request_transaction(
-			$amount_rial,
-			$callback_url,
-			(string) $order_id,
-			sprintf( 'Bamero Order #%d', $order_id ),
-			$order['customer_mobile']
-		);
+			if ( $order['paid'] ) {
+				$this->audit->log(
+					'warning',
+					'Refused to start a payment for an order that is already paid',
+					array( 'order_id' => $order_id )
+				);
 
-		$result   = ZibalClient::response_int( $response, 'result' );
-		$track_id = ZibalClient::response_int( $response, 'trackId' );
+				throw new \RuntimeException( sprintf( 'Order #%d is already paid', $order_id ) );
+			}
 
-		if ( ZibalClient::RESULT_OK !== $result || null === $track_id || $track_id <= 0 ) {
-			throw new \RuntimeException(
-				sprintf( 'Zibal request failed with result %s', null === $result ? 'unknown' : (string) $result )
+			if ( null !== $order['track_id'] ) {
+				$this->audit->log(
+					'info',
+					'Reused existing Zibal transaction for order',
+					array(
+						'order_id' => $order_id,
+						'track_id' => $order['track_id'],
+					)
+				);
+
+				return $this->client->start_url( $order['track_id'] );
+			}
+
+			$amount_rial = RialConverter::to_rial( $order['amount'], $order['currency'] );
+
+			$response = $this->client->request_transaction(
+				$amount_rial,
+				$callback_url,
+				(string) $order_id,
+				sprintf( 'Bamero Order #%d', $order_id ),
+				$order['customer_mobile']
 			);
-		}
 
-		$this->orders->save_track_id( $order_id, $track_id );
+			$result   = ZibalClient::response_int( $response, 'result' );
+			$track_id = ZibalClient::response_int( $response, 'trackId' );
 
-		$this->audit->log(
-			'info',
-			'Zibal transaction requested',
-			array(
-				'order_id'    => $order_id,
-				'amount_rial' => $amount_rial,
-				'track_id'    => $track_id,
-			)
-		);
+			if ( ZibalClient::RESULT_OK !== $result || null === $track_id || $track_id <= 0 ) {
+				throw new \RuntimeException(
+					sprintf( 'Zibal request failed with result %s', null === $result ? 'unknown' : (string) $result )
+				);
+			}
 
-		return $this->client->start_url( $track_id );
+			if ( ! $this->orders->save_track_id( $order_id, $track_id ) ) {
+				$this->audit->log(
+					'error',
+					'Refused to overwrite an existing Zibal trackId',
+					array(
+						'order_id' => $order_id,
+						'track_id' => $track_id,
+					)
+				);
+
+				throw new \RuntimeException( sprintf( 'Order #%d already has a different Zibal trackId', $order_id ) );
+			}
+
+			$this->audit->log(
+				'info',
+				'Zibal transaction requested',
+				array(
+					'order_id'    => $order_id,
+					'amount_rial' => $amount_rial,
+					'track_id'    => $track_id,
+				)
+			);
+
+			return $this->client->start_url( $track_id );
+		} finally {
+			$this->orders->release_lock( $order_id, self::SCOPE_INITIATION, $lock );
+		}//end try
 	}
 
 	/**
@@ -110,21 +167,15 @@ final class PaymentProcessor {
 	 * idempotent replay one, so a legitimate repeat callback (same order,
 	 * same trackId) still short-circuits without re-verifying.
 	 *
+	 * F-01: unpaid callbacks serialize on a per-order atomic lock, re-read the
+	 * order under that lock, and use guarded paid/failed transitions. A
+	 * concurrent duplicate does no provider call and cannot regress a paid
+	 * order to failed.
+	 *
 	 * Amount reconciliation: a successful verify marks the order paid ONLY
 	 * when the amount Zibal settled equals the order total converted to Rial
-	 * exactly as start_payment() converted it. This mirrors Zibal's official
-	 * WooCommerce plugin, which completes a payment only on
-	 * `result === 100 && amounts_equal( amount, Amount )`
-	 * (docs/ZIBAL-RESEARCH.md):
-	 *
-	 * - settled amount present and equal  -> mark_paid().
-	 * - settled amount present and differs -> mark_failed() + "error" audit.
-	 * - settled amount absent (a `201 already verified` answer may carry
-	 *   none) -> fall back to `/v1/inquiry`, decided ONLY by `status` per
-	 *   AGENTS.md §4, and reconcile its `amount` the same way. When that
-	 *   cannot prove the amount either, the order is left untouched for
-	 *   manual reconciliation: a concurrent callback that already marked it
-	 *   paid must never be overwritten with "failed".
+	 * exactly as start_payment() converted it. A provider response that
+	 * carries an orderId must match the order being settled.
 	 *
 	 * @param int $order_id WooCommerce order ID the callback names.
 	 * @param int $track_id trackId Zibal echoed back for that order.
@@ -138,20 +189,7 @@ final class PaymentProcessor {
 	 */
 	public function handle_callback( int $order_id, int $track_id ): bool {
 		$order = $this->orders->get_order_summary( $order_id );
-
-		if ( null === $order['track_id'] || $order['track_id'] !== $track_id ) {
-			$this->audit->log(
-				'warning',
-				'Zibal callback rejected: trackId does not match order',
-				array(
-					'order_id' => $order_id,
-					'track_id' => $track_id,
-					'paid'     => $order['paid'],
-				)
-			);
-
-			throw new \InvalidArgumentException( 'trackId does not match order' );
-		}
+		$this->assert_track_id_matches( $order_id, $track_id, $order );
 
 		if ( $order['paid'] ) {
 			$this->audit->log(
@@ -166,31 +204,99 @@ final class PaymentProcessor {
 			return true;
 		}
 
-		$response = $this->client->verify( $track_id );
+		$lock = $this->orders->acquire_lock( $order_id, self::SCOPE_CALLBACK, self::CALLBACK_LOCK_TTL );
+		if ( null === $lock ) {
+			$current = $this->orders->get_order_summary( $order_id );
 
-		if ( ZibalClient::verify_succeeded( $response ) ) {
-			return $this->settle_verified_payment( $order_id, $track_id, $order, $response );
-		}
+			if ( $current['paid'] && $current['track_id'] === $track_id ) {
+				$this->audit->log(
+					'info',
+					'Zibal callback replayed for an already-paid order',
+					array(
+						'order_id' => $order_id,
+						'track_id' => $track_id,
+					)
+				);
 
-		$result = ZibalClient::response_int( $response, 'result' );
-		$this->orders->mark_failed(
-			$order_id,
-			sprintf( 'Zibal verify failed (result: %s)', null === $result ? 'unknown' : (string) $result )
-		);
+				return true;
+			}
 
-		$this->audit->log(
-			'warning',
-			'Zibal verify failed; order marked failed',
-			array(
-				'order_id' => $order_id,
-				'track_id' => $track_id,
-				'result'   => $result,
-			)
-		);
+			$this->audit->log(
+				'warning',
+				'Zibal callback skipped: another callback is already being processed',
+				array(
+					'order_id' => $order_id,
+					'track_id' => $track_id,
+				)
+			);
 
-		return false;
+			return false;
+		}//end if
+
+		try {
+			// Re-read under the lock: another request may have settled the
+			// order between the first read and lock acquisition.
+			$order = $this->orders->get_order_summary( $order_id );
+			$this->assert_track_id_matches( $order_id, $track_id, $order );
+
+			if ( $order['paid'] ) {
+				$this->audit->log(
+					'info',
+					'Zibal callback replayed for an already-paid order',
+					array(
+						'order_id' => $order_id,
+						'track_id' => $track_id,
+					)
+				);
+
+				return true;
+			}
+
+			$response = $this->client->verify( $track_id );
+
+			if ( ! $this->provider_order_matches( $response, $order_id ) ) {
+				$this->refuse_mismatched_provider_order( $order_id, $track_id, 'verify' );
+
+				return false;
+			}
+
+			if ( ZibalClient::verify_succeeded( $response ) ) {
+				return $this->settle_verified_payment( $order_id, $track_id, $order, $response );
+			}
+
+			$result = ZibalClient::response_int( $response, 'result' );
+			$reason = sprintf( 'Zibal verify failed (result: %s)', null === $result ? 'unknown' : (string) $result );
+			$marked = $this->orders->mark_failed( $order_id, $reason );
+
+			if ( ! $marked ) {
+				$this->audit->log(
+					'warning',
+					'Zibal verify failed but the order is already paid; left untouched',
+					array(
+						'order_id' => $order_id,
+						'track_id' => $track_id,
+						'result'   => $result,
+					)
+				);
+
+				return true;
+			}
+
+			$this->audit->log(
+				'warning',
+				'Zibal verify failed; order marked failed',
+				array(
+					'order_id' => $order_id,
+					'track_id' => $track_id,
+					'result'   => $result,
+				)
+			);
+
+			return false;
+		} finally {
+			$this->orders->release_lock( $order_id, self::SCOPE_CALLBACK, $lock );
+		}//end try
 	}
-
 
 	/**
 	 * Settle a verify that Zibal reported successful: reconcile the settled
@@ -215,6 +321,12 @@ final class PaymentProcessor {
 		if ( null === $settled_rial ) {
 			$inquiry = $this->client->inquiry( $track_id );
 
+			if ( ! $this->provider_order_matches( $inquiry, $order_id ) ) {
+				$this->refuse_mismatched_provider_order( $order_id, $track_id, 'inquiry' );
+
+				return false;
+			}
+
 			if ( ZibalClient::inquiry_is_paid( $inquiry ) ) {
 				$settled_rial = self::settled_amount( $inquiry );
 			}
@@ -235,10 +347,25 @@ final class PaymentProcessor {
 		}
 
 		if ( $settled_rial !== $expected_rial ) {
-			$this->orders->mark_failed(
+			$marked = $this->orders->mark_failed(
 				$order_id,
 				sprintf( 'Zibal amount mismatch (expected %d Rial, settled %d Rial)', $expected_rial, $settled_rial )
 			);
+
+			if ( ! $marked ) {
+				$this->audit->log(
+					'warning',
+					'Zibal amount mismatch but the order is already paid; left untouched',
+					array(
+						'order_id'      => $order_id,
+						'track_id'      => $track_id,
+						'expected_rial' => $expected_rial,
+						'settled_rial'  => $settled_rial,
+					)
+				);
+
+				return true;
+			}
 
 			$this->audit->log(
 				'error',
@@ -252,7 +379,7 @@ final class PaymentProcessor {
 			);
 
 			return false;
-		}
+		}//end if
 
 		$ref_number = ZibalClient::response_int( $response, 'refNumber' );
 		$this->orders->mark_paid( $order_id, null !== $ref_number ? (string) $ref_number : (string) $track_id );
@@ -268,6 +395,93 @@ final class PaymentProcessor {
 		);
 
 		return true;
+	}
+
+	/**
+	 * Reject a callback whose echoed trackId does not match the stored one.
+	 *
+	 * @param int                                                                                                        $order_id WooCommerce order ID.
+	 * @param int                                                                                                        $track_id Callback trackId.
+	 * @param array{amount: int|float|string, currency: string, paid: bool, track_id: int|null, customer_mobile: string} $order    Order summary.
+	 *
+	 * @return void
+	 *
+	 * @throws \InvalidArgumentException Always, after logging the audit warning.
+	 */
+	private function assert_track_id_matches( int $order_id, int $track_id, array $order ): void {
+		if ( null !== $order['track_id'] && $order['track_id'] === $track_id ) {
+			return;
+		}
+
+		$this->audit->log(
+			'warning',
+			'Zibal callback rejected: trackId does not match order',
+			array(
+				'order_id' => $order_id,
+				'track_id' => $track_id,
+				'paid'     => $order['paid'],
+			)
+		);
+
+		throw new \InvalidArgumentException( 'trackId does not match order' );
+	}
+
+	/**
+	 * Reject a provider response that explicitly names a different order.
+	 *
+	 * Zibal's verify/inquiry payload may omit orderId; absence is not a
+	 * mismatch. When it IS present it must bind to this exact order. A
+	 * mismatch is marked failed through the guarded transition (never
+	 * overwriting a paid order) and audited.
+	 *
+	 * @param int    $order_id WooCommerce order ID.
+	 * @param int    $track_id Zibal trackId.
+	 * @param string $source   Provider call name: verify or inquiry.
+	 *
+	 * @return void
+	 */
+	private function refuse_mismatched_provider_order( int $order_id, int $track_id, string $source ): void {
+		$marked = $this->orders->mark_failed(
+			$order_id,
+			sprintf( 'Zibal %s response order mismatch', $source )
+		);
+
+		$this->audit->log(
+			'error',
+			'Zibal provider response order mismatch; order marked failed',
+			array(
+				'order_id' => $order_id,
+				'track_id' => $track_id,
+				'source'   => $source,
+				'marked'   => $marked,
+			)
+		);
+	}
+
+	/**
+	 * Whether a provider response proves it belongs to this order.
+	 *
+	 * @param array<string, mixed> $response Raw provider verify/inquiry response.
+	 * @param int                  $order_id WooCommerce order ID.
+	 *
+	 * @return bool True when orderId is absent/empty or equals this order.
+	 */
+	private function provider_order_matches( array $response, int $order_id ): bool {
+		if ( ! array_key_exists( 'orderId', $response ) || null === $response['orderId'] || '' === $response['orderId'] ) {
+			return true;
+		}
+
+		$provider_order = $response['orderId'];
+
+		if ( is_int( $provider_order ) ) {
+			return $provider_order === $order_id;
+		}
+
+		if ( is_string( $provider_order ) ) {
+			return trim( $provider_order ) === (string) $order_id;
+		}
+
+		return false;
 	}
 
 	/**

@@ -56,6 +56,7 @@ auth.json
 /wp-content/plugins/*
 !/wp-content/plugins/bamero-commerce/
 !/wp-content/plugins/bamero-zibal/
+!/wp-content/plugins/bamero-auth/
 /wp-content/themes/*
 !/wp-content/themes/bamero/
 !/wp-content/themes/bamero-child/

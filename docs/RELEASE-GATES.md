@@ -1,6 +1,6 @@
 # BAMERO — Release Readiness & Acceptance Criteria
 
-Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-044** (2026-12-17), covering independent security/code re-review of PR #83 at `40ef743`, final local gates and seven green CI jobs with 96.15% line coverage; browser-flow evidence T-042/T-043 applies to deployed test-host commit `9ac25ad`, and exact-head live browser verification remains UNKNOWN. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
+Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-045** (2026-12-18), covering local gate verification of branch `feat/release-finalization-otp-payment` at `169523f3` (full unit suite 413 tests/4825 assertions, PHPCS 89 files, PHPStan L6, PHP lint, JS tests 6/6, composer validate/audit, `git diff --check`); browser-flow evidence T-042/T-043 applies to deployed test-host commit `9ac25ad`, and exact-head live browser verification remains UNKNOWN. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
 
 Authority: `AGENTS.md` (its own `Version:` header is the source of truth for the
 current revision); security-reporting policy: `SECURITY.md`.
@@ -15,7 +15,7 @@ current revision); security-reporting policy: `SECURITY.md`.
 | **ADR-002** | Custom Zibal REST v1 integration; verify outcome uses `result`; inquiry payment state uses `status`; inquiry `result: 100` is not payment success | **ACCEPTED / LOCKED** | `AGENTS.md`, `docs/ZIBAL-RESEARCH.md` |
 | **ADR-003** | WordPress block theme + child theme with RTL requirements | **ACCEPTED / LOCKED** | `AGENTS.md` |
 | **ADR-004** | PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11.x | **ACCEPTED / LOCKED** | `AGENTS.md`, `composer.json`, `phpstan.neon`, `phpunit.xml.dist` |
-| **ADR-005** | Customer authentication uses SMS OTP via Melipayamak only; alternate delivery factors excluded; security deviation is explicit | **OWNER-APPROVED; IMPLEMENTATION PENDING** | `docs/ADR-005-AUTHENTICATION.md`, `SECURITY.md` |
+| **ADR-005** | Customer authentication uses SMS OTP via Melipayamak only; alternate delivery factors excluded; security deviation is explicit | **OWNER-APPROVED; CANDIDATE IMPLEMENTED; STAGING VERIFICATION PENDING** | `docs/ADR-005-AUTHENTICATION.md`, `SECURITY.md` |
 
 An ADR is changed only through an explicit owner-approved decision. Release
 readiness is evaluated against the features in the candidate, not by requiring
@@ -140,7 +140,7 @@ Do not mint retroactive backlog IDs (the `C-12` mistake).
 - **L-12** — Parent `style.css` has no CSS (expected for a block theme; not a defect).
 - **C-10** — Integration-suite runs and local WordPress/WooCommerce runtime checks exist (`docs/TEST-EVIDENCE.md`); missing evidence is staging/production runtime verification (live URL, HPOS, browser UAT).
 - **C-11 (remainder)** — Monitoring/alerting and executed backup→restore drill open; need a runtime.
-- **ADR-005** — SMS OTP via Melipayamak approved; implementation and provider staging pending.
+- **ADR-005** — SMS OTP via Melipayamak approved; candidate `bamero-auth` implementation and deterministic unit tests exist in the release-finalization branch, but staging/provider/browser verification and owner UAT are pending.
 
 ### UNKNOWN
 

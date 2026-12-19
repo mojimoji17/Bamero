@@ -172,12 +172,16 @@ final class StorefrontIntegration {
 		$source_str    = self::escape_html( $source );
 		$source_suffix = preg_match( '/[.!?؟…]$/u', $source ) ? '' : '.';
 
+		$id       = wp_unique_id( 'bamero-coverage-' );
+		$input_id = esc_attr( $id . '-surface-area' );
+		$note_id  = esc_attr( $id . '-coverage-note' );
+
 		return '<div class="bamero-coverage-estimator" dir="rtl" data-coverage="' . $cov_str . '" data-package="' . $pkg_str . '" data-unit="' . $unit_attr . '">'
 			. '<h3 class="bamero-coverage-title">محاسبه‌گر پوشش‌دهی</h3>'
-			. '<label class="bamero-coverage-label" for="bamero-surface-area">متراژ سطح (متر مربع):</label>'
-			. '<input id="bamero-surface-area" class="bamero-coverage-input" type="number" min="0.1" step="0.1" inputmode="decimal" aria-describedby="bamero-coverage-note" />'
+			. '<label class="bamero-coverage-label" for="' . $input_id . '">متراژ سطح (متر مربع):</label>'
+			. '<input id="' . $input_id . '" class="bamero-coverage-input" type="number" min="0.1" step="0.1" inputmode="decimal" aria-describedby=' . $note_id . '" />'
 			. '<p class="bamero-coverage-result" aria-live="polite" aria-atomic="true"></p>'
-			. '<p id="bamero-coverage-note" class="bamero-coverage-note">مقدار پوشش بر اساس منبع ثبت‌شده: ' . $source_str . $source_suffix . '</p>'
+			. '<p id="' . $note_id . '" class="bamero-coverage-note">مقدار پوشش بر اساس منبع ثبت‌شده: ' . $source_str . $source_suffix . '</p>'
 			. '<p class="bamero-coverage-note">مقدار واقعی مصرف بسته به جنس سطح، تعداد لایه‌ها و شرایط اجرا متفاوت است.</p>'
 			. '</div>';
 	}

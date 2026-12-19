@@ -20,10 +20,10 @@ CI: 7 GitHub Actions jobs — lint, phpcs, phpstan(L6), phpunit,
 composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.com/mojimoji17/Bamero/actions).
 
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
-- Decision: customer login and registration will use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
-- Status: **not implemented**; this repository has no customer-authentication plugin or SMS OTP endpoint.
+- Decision: customer login and registration use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
+- Status: **candidate implemented** in `wp-content/plugins/bamero-auth/` with deterministic unit tests; not merged or deployed. Live WordPress/WooCommerce behavior, Melipayamak sender/credentials/delivery, staging verification and owner UAT remain **UNKNOWN**.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
-- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; Authentication implementation and verification remain open.
+- See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; staging verification, provider account setup and production approval remain open.
 
 ## Standards audit
 - Current source-based standards, security, accessibility, responsive and release-gap review: [docs/STANDARDS-AND-COVERAGE-AUDIT.md](docs/STANDARDS-AND-COVERAGE-AUDIT.md).
@@ -66,7 +66,7 @@ composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.c
 ## Deployment Gate
 Before production:
 [ ] Staging URL tested with real Zibal sandbox transaction
-[ ] If future `bamero-auth` is included: SMS OTP race test passed (two parallel requests, exactly one succeeds)
+[ ] Before deploying `bamero-auth`: staging SMS OTP race test passed (two parallel requests, exactly one succeeds); deterministic local unit tests are not live staging evidence
 [ ] HPOS sync status = "No pending orders"
 [ ] DISALLOW_FILE_EDIT = true in wp-config.php
 [ ] PHP execution blocked in /wp-content/uploads/

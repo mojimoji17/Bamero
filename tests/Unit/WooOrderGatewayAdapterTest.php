@@ -261,4 +261,260 @@ final class WooOrderGatewayAdapterTest extends TestCase {
 		$this->assertSame( array(), WpStubs::$saves, 'A rejected write must not report a save.' );
 		$this->assertSame( array(), WpStubs::$orders, 'A rejected write must not create an order.' );
 	}
+
+	/**
+	 * F-01: option-backed lock is exclusive per order/scope and release is
+	 * ownership-checked.
+	 */
+	public function test_acquire_lock_is_exclusive_and_only_owner_releases(): void {
+		$adapter = new WooOrderGatewayAdapter();
+
+		$token = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+		$this->assertIsString( $token );
+		$this->assertNotSame( '', $token );
+		$this->assertNull( $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 ) );
+
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', 'not-the-token' );
+		$this->assertNull( $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 ), 'A wrong token must not release the lock.' );
+
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', (string) $token );
+		$next = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+		$this->assertIsString( $next );
+		$this->assertNotSame( $token, $next );
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', $next );
+	}
+
+	/**
+	 * F-01: stale locks are reclaimed atomically through add_option() and
+	 * invalid lock arguments are refused.
+	 */
+	public function test_acquire_lock_reclaims_expired_lock_and_validates_arguments(): void {
+		$adapter = new WooOrderGatewayAdapter();
+		$option  = 'bamero_zibal_lock_' . self::ORDER_ID . '_payment_initiation';
+
+		WpStubs::$options[ $option ] = array(
+			'token'   => 'stale-token',
+			'expires' => time() - 5,
+		);
+
+		$token = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+		$this->assertIsString( $token );
+		$this->assertNotSame( 'stale-token', $token );
+		$this->assertIsArray( WpStubs::$options[ $option ] );
+		$this->assertSame( $token, WpStubs::$options[ $option ]['token'] );
+		$this->assertGreaterThan( time(), WpStubs::$options[ $option ]['expires'] );
+		$this->assertNull( $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 ) );
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', $token );
+
+		$invalid = array(
+			array( 0, 'payment_initiation', 45 ),
+			array( self::ORDER_ID, 'Payment_Initiation', 45 ),
+			array( self::ORDER_ID, '1invalid', 45 ),
+			array( self::ORDER_ID, 'payment_initiation', 0 ),
+		);
+		foreach ( $invalid as $args ) {
+			try {
+				$adapter->acquire_lock( $args[0], $args[1], $args[2] );
+				$this->fail( 'Expected InvalidArgumentException for lock args ' . implode( '/', $args ) );
+			} catch ( \InvalidArgumentException $e ) {
+				$this->assertStringContainsString( 'Invalid lock arguments', $e->getMessage() );
+			}
+		}
+
+		$held = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+		$this->assertIsString( $held );
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', '' );
+		$adapter->release_lock( self::ORDER_ID, 'Bad Scope', $held );
+		$this->assertNull( $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 ) );
+		$adapter->release_lock( self::ORDER_ID, 'payment_initiation', $held );
+	}
+
+	/**
+	 * F-01: an expired-lock reclaimer that loses the race must not delete or
+	 * overwrite the winning owner's freshly installed lock.
+	 */
+	public function test_stale_lock_reclaim_race_keeps_the_winner_lock(): void {
+		$adapter = new WooOrderGatewayAdapter();
+		$option  = 'bamero_zibal_lock_' . self::ORDER_ID . '_payment_initiation';
+		$stale   = array(
+			'token'   => 'stale-token',
+			'expires' => time() - 5,
+		);
+		$winner  = array(
+			'token'   => 'winner-token',
+			'expires' => time() + 45,
+		);
+
+		WpStubs::$options[ $option ] = $stale;
+
+		// Simulate a faster reclaimer installing a valid lock after this caller
+		// observed the expired value and before its conditional DELETE runs.
+		$original = $GLOBALS['wpdb'];
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Failure-injection test double intentionally replaces wpdb to simulate a conflicting lock delete.
+		$GLOBALS['wpdb'] = new class( $option, $winner ) extends \wpdb {
+
+			/** @var string Option being reclaimed. */
+			private string $target_option;
+
+			/** @var array{token: string, expires: int} Replacement lock installed by the winner. */
+			private array $winner_lock;
+
+			/**
+			 * @param string                         $target_option Target option.
+			 * @param array{token: string, expires: int} $winner_lock   Winner lock.
+			 */
+			public function __construct( string $target_option, array $winner_lock ) {
+				$this->target_option = $target_option;
+				$this->winner_lock   = $winner_lock;
+			}
+
+			/**
+			 * Simulate winner reclaim and delegate conditional delete to the double.
+			 *
+			 * @param mixed $query Prepared conditional DELETE.
+			 */
+			public function query( mixed $query ): int {
+				WpStubs::$options[ $this->target_option ] = $this->winner_lock;
+
+				if ( ! is_string( $query ) ) {
+					return 0;
+				}
+
+				$result = parent::query( $query );
+
+				return is_int( $result ) ? $result : 0;
+			}
+		};
+
+		try {
+			$token = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+
+			$this->assertNull( $token, 'Losing the expired-lock reclaim race must not grant ownership.' );
+			$this->assertSame( $winner, WpStubs::$options[ $option ], 'The winning lock must remain untouched.' );
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the original global test double after the simulated race.
+			$GLOBALS['wpdb'] = $original;
+		}
+	}
+
+	/**
+	 * F-01: an old owner releasing after its lock expired must not delete a
+	 * replacement lock installed between the ownership read and DELETE.
+	 */
+	public function test_stale_owner_release_race_keeps_the_new_owner_lock(): void {
+		$adapter = new WooOrderGatewayAdapter();
+		$option  = 'bamero_zibal_lock_' . self::ORDER_ID . '_payment_initiation';
+		$token   = $adapter->acquire_lock( self::ORDER_ID, 'payment_initiation', 45 );
+		$this->assertIsString( $token );
+
+		$replacement = array(
+			'token'   => 'new-owner-token',
+			'expires' => time() + 45,
+		);
+
+		$original = $GLOBALS['wpdb'];
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Failure-injection test double intentionally replaces wpdb to simulate a conflicting lock delete.
+		$GLOBALS['wpdb'] = new class( $option, $replacement ) extends \wpdb {
+
+			/** @var string Option being released. */
+			private string $target_option;
+
+			/** @var array{token: string, expires: int} Replacement lock installed by a new owner. */
+			private array $replacement_lock;
+
+			/**
+			 * @param string                             $target_option      Target option.
+			 * @param array{token: string, expires: int} $replacement_lock  Replacement lock.
+			 */
+			public function __construct( string $target_option, array $replacement_lock ) {
+				$this->target_option    = $target_option;
+				$this->replacement_lock = $replacement_lock;
+			}
+
+			/**
+			 * Simulate a new owner reclaiming after get_option() and before DELETE.
+			 *
+			 * @param mixed $query Prepared conditional DELETE.
+			 */
+			public function query( mixed $query ): int {
+				WpStubs::$options[ $this->target_option ] = $this->replacement_lock;
+
+				if ( ! is_string( $query ) ) {
+					return 0;
+				}
+
+				$result = parent::query( $query );
+
+				return is_int( $result ) ? $result : 0;
+			}
+		};
+
+		try {
+			$adapter->release_lock( self::ORDER_ID, 'payment_initiation', $token );
+
+			$this->assertSame( $replacement, WpStubs::$options[ $option ], 'A stale owner release must not delete the new owner lock.' );
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the original global test double after the simulated race.
+			$GLOBALS['wpdb'] = $original;
+		}
+	}
+
+	/**
+	 * F-01: save_track_id() stores once, is idempotent for the same id and
+	 * refuses to overwrite a different id.
+	 */
+	public function test_save_track_id_is_write_once_and_rejects_a_different_value(): void {
+		$order   = $this->register_order();
+		$adapter = new WooOrderGatewayAdapter();
+
+		$this->assertTrue( $adapter->save_track_id( self::ORDER_ID, 4949329093 ) );
+		$this->assertSame( '4949329093', $order->get_meta( WooOrderGatewayAdapter::META_TRACK_ID, true ) );
+		$this->assertSame( array( self::ORDER_ID ), WpStubs::$saves );
+
+		$this->assertTrue( $adapter->save_track_id( self::ORDER_ID, 4949329093 ) );
+		$this->assertSame( array( self::ORDER_ID ), WpStubs::$saves, 'Idempotent save must not call save() again.' );
+
+		$this->assertFalse( $adapter->save_track_id( self::ORDER_ID, 1111111111 ) );
+		$this->assertSame( '4949329093', $order->get_meta( WooOrderGatewayAdapter::META_TRACK_ID, true ) );
+		$this->assertSame( array( self::ORDER_ID ), WpStubs::$saves );
+
+		try {
+			$adapter->save_track_id( self::ORDER_ID, 0 );
+			$this->fail( 'Expected InvalidArgumentException for non-positive trackId.' );
+		} catch ( \InvalidArgumentException $e ) {
+			$this->assertStringContainsString( 'positive', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * F-01: mark_paid() is idempotent and never replaces the first gateway
+	 * reference or reruns payment_complete().
+	 */
+	public function test_mark_paid_is_idempotent_and_preserves_the_first_reference(): void {
+		$order   = $this->register_order();
+		$adapter = new WooOrderGatewayAdapter();
+
+		$this->assertTrue( $adapter->mark_paid( self::ORDER_ID, 'ref-first' ) );
+		$this->assertTrue( $order->is_paid() );
+		$this->assertSame( 'ref-first', $order->get_transaction_id() );
+
+		$this->assertTrue( $adapter->mark_paid( self::ORDER_ID, 'ref-second' ) );
+
+		$this->assertSame( 'ref-first', $order->get_transaction_id(), 'A duplicate paid transition must not replace the reference.' );
+	}
+
+	/**
+	 * F-01: mark_failed() refuses to regress an already-paid order.
+	 */
+	public function test_mark_failed_refuses_an_already_paid_order(): void {
+		$order   = $this->register_order();
+		$adapter = new WooOrderGatewayAdapter();
+
+		$adapter->mark_paid( self::ORDER_ID, 'ref-paid' );
+
+		$this->assertFalse( $adapter->mark_failed( self::ORDER_ID, 'late failure' ) );
+		$this->assertSame( 'completed', $order->get_status() );
+		$this->assertTrue( $order->is_paid() );
+		$this->assertSame( array(), WpStubs::$status_notes );
+	}
 }

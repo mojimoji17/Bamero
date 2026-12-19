@@ -743,4 +743,72 @@ final class ZibalGatewayTest extends TestCase {
 		$this->assertCount( 1, WpStubs::$notices );
 		$this->assertStringStartsWith( 'error|', WpStubs::$notices[0] );
 	}
+
+	/**
+	 * F-02: a transport failure while starting a payment must be audited,
+	 * not swallowed silently. The customer still sees a generic failure.
+	 *
+	 * Input:    unpaid order; /v1/request has no queued response (throws)
+	 * Action:   process_payment( 42 )
+	 * Expected: failure, zero redirect, one error audit record naming the
+	 *           exception class only.
+	 */
+	public function test_process_payment_audits_a_transport_failure_instead_of_swallowing_it(): void {
+		$audit = new SpyAuditLogger();
+		// No queued response => FakeTransport throws TransportException.
+		$transport = new FakeTransport();
+		$this->register_order( false );
+
+		$result = $this->gateway( $transport, $audit )->process_payment( self::ORDER_ID );
+
+		$this->assertSame( 'failure', $result['result'] );
+		$this->assertArrayNotHasKey( 'redirect', $result );
+		$this->assertSame(
+			1,
+			$audit->count_for( 'Zibal payment initiation failed; no transaction was started' ),
+			'F-02 REGRESSION: initiation failures must be audited.'
+		);
+		$this->assertSame(
+			'Bamero\\Zibal\\TransportException',
+			$audit->context_for( 'Zibal payment initiation failed; no transaction was started', 'exception' ),
+			'The audit record must name the exception class, not the message.'
+		);
+	}
+
+	/**
+	 * F-02: a callback handler failure must be audited and treated as not
+	 * verified, never silently swallowed into a blank result.
+	 *
+	 * Input:    unpaid order with a matching stored trackId; /v1/verify
+	 *           has no queued response (throws)
+	 * Action:   handle_wc_callback()
+	 * Expected: checkout redirect, one error audit record.
+	 */
+	public function test_handle_wc_callback_audits_a_handler_failure_instead_of_swallowing_it(): void {
+		$audit     = new SpyAuditLogger();
+		$transport = new FakeTransport(); // /v1/verify has no queued response => throws
+		$gateway   = $this->gateway( $transport, $audit );
+		$this->register_order( false, self::TRACK_ID );
+
+		$_GET['order_id'] = (string) self::ORDER_ID;
+		$_GET['trackId']  = (string) self::TRACK_ID;
+
+		try {
+			$gateway->handle_wc_callback();
+			$this->fail( 'Expected a redirect out of handle_wc_callback().' );
+		} catch ( \Bamero\Tests\Support\SimulatedExit ) {
+			$this->addToAssertionCount( 1 );
+		}
+
+		$this->assertSame(
+			1,
+			$audit->count_for( 'Zibal callback handler failed; callback treated as not verified' ),
+			'F-02 REGRESSION: callback handler failures must be audited.'
+		);
+		$this->assertSame(
+			'Bamero\\Zibal\\TransportException',
+			$audit->context_for( 'Zibal callback handler failed; callback treated as not verified', 'exception' ),
+			'The audit record must name the exception class, not the message.'
+		);
+	}
 }

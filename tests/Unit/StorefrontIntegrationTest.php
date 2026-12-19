@@ -73,6 +73,36 @@ final class StorefrontIntegrationTest extends TestCase {
 		$this->assertSame( '', StorefrontIntegration::build_coverage_calculator_html( INF, 4.0, 'L', 'source' ) );
 	}
 
+	/**
+	 * F-04 regression: every rendered coverage calculator must carry unique IDs
+	 * so multiple estimators on one page (loop, quick view) never collide and
+	 * the label/input/note association stays intact.
+	 */
+	public function test_build_coverage_calculator_html_renders_unique_ids_per_instance(): void {
+		$first  = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', 'Source one.' );
+		$second = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'kg', 'Source two.' );
+
+		$this->assertNotSame( $first, $second, 'Two renders must not produce identical markup.' );
+
+		preg_match_all( '/id="([^"]+)"/', $first, $first_ids );
+		preg_match_all( '/id="([^"]+)"/', $second, $second_ids );
+
+		$all_first  = array_unique( $first_ids[1] );
+		$all_second = array_unique( $second_ids[1] );
+
+		$this->assertCount( count( $all_first ), $all_first, 'Within one render every id must be unique.' );
+		$this->assertCount( count( $all_second ), $all_second, 'Within one render every id must be unique.' );
+		$this->assertEmpty( array_intersect( $all_first, $all_second ), 'Ids must not collide across two calculator instances.' );
+
+		// Each instance associates its label, input and note through matching ids.
+		foreach ( array( $first, $second ) as $html ) {
+			preg_match( '/for="([^"]+)"/', $html, $for );
+			preg_match_all( '/id="([^"]+)"/', $html, $ids, PREG_SET_ORDER );
+			$id_values = array_column( $ids, 1 );
+			$this->assertContains( $for[1] ?? '', $id_values, 'The label must reference the input id.' );
+			$this->assertStringContainsString( 'aria-describedby=', $html, 'The input must reference the note id.' );
+		}
+	}
 	public function test_price_html_uses_current_effective_variation_price_and_parent_pack_data(): void {
 		$product = new class() {
 			public function get_id(): int {

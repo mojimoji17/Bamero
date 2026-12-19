@@ -239,12 +239,25 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 				'redirect' => $redirect_url,
 			);
 		} catch ( \Throwable $e ) {
+			// F-02: never swallow a transport/verify failure silently. Record
+			// a sanitized audit record (order id + exception class only - no
+			// secrets or provider internals) so incidents are diagnosable, then
+			// keep the customer-facing message generic.
+			$this->audit->log(
+				'error',
+				'Zibal payment initiation failed; no transaction was started',
+				array(
+					'order_id'  => $order_id,
+					'exception' => get_class( $e ),
+				)
+			);
+
 			wc_add_notice( __( 'خطا در اتصال به درگاه پرداخت زیبال. لطفاً مجدداً تلاش کنید.', 'bamero-zibal' ), 'error' );
 
 			return array(
 				'result' => 'failure',
 			);
-		}
+		}//end try
 	}
 
 	/**
@@ -292,11 +305,21 @@ final class ZibalGateway extends \WC_Payment_Gateway {
 
 		try {
 			$paid = $this->create_processor()->handle_callback( $order_id, $track_id );
-		} catch ( \Throwable ) {
-			// Fall through to the single error redirect below, so the customer
-			// sees "not verified" rather than a stack trace. The assignment is
-			// what keeps this catch from being empty - it is the honest way to
-			// say "no, and we are not going to say why" without a no-op.
+		} catch ( \Throwable $e ) {
+			// F-02: log a sanitized audit record so callback failures are
+			// diagnosable, then treat as not verified. The customer sees a
+			// generic "not verified" message; internals never reach the UI.
+			$this->audit->log(
+				'error',
+				'Zibal callback handler failed; callback treated as not verified',
+				array(
+					'order_id'  => $order_id,
+					'track_id'  => $track_id,
+					'exception' => get_class( $e ),
+				)
+			);
+
+			// Fall through to the single error redirect below.
 			$paid = false;
 		}
 

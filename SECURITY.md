@@ -1,10 +1,21 @@
 # Security Policy
 
-## Authentication: OWNER-APPROVED SMS-ONLY DECISION; IMPLEMENTATION NOT BUILT
+## Authentication: OWNER-APPROVED SMS-ONLY DECISION; CANDIDATE IMPLEMENTED, STAGING VERIFICATION PENDING
 
-**Decision:** Customer authentication will use only one-time passwords delivered by **Melipayamak (ملی پیامک)**. TOTP, authenticator apps, email OTP, passkeys, and alternate OTP channels are excluded.
+**Decision:** Customer authentication uses only one-time passwords delivered by **Melipayamak (ملی پیامک)** through the candidate `wp-content/plugins/bamero-auth/` plugin and native WordPress authentication/session APIs. TOTP, authenticator apps, email OTP, passkeys, and alternate OTP channels are excluded.
 
-This is an approved product decision, not a claim that the implementation exists or is production-ready. The provider API contract, sender line, credentials, delivery receipts, and staging account remain UNKNOWN until verified from Melipayamak's official documentation and an authorized staging account.
+This is an owner-approved product decision plus repository implementation covered by deterministic stub-based unit tests. It is **not** a claim of production readiness or live-provider verification. The provider API response details, sender line, credentials, delivery receipts, staging account, and provider-specific rate limits remain UNKNOWN until verified from Melipayamak's official documentation and an authorized staging account.
+
+### Candidate implementation in this repository
+
+- `wp-content/plugins/bamero-auth/` loads its 14 `includes/*.php` files explicitly on `plugins_loaded`; no Composer autoloader is required at runtime. Its entrypoint registers `admin_post_*` handlers, the `authenticate` password-login gate (priority 99), the `wc_get_template` login-form override, account phone-change/logout panels, and the `[bamero_auth_login]` shortcode.
+- Iranian mobile numbers are normalized to `09XXXXXXXXX` (Persian/Arabic digits accepted). Customer accounts use opaque usernames and random passwords; a legacy account is linked by normalized `billing_phone` only when unambiguous. Multiple/conflicting accounts and staff/admin-capable accounts are refused OTP login; admin/staff keep native authentication.
+- OTP challenges are 6 digits from `random_int()`, expire in 120 seconds, are single-use, and are stored only as HMAC-SHA256 (`wp_salt('auth')`) hashes bound to purpose and phone in WordPress options. Verification consumes atomically with an attempt cap of 5; sends have a 60-second resend cooldown and locked fixed-window limits per phone, IP and global scope for both send and verify.
+- Authentication forms are POST-only with per-action nonces; redirects are validated to this site. Customer logout calls `wp_logout()`, login calls `wp_set_auth_cookie()` with a fresh native session token plus `wp_set_current_user()`. Phone change requires a login within the last 15 minutes and OTP confirmation on the new number.
+- `MelipayamakProvider` sends server-side HTTPS requests to Melipayamak's documented REST `SendOtp` endpoint using server constants `BAMERO_MELIPAYAMAK_USERNAME`, `BAMERO_MELIPAYAMAK_PASSWORD` and `BAMERO_MELIPAYAMAK_SENDER`. It fails closed when configuration is absent, the endpoint is not HTTPS, the request errors/times out (10 s), the response is non-2xx/malformed, or `RetStatus` is not explicitly `1`.
+- Audit records are written through WooCommerce's logger with masked phone numbers and secret/OTP/phone key redaction; OTPs and provider credentials are never logged. Deterministic unit tests cover OTP hashing/expiry/replay/attempts/cooldowns, rate limits, provider failures, enumeration resistance, account ambiguity, privilege isolation, session/logout calls, nonces and hook wiring with stubs only; no live SMS was sent.
+
+**Still UNKNOWN / not verified:** live Melipayamak delivery, actual response/result semantics beyond the documented fields, sender line and credentials, provider-specific limits, real WordPress/WooCommerce runtime behavior, browser rendering/assistive-tech behavior, and an executed staging or production acceptance pass. Production release approval is not granted by this document.
 
 ### Mandatory implementation controls
 - Verify phone ownership before account creation/linking and before changing a phone number.
@@ -31,9 +42,7 @@ https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.
 
 ## Scope of this document
 
-This file describes the **Bamero Zibal payment plugin and theme**, i.e. the
-code in this repository. WordPress core and WooCommerce core hardening is out
-of scope here and is assumed to come from upstream.
+This file describes the **Bamero Zibal payment plugin, the Bamero Auth plugin and the theme**, i.e. the code in this repository. WordPress core and WooCommerce core hardening is out of scope here and is assumed to come from upstream.
 
 Claims below are marked with what was actually **verified against the code**
 in the 2026-12-02 repository audit, because an earlier version of this file
@@ -45,11 +54,15 @@ section). Every claim in this file is now checked rather than remembered.
 
 ## Verified properties of this codebase
 
-- **No direct SQL.** The plugin contains **zero** `$wpdb` references. All
-  order reads and writes go through WooCommerce CRUD (`$order->get_meta()`,
-  `$order->update_meta_data()`, `$order->save()`, `$order->update_status()`,
-  `$order->payment_complete()`), so HPOS remains authoritative and AGENTS.md
-  §2/§3 are satisfied by construction rather than by discipline.
+- **No SQL against order storage.** All order reads and writes go through
+  WooCommerce CRUD (`$order->get_meta()`, `$order->update_meta_data()`,
+  `$order->save()`, `$order->update_status()`, `$order->payment_complete()`),
+  so HPOS remains authoritative and AGENTS.md §2/§3 are satisfied by
+  construction rather than by discipline. The only direct SQL in the plugins
+  is parameterized compare-and-delete against WordPress' own options table
+  (`$wpdb->options`) in `WooOrderGatewayAdapter` and `Bamero\Auth\OptionLock`,
+  used to release/reclaim payment, OTP and rate-limit locks atomically; it
+  never touches posts or WooCommerce order tables.
 - **HPOS compatibility declared.** `FeaturesUtil::declare_compatibility(
   'custom_order_tables', __FILE__, true )` is present in
   `wp-content/plugins/bamero-zibal/bamero-zibal.php`.
@@ -68,10 +81,16 @@ section). Every claim in this file is now checked rather than remembered.
   escapes per context (`esc_html__` for pattern text; `esc_attr__` for the two
   block-attribute strings in `404.php`, where an apostrophe would break the
   JSON the block parser reads; `esc_html`/`esc_attr` inside the coverage
-  calculator helper). The pattern property is asserted, not remembered, by
+  calculator helper). The candidate `bamero-auth` plugin also prints escaped
+  HTML in `wp-content/plugins/bamero-auth/includes/AuthHooks.php` (masked
+  phone, notice and RTL form sections using `esc_html()`, `esc_attr()`,
+  `esc_url()` and `wp_nonce_field()`); its template
+  `wp-content/plugins/bamero-auth/templates/form-login.php` only fires hooks.
+  The pattern property is asserted, not remembered, by
   `tests/Unit/ThemeBootstrapTest::test_block_patterns_translate_through_the_right_escaping_function`
-  (evidence `docs/TEST-EVIDENCE.md` **T-020**), and the coverage calculator
-  output by `tests/Unit/StorefrontIntegrationTest`. **Any future code that
+  (evidence `docs/TEST-EVIDENCE.md` **T-020**), the coverage calculator
+  output by `tests/Unit/StorefrontIntegrationTest`, and the auth markup by
+  `tests/Unit/AuthHooksTest.php`. **Any future code that
   prints HTML must escape per context** (`esc_html()` / `esc_attr()` / `esc_url()`).
 - **No REST endpoints.** The plugin registers none, so the standing rule
   "REST `permission_callback` must never be `__return_true`" currently has
@@ -124,7 +143,9 @@ section). Every claim in this file is now checked rather than remembered.
   never from a request. The Zibal payment flow does not use `$_POST` or
   `$_REQUEST` for transaction amounts. Separately, the product editor reads
   `$_POST` only for WooCommerce product metadata (package quantity/unit and
-  coverage/source); these fields do not write order totals. The cart, tax and
+  coverage/source), and the candidate auth plugin reads `$_POST` only in
+  nonce-verified OTP, phone-change and logout form handlers; none of these
+  fields write order totals. The cart, tax and
   shipping maths is WooCommerce core's and runs on the server.
 - **`verify` outcome is determined ONLY by `result`** (100 or 201 = success).
 - **`inquiry` outcome is determined ONLY by `status`** .
@@ -207,6 +228,9 @@ checklist in `README.md`:
 - `DISALLOW_FILE_EDIT = true`
 - PHP execution blocked in `/wp-content/uploads/`
 - Database backup verified restorable
+- `BAMERO_MELIPAYAMAK_USERNAME`, `BAMERO_MELIPAYAMAK_PASSWORD` and
+  `BAMERO_MELIPAYAMAK_SENDER` supplied as server-side secrets/constants (the
+  auth provider fails closed when any is absent)
 
 **Status: UNKNOWN until a staging environment exists.**
 

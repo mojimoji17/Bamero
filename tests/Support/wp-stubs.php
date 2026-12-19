@@ -52,6 +52,23 @@ if ( ! function_exists( 'absint' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_unique_id' ) ) {
+	/**
+	 * WordPress's wp_unique_id() - a monotonic counter so repeated calls in one
+	 * request never collide. Deterministic within a process, which is what the
+	 * unit tests need for the coverage-calculator uniqueness regression.
+	 *
+	 * @param string $prefix Prefix to prepend to the generated id.
+	 *
+	 * @return string
+	 */
+	function wp_unique_id( string $prefix = '' ): string {
+		static $counter = 0;
+
+		return $prefix . (string) ++$counter;
+	}
+}
+
 if ( ! function_exists( 'wp_unslash' ) ) {
 	function wp_unslash( mixed $value ): mixed {
 		return $value;
@@ -106,6 +123,18 @@ if ( ! function_exists( 'add_filter' ) ) {
 		WpStubs::$filter_priorities[ $hook ][] = $priority;
 
 		return true;
+	}
+}
+
+if ( ! function_exists( 'do_action' ) ) {
+	/**
+	 * Fire registered action callbacks the way WordPress does.
+	 *
+	 * @param string $hook Hook name.
+	 * @param mixed  ...$args Arguments passed to each callback.
+	 */
+	function do_action( string $hook, mixed ...$args ): void {
+		WpStubs::fire_action( $hook, ...$args );
 	}
 }
 
@@ -999,9 +1028,112 @@ if ( ! function_exists( 'is_wp_error' ) ) {
 	}
 }
 
+if ( ! function_exists( 'maybe_serialize' ) ) {
+	function maybe_serialize( mixed $data ): string {
+		if ( is_array( $data ) || is_object( $data ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Test helper mirrors WordPress maybe_serialize() for the conditional option delete double.
+			return serialize( $data );
+		}
+
+		return (string) $data;
+	}
+}
+
+if ( ! class_exists( 'wpdb' ) ) {
+	/**
+	 * Create a WordPress request-global database double.
+	 */
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed, PEAR.NamingConventions.ValidClassName.StartWithCapital -- Minimal test double named wpdb (the real WordPress global class name) recording only the conditional option delete WooOrderGatewayAdapter issues.
+	class wpdb {
+
+		/** @var string Options table name used in prepared queries. */
+		public string $options = 'wp_options';
+
+		/**
+		 * Mirror wpdb::prepare() for the %s placeholders the plugin uses.
+		 */
+		public function prepare( string $query, mixed ...$args ): string {
+			$index = 0;
+
+			return (string) preg_replace_callback(
+				'/%s/',
+				static function () use ( &$index, $args ): string {
+					$value = (string) ( $args[ $index ] ?? '' );
+					++$index;
+
+					return "'" . addslashes( $value ) . "'";
+				},
+				$query
+			);
+		}
+
+		/**
+		 * Execute the only direct query in the plugin: conditional option delete.
+		 *
+		 * Refuses anything else loudly so a future SQL statement cannot pass
+		 * against an over-permissive test double.
+		 */
+		public function query( string $query ): int {
+			$pattern = '/^\s*DELETE FROM\s+wp_options\s+WHERE option_name\s*=\s*\'((?:[^\'\\\\]|\\\\.)*)\'\s+AND option_value\s*=\s*\'((?:[^\'\\\\]|\\\\.)*)\'\s*;?\s*$/s';
+
+			if ( 1 === preg_match( $pattern, $query, $matches ) ) {
+				$name    = stripslashes( $matches[1] );
+				$encoded = stripslashes( $matches[2] );
+
+				if ( array_key_exists( $name, WpStubs::$options ) && maybe_serialize( WpStubs::$options[ $name ] ) === $encoded ) {
+					unset( WpStubs::$options[ $name ] );
+
+					return 1;
+				}
+
+				return 0;
+			}
+
+			throw new \RuntimeException( 'Unsupported wpdb query in test double: ' . $query );
+		}
+	}
+}
+
+if ( ! isset( $GLOBALS['wpdb'] ) ) {
+	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test bootstrap installs the minimal wpdb double the plugin's option lock reads via global $wpdb.
+	$GLOBALS['wpdb'] = new wpdb();
+}
+
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( string $option, mixed $default_value = false ): mixed {
 		return array_key_exists( $option, WpStubs::$options ) ? WpStubs::$options[ $option ] : $default_value;
+	}
+}
+
+if ( ! function_exists( 'add_option' ) ) {
+	function add_option( string $option, mixed $value = '', string $deprecated = '', string|bool $autoload = 'yes' ): bool {
+		if ( array_key_exists( $option, WpStubs::$options ) ) {
+			return false;
+		}
+
+		WpStubs::$options[ $option ] = $value;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'update_option' ) ) {
+	function update_option( string $option, mixed $value, string|bool|null $autoload = null ): bool {
+		WpStubs::$options[ $option ] = $value;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_option' ) ) {
+	function delete_option( string $option ): bool {
+		if ( ! array_key_exists( $option, WpStubs::$options ) ) {
+			return false;
+		}
+
+		unset( WpStubs::$options[ $option ] );
+
+		return true;
 	}
 }
 
@@ -1155,5 +1287,399 @@ if ( ! class_exists( 'WC_Product_Variable' ) ) {
 		public function get_variation_price( $min_or_max = 'min', $for_display = false ) {
 			return WpStubs::$variation_price_range[ 'min' === $min_or_max ? 'min' : 'max' ] ?? '';
 		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Customer SMS OTP authentication doubles (bamero-auth plugin).
+// These record effects only; they are not a WordPress authentication runtime.
+// ---------------------------------------------------------------------------
+
+if ( ! class_exists( 'WP_User' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- Test double for the WordPress user object consumed by bamero-auth.
+	class WP_User {
+
+		/** @var int */
+		public int $ID = 0;
+
+		/** @var string */
+		public string $user_login = '';
+
+		/** @var string */
+		public string $user_email = '';
+
+		/** @var list<string> */
+		public array $roles = array();
+
+		/**
+		 * @param int          $id    User ID.
+		 * @param string       $login Login.
+		 * @param string       $email Email.
+		 * @param list<string> $roles Roles.
+		 */
+		public function __construct( int $id = 0, string $login = '', string $email = '', array $roles = array() ) {
+			$this->ID         = $id;
+			$this->user_login = $login;
+			$this->user_email = $email;
+			$this->roles      = $roles;
+		}
+
+		/**
+		 * @param string $capability Capability name.
+		 * @return bool
+		 */
+		public function has_cap( $capability ): bool {
+			WpStubs::$user_can_checks[] = array( (string) $capability, (string) $this->ID );
+
+			return WpStubs::role_has_cap( $this->roles, (string) $capability );
+		}
+
+		/**
+		 * @param string $key Property name.
+		 * @return mixed
+		 */
+		public function get( $key ): mixed {
+			if ( 'ID' === $key ) {
+				return $this->ID;
+			}
+			if ( 'user_login' === $key ) {
+				return $this->user_login;
+			}
+			if ( 'user_email' === $key ) {
+				return $this->user_email;
+			}
+			if ( 'roles' === $key ) {
+				return $this->roles;
+			}
+
+			return '';
+		}
+
+		public function exists(): bool {
+			return $this->ID > 0;
+		}
+	}
+}
+
+if ( ! class_exists( 'WP_Role' ) ) {
+	// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed -- Minimal role double returned by get_role().
+	class WP_Role {
+
+		/** @var string */
+		public string $name;
+
+		/**
+		 * @param string $name Role name.
+		 */
+		public function __construct( string $name ) {
+			$this->name = $name;
+		}
+	}
+}
+
+if ( ! function_exists( 'wp_salt' ) ) {
+	function wp_salt( string $scheme = 'auth' ): string {
+		return WpStubs::$salt . '|' . $scheme;
+	}
+}
+
+if ( ! function_exists( 'wp_create_nonce' ) ) {
+	function wp_create_nonce( string|int $action = -1 ): string {
+		return substr( hash_hmac( 'sha256', (string) $action, WpStubs::$salt ), 0, 10 );
+	}
+}
+
+if ( ! function_exists( 'wp_verify_nonce' ) ) {
+	function wp_verify_nonce( string $nonce, string|int $action = -1 ): int|false {
+		return hash_equals( wp_create_nonce( $action ), $nonce ) ? 1 : false;
+	}
+}
+
+if ( ! function_exists( 'wp_nonce_field' ) ) {
+	function wp_nonce_field( string|int $action = -1, string $name = '_wpnonce', bool $referer = true, bool $display = true ): string {
+		$field = sprintf(
+			'<input type="hidden" name="%s" value="%s" />',
+			htmlspecialchars( $name, ENT_QUOTES, 'UTF-8' ),
+			htmlspecialchars( wp_create_nonce( $action ), ENT_QUOTES, 'UTF-8' )
+		);
+		if ( $display ) {
+			echo $field; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped immediately above in this test double.
+		}
+
+		return $field;
+	}
+}
+
+if ( ! function_exists( 'get_user_by' ) ) {
+	function get_user_by( string $field, int|string $value ): \WP_User|false {
+		if ( 'id' === strtolower( $field ) ) {
+			return WpStubs::$users[ (int) $value ] ?? false;
+		}
+		foreach ( WpStubs::$users as $user ) {
+			if ( 'login' === $field && $user->user_login === (string) $value ) {
+				return $user;
+			}
+			if ( 'email' === $field && $user->user_email === (string) $value ) {
+				return $user;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'get_users' ) ) {
+	/**
+	 * @param array<string, mixed> $args Query arguments.
+	 * @return list<\WP_User>
+	 */
+	function get_users( array $args = array() ): array {
+		$users = array_values( WpStubs::$users );
+
+		if ( isset( $args['meta_key'] ) ) {
+			$key     = (string) $args['meta_key'];
+			$value   = isset( $args['meta_value'] ) ? (string) $args['meta_value'] : null;
+			$compare = isset( $args['meta_compare'] ) ? (string) $args['meta_compare'] : '=';
+
+			$users = array_values(
+				array_filter(
+					$users,
+					static function ( \WP_User $user ) use ( $key, $value, $compare ): bool {
+						$meta = WpStubs::$user_meta[ $user->ID ] ?? array();
+						if ( 'EXISTS' === strtoupper( $compare ) ) {
+							return array_key_exists( $key, $meta ) && '' !== $meta[ $key ];
+						}
+
+						return array_key_exists( $key, $meta ) && (string) $meta[ $key ] === $value;
+					}
+				)
+			);
+		}
+
+		if ( isset( $args['role'] ) ) {
+			$role  = (string) $args['role'];
+			$users = array_values(
+				array_filter(
+					$users,
+					static fn ( \WP_User $user ): bool => in_array( $role, $user->roles, true )
+				)
+			);
+		}
+
+		$number = isset( $args['number'] ) ? (int) $args['number'] : 0;
+		if ( $number > 0 ) {
+			$users = array_slice( $users, 0, $number );
+		}
+
+		return $users;
+	}
+}
+
+if ( ! function_exists( 'get_user_meta' ) ) {
+	function get_user_meta( int $user_id, string $key = '', bool $single = false ): mixed {
+		$meta = WpStubs::$user_meta[ $user_id ] ?? array();
+		if ( '' === $key ) {
+			return $meta;
+		}
+		$value = $meta[ $key ] ?? '';
+
+		return $single ? $value : array( $value );
+	}
+}
+
+if ( ! function_exists( 'update_user_meta' ) ) {
+	function update_user_meta( int $user_id, string $key, mixed $value ): bool {
+		if ( ! isset( WpStubs::$users[ $user_id ] ) ) {
+			return false;
+		}
+		WpStubs::$user_meta[ $user_id ][ $key ] = $value;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wp_insert_user' ) ) {
+	/**
+	 * @param array<string, mixed> $userdata User data.
+	 * @return int|\WP_Error
+	 */
+	function wp_insert_user( array $userdata ): int|\WP_Error {
+		$login = (string) ( $userdata['user_login'] ?? '' );
+		foreach ( WpStubs::$users as $existing ) {
+			if ( '' !== $login && $existing->user_login === $login ) {
+				return new \WP_Error( 'existing_user_login', 'Sorry, that username already exists!' );
+			}
+		}
+
+		$role  = (string) ( $userdata['role'] ?? 'subscriber' );
+		$roles = array( $role );
+		$user  = WpStubs::create_user( $login, $roles, array(), (string) ( $userdata['user_email'] ?? '' ) );
+
+		return $user->ID;
+	}
+}
+
+if ( ! function_exists( 'get_role' ) ) {
+	function get_role( string $role ): ?\WP_Role {
+		$known = array( 'administrator', 'shop_manager', 'editor', 'author', 'contributor', 'subscriber', 'customer' );
+
+		return in_array( $role, $known, true ) ? new \WP_Role( $role ) : null;
+	}
+}
+
+if ( ! function_exists( 'user_can' ) ) {
+	function user_can( int|\WP_User $user, string $capability, mixed ...$args ): bool {
+		$id                         = $user instanceof \WP_User ? $user->ID : $user;
+		WpStubs::$user_can_checks[] = array( $capability, (string) $id );
+		$object                     = WpStubs::$users[ $id ] ?? null;
+		if ( ! $object instanceof \WP_User ) {
+			return false;
+		}
+
+		return WpStubs::role_has_cap( $object->roles, $capability );
+	}
+}
+
+if ( ! function_exists( 'wp_set_auth_cookie' ) ) {
+	function wp_set_auth_cookie( int $user_id, bool $remember = false, bool|string $secure = '', string $token = '' ): void {
+		if ( '' === $token ) {
+			$token = 'session-' . count( WpStubs::$auth_cookies ) . '-' . $user_id;
+		}
+		WpStubs::$auth_cookies[]  = array(
+			'user_id'  => $user_id,
+			'remember' => $remember,
+			'secure'   => $secure,
+			'token'    => $token,
+		);
+		WpStubs::$current_user_id = $user_id;
+		WpStubs::$logged_in       = true;
+	}
+}
+
+if ( ! function_exists( 'wp_set_current_user' ) ) {
+	function wp_set_current_user( int $user_id ): \WP_User {
+		$user = get_user_by( 'id', $user_id );
+		if ( $user instanceof \WP_User ) {
+			WpStubs::$current_user_id = $user_id;
+			WpStubs::$logged_in       = true;
+			return $user;
+		}
+		WpStubs::$current_user_id = 0;
+		WpStubs::$logged_in       = false;
+
+		return new \WP_User();
+	}
+}
+
+if ( ! function_exists( 'wp_get_current_user' ) ) {
+	function wp_get_current_user(): \WP_User {
+		$user = get_user_by( 'id', WpStubs::$current_user_id );
+
+		return $user instanceof \WP_User ? $user : new \WP_User();
+	}
+}
+
+if ( ! function_exists( 'get_current_user_id' ) ) {
+	function get_current_user_id(): int {
+		return WpStubs::$current_user_id;
+	}
+}
+
+if ( ! function_exists( 'wp_destroy_all_sessions' ) ) {
+	function wp_destroy_all_sessions( int $user_id ): void {
+		WpStubs::$destroyed_session_users[] = $user_id;
+	}
+}
+
+if ( ! function_exists( 'wp_logout' ) ) {
+	function wp_logout(): void {
+		if ( WpStubs::$current_user_id > 0 ) {
+			WpStubs::$logged_out_users[] = WpStubs::$current_user_id;
+		}
+		WpStubs::$current_user_id = 0;
+		WpStubs::$logged_in       = false;
+	}
+}
+
+if ( ! function_exists( 'is_ssl' ) ) {
+	function is_ssl(): bool {
+		return WpStubs::$ssl;
+	}
+}
+
+if ( ! function_exists( 'admin_url' ) ) {
+	function admin_url( string $path = '', string $scheme = 'admin' ): string {
+		return rtrim( WpStubs::$admin_url, '/' ) . '/' . ltrim( $path, '/' );
+	}
+}
+
+if ( ! function_exists( 'wp_get_referer' ) ) {
+	function wp_get_referer(): string|false {
+		return '' === WpStubs::$referer ? false : WpStubs::$referer;
+	}
+}
+
+if ( ! function_exists( 'wp_validate_redirect' ) ) {
+	function wp_validate_redirect( string $location, string $fallback = '' ): string {
+		if ( '' === $location ) {
+			return $fallback;
+		}
+		$host = parse_url( $location, PHP_URL_HOST );
+		if ( null === $host || parse_url( home_url( '/' ), PHP_URL_HOST ) === $host ) {
+			return $location;
+		}
+
+		return $fallback;
+	}
+}
+
+if ( ! function_exists( 'remove_query_arg' ) ) {
+	/**
+	 * @param string|list<string> $key Query key(s).
+	 * @param string|false        $query_arg URL.
+	 */
+	function remove_query_arg( string|array $key, string|false $query_arg = false ): string {
+		$url   = false === $query_arg ? '' : $query_arg;
+		$query = parse_url( $url, PHP_URL_QUERY );
+		if ( ! is_string( $query ) || '' === $query ) {
+			return $url;
+		}
+		parse_str( $query, $args );
+		foreach ( (array) $key as $name ) {
+			unset( $args[ $name ] );
+		}
+		$base = strtok( $url, '?' );
+
+		return empty( $args ) ? (string) $base : (string) $base . '?' . http_build_query( $args );
+	}
+}
+
+if ( ! function_exists( 'wp_remote_post' ) ) {
+	/**
+	 * @param array<string, mixed> $args Request args.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	function wp_remote_post( string $url, array $args = array() ): array|\WP_Error {
+		WpStubs::$http_requests[] = array(
+			'url'  => $url,
+			'args' => $args,
+		);
+		if ( array_key_exists( $url, WpStubs::$http_responses ) ) {
+			return WpStubs::$http_responses[ $url ];
+		}
+
+		return new \WP_Error( 'http_request_failed', 'No HTTP response queued for ' . $url );
+	}
+}
+
+if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
+	function wp_remote_retrieve_response_code( mixed $response ): int {
+		return is_array( $response ) ? (int) ( $response['response']['code'] ?? 0 ) : 0;
+	}
+}
+
+if ( ! function_exists( 'wp_remote_retrieve_body' ) ) {
+	function wp_remote_retrieve_body( mixed $response ): string {
+		return is_array( $response ) ? (string) ( $response['body'] ?? '' ) : '';
 	}
 }

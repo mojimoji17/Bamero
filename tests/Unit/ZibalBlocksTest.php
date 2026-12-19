@@ -100,9 +100,33 @@ final class ZibalBlocksTest extends TestCase {
 		);
 
 		$this->assertSame( array( 'bamero-zibal-blocks' ), $adapter->get_payment_method_script_handles() );
+		$this->assertSame( array( 'bamero-zibal-blocks' ), $adapter->get_payment_method_script_handles_for_admin(), 'Admin context must enqueue the same registration script through the inherited admin alias.' );
+		$this->assertSame( array( 'bamero-zibal-blocks' ), $adapter->get_script_handles(), 'IntegrationInterface alias must expose the same handle.' );
+		$this->assertSame( array( 'bamero-zibal-blocks' ), $adapter->get_editor_script_handles(), 'Admin IntegrationInterface alias must expose the same handle.' );
+		$this->assertSame( $adapter->get_payment_method_data(), $adapter->get_script_data(), 'Client script data alias must expose the public data only.' );
+		$this->assertSame( array( 'products' ), $adapter->get_supported_features(), 'Default supported features must stay products for the checkout button.' );
 		$script = WpStubs::$registered_scripts['bamero-zibal-blocks'];
 		$this->assertSame( 'https://example.test/plugins/bamero-zibal/assets/checkout-blocks.js', $script[0] );
 		$this->assertSame( array( 'wc-blocks-registry', 'wc-settings', 'wp-element' ), $script[1] );
 		$this->assertTrue( $script[3] );
+		$this->assertStringContainsString( 'wcBlocksRegistry.registerPaymentMethod', (string) file_get_contents( dirname( __DIR__, 2 ) . '/wp-content/plugins/bamero-zibal/assets/checkout-blocks.js' ) );
+	}
+
+	public function test_blocks_contract_matches_the_inspected_woocommerce_methods(): void {
+		$adapter = $this->adapter();
+		foreach ( array(
+			'get_name',
+			'is_active',
+			'initialize',
+			'get_payment_method_script_handles',
+			'get_payment_method_script_handles_for_admin',
+			'get_supported_features',
+			'get_payment_method_data',
+			'get_script_handles',
+			'get_editor_script_handles',
+			'get_script_data',
+		) as $method ) {
+			$this->assertTrue( method_exists( $adapter, $method ), 'Missing WooCommerce Blocks contract method: ' . $method );
+		}
 	}
 }

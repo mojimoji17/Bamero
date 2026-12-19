@@ -1963,9 +1963,10 @@ final class DocsIntegrityTest extends TestCase {
 	public function test_security_md_plugin_absence_claims_match_the_plugin_code(): void {
 		$constructs = array(
 			'$wpdb reference'           => array(
-				'needles' => array( '$wpdb' ),
-				'claim'   => '**No direct SQL.** The plugin contains **zero** `$wpdb` references.',
-				'reason'  => 'AGENTS.md section 1 makes HPOS the only order store and forbids writing to the posts table directly, so the real fix is to remove the query rather than the sentence - but either way this document must stop claiming an absence the code no longer has.',
+				'needles'     => array( '$wpdb' ),
+				'claim'       => '**No direct SQL.** The plugin contains **zero** `$wpdb` references.',
+				'replacement' => '**No SQL against order storage.**',
+				'reason'      => 'AGENTS.md section 1 makes HPOS the only order store and forbids direct SQL against order storage. The one parameterized compare-and-delete on the WordPress options table for the payment lock is documented instead, and this guard requires the accurate claim to be present.',
 			),
 			'REST route registration'   => array(
 				'needles' => array( 'register_rest_route', 'rest_api_init' ),
@@ -2585,8 +2586,9 @@ final class DocsIntegrityTest extends TestCase {
 	 * Input:    README.md, docs/RUNBOOK.md, and docs/ADR-005-AUTHENTICATION.md
 	 * Action:   check the active deployment checklists against the approved
 	 *           authentication decision and current implementation state
-	 * Expected: no TOTP fallback gate; SMS race evidence is required only if
-	 *           the future auth plugin is part of the release
+	 * Expected: no TOTP fallback gate; candidate auth plugin is named everywhere
+	 *           and SMS race evidence requires staging without pretending unit
+	 *           tests prove live concurrency
 	 * Actual:   see assertions below
 	 */
 	public function test_auth_deployment_checklists_match_the_sms_only_adr(): void {
@@ -2595,11 +2597,16 @@ final class DocsIntegrityTest extends TestCase {
 		$adr     = $this->read( 'docs/ADR-005-AUTHENTICATION.md' );
 
 		$this->assertStringContainsString( 'OWNER-APPROVED SMS-ONLY DECISION', $readme );
-		$this->assertStringContainsString( 'If future `bamero-auth` is included', $readme );
-		$this->assertStringContainsString( 'required only if the future', $runbook );
+		$this->assertStringContainsString( 'Before deploying `bamero-auth`: staging SMS OTP race test passed', $readme );
+		$this->assertStringContainsString( 'before deploying the candidate', $runbook );
+		$this->assertStringContainsString( 'deterministic unit tests cover only the', $runbook );
+		$this->assertStringContainsString( 'candidate implemented', strtolower( $readme ) );
+		$this->assertStringNotContainsString( 'If future `bamero-auth` is included', $readme );
+		$this->assertStringNotContainsString( 'required only if the future', $runbook );
 		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $readme );
 		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $runbook );
 		$this->assertStringContainsString( 'Use one-time passwords delivered by Melipayamak SMS as the sole customer authentication factor.', $adr );
+		$this->assertStringContainsString( 'candidate code exists in `wp-content/plugins/bamero-auth/`', $adr );
 	}
 
 	/**

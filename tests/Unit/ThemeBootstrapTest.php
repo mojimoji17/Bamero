@@ -371,6 +371,35 @@ final class ThemeBootstrapTest extends TestCase {
 	}
 
 	/**
+	 * IRT (Toman) must render the Toman unit word while IRR keeps Rial. This is
+	 * the F-03 regression: IRT amounts are multiplied by 10 into Rial at payment
+	 * time, so a Toman amount must never wear the Rial word on the storefront.
+	 */
+	public function test_irt_renders_toman_while_irr_renders_rial(): void {
+		$symbol_filter = WpStubs::$filter_callbacks['woocommerce_currency_symbol'][0] ?? null;
+
+		$this->assertTrue( is_callable( $symbol_filter ), 'The currency symbol filter must be registered.' );
+
+		$this->assertSame(
+			'تومان',
+			$symbol_filter( '﷼', 'IRT' ),
+			'IRT must render the Toman word, not Rial.'
+		);
+
+		$this->assertSame(
+			'ریال',
+			$symbol_filter( '﷼', 'IRR' ),
+			'IRR must still render the Rial word.'
+		);
+
+		$this->assertSame(
+			'﷼',
+			$symbol_filter( '﷼', 'USD' ),
+			'A non-Rial/Toman currency keeps its own symbol.'
+		);
+	}
+
+	/**
 	 * Variable products must read «از ۱۰٬۹۲۰٬۰۰۰ ریال» — the minimum
 	 * variation price, through the same IRR symbol/format filters, with
 	 * Persian numerals and the Persian thousands separator. A single fixed

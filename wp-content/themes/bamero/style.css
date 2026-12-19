@@ -4411,8 +4411,23 @@ button.wc-block-components-button:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.bamero-product-card::before {
-		transition: none;
+	.bamero-product-card::before,
+	.bamero-product-card,
+	.bamero-category-card,
+	.wp-block-button__link,
+	.woocommerce :where(a.button, button.button, input.button),
+	.wc-block-components-button {
+		animation: none !important;
+		scroll-behavior: auto !important;
+		transition: none !important;
+	}
+
+	.bamero-product-card:hover,
+	.bamero-category-card:hover,
+	.wp-block-button__link:hover,
+	.woocommerce :where(a.button, button.button, input.button):hover,
+	.wc-block-components-button:hover {
+		transform: none;
 	}
 }
 

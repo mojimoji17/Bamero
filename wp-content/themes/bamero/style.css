@@ -4167,7 +4167,7 @@ button.wc-block-components-button:hover {
 .bamero-product-card .wp-block-woocommerce-product-price {
 	color: var(--bamero-cta);
 	font-size: 1.02rem;
-	font-weight: 800;
+	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -4413,5 +4413,67 @@ button.wc-block-components-button:hover {
 @media (prefers-reduced-motion: reduce) {
 	.bamero-product-card::before {
 		transition: none;
+	}
+}
+
+
+/* Store filters and product detail hierarchy. */
+.bamero-filter-sidebar {
+	align-self: start;
+	background: var(--wp--preset--color--surface, #fff);
+	border: 1px solid var(--bamero-card-border, rgba(32, 40, 50, 0.12));
+	border-radius: 1rem;
+	padding: 1rem;
+}
+.bamero-filter-sidebar .wp-block-heading {
+	margin-block: 0 0.85rem;
+}
+.bamero-filter-sidebar .wp-block-woocommerce-product-filter-price,
+.bamero-filter-sidebar .wp-block-woocommerce-product-filter-status {
+	border-block-end: 1px solid rgba(32, 40, 50, 0.1);
+	padding-block: 0.85rem;
+}
+.bamero-shop-results {
+	min-width: 0;
+}
+.bamero-pdp {
+	align-items: flex-start;
+	gap: clamp(1.25rem, 3vw, 3rem);
+}
+.bamero-pdp-summary {
+	background: var(--wp--preset--color--surface, #fff);
+	border: 1px solid var(--bamero-card-border, rgba(32, 40, 50, 0.12));
+	border-radius: 1.25rem;
+	padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+.bamero-pdp-summary .wp-block-post-title {
+	line-height: 1.65;
+	margin-block-start: 0;
+}
+.bamero-pdp-summary .wp-block-woocommerce-product-price {
+	color: var(--bamero-cta, #8A5A00);
+	font-size: clamp(1.25rem, 1rem + 0.8vw, 1.8rem);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	margin-block: 1rem;
+}
+.bamero-pdp-summary .wp-block-woocommerce-add-to-cart-form {
+	border-block: 1px solid rgba(32, 40, 50, 0.1);
+	margin-block: 1.25rem;
+	padding-block: 1.25rem;
+}
+.bamero-pdp-details {
+	margin-block-start: clamp(2rem, 4vw, 3.5rem);
+}
+@media (max-width: 781px) {
+	.bamero-filter-sidebar {
+		margin-block-end: 1rem;
+		padding: 0.85rem;
+	}
+	.bamero-pdp {
+		gap: 1rem;
+	}
+	.bamero-pdp-summary {
+		border-radius: 1rem;
 	}
 }

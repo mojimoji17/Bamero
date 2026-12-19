@@ -4477,3 +4477,20 @@ button.wc-block-components-button:hover {
 		border-radius: 1rem;
 	}
 }
+
+
+/* The compact header CTA remains the primary navigation shortcut. */
+.bamero-header-cta .wp-block-button__link {
+	background: var(--wp--preset--color--primary);
+	border-color: rgba(255, 255, 255, 0.18);
+	color: var(--wp--preset--color--base);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.18),
+		0 0.55rem 1.1rem -0.5rem rgba(36, 91, 138, 0.55);
+}
+.bamero-header-cta .wp-block-button__link:hover {
+	background: var(--wp--preset--color--primary);
+	border-color: rgba(255, 255, 255, 0.18);
+	color: var(--wp--preset--color--base);
+	filter: brightness(0.94);
+}

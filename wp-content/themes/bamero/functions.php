@@ -540,3 +540,51 @@ function bamero_render_coverage_calculator(): void {
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside StorefrontIntegration::build_coverage_calculator_html().
 	echo \Bamero\Commerce\StorefrontIntegration::build_coverage_calculator_html( $coverage, $calc['normalized_quantity'], $calc['base_unit'], $source );
 }
+
+/**
+ * Require login before checkout.
+ *
+ * The owner's decision (and ADR-005) is that purchase is limited to
+ * registered or logged-in customers, and customer login happens only
+ * through the Melipayamak SMS OTP flow.
+ *
+ * Evidence: WooCommerce's own gate is `WC_Checkout::is_registration_required()`
+ * (filter `woocommerce_checkout_registration_required`) AND
+ * `! WC_Checkout::is_registration_enabled()` (filter
+ * `woocommerce_checkout_registration_enabled`). With both set, a guest
+ * who submits the checkout form is rejected with the
+ * `woocommerce_checkout_must_be_logged_in_message` in the classic checkout
+ * template and with HTTP 403 from the Store API checkout route (blocks
+ * checkout). Note: the `woocommerce_is_checkout_enabled` filter does not
+ * exist in WooCommerce (verified against upstream source), so it would be
+ * a silent no-op.
+ *
+ * @return string Persian replacement message.
+ */
+function bamero_checkout_must_be_logged_in_message(): string {
+	return esc_html__(
+		'برای ادامه خرید باید وارد شوید؛ ورود مشتریان فقط از طریق رمز یک‌بارمصرد پیامکی ملی‌پیامک انجام می‌شود.',
+		'bamero'
+	);
+}
+
+/**
+ * Force `woocommerce_checkout_registration_required` to true.
+ *
+ * @return bool Always true.
+ */
+function bamero_require_checkout_login(): bool {
+	return true;
+}
+
+/**
+ * Force `woocommerce_checkout_registration_enabled` to false.
+ *
+ * @return bool Always false.
+ */
+function bamero_dont_allow_checkout_registration(): bool {
+	return false;
+}
+add_filter( 'woocommerce_checkout_registration_required', 'bamero_require_checkout_login' );
+add_filter( 'woocommerce_checkout_registration_enabled', 'bamero_dont_allow_checkout_registration' );
+add_filter( 'woocommerce_checkout_must_be_logged_in_message', 'bamero_checkout_must_be_logged_in_message' );

@@ -765,4 +765,45 @@ final class ThemeBootstrapTest extends TestCase {
 
 		$product = null;
 	}
+
+	/**
+	 * Input:    the theme's checkout login gate filters, as registered by functions.php
+	 * Action:   read the registered callbacks back and invoke them
+	 * Expected: registration is required, inline checkout registration is
+	 *           disabled, and the guest-checkout message is the Persian
+	 *           replacement. These are the two halves of the owner decision
+	 *           that purchase is limited to logged-in customers.
+	 */
+	public function test_checkout_purchase_is_limited_to_logged_in_customers(): void {
+		$required = WpStubs::$filter_callbacks['woocommerce_checkout_registration_required'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $required ),
+			'woocommerce_checkout_registration_required must be registered with a callable.'
+		);
+		$this->assertTrue(
+			$required(),
+			'woocommerce_checkout_registration_required must force registration (login) to be required.'
+		);
+
+		$enabled = WpStubs::$filter_callbacks['woocommerce_checkout_registration_enabled'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $enabled ),
+			'woocommerce_checkout_registration_enabled must be registered with a callable.'
+		);
+		$this->assertFalse(
+			$enabled(),
+			'woocommerce_checkout_registration_enabled must force inline checkout registration off.'
+		);
+
+		$message = WpStubs::$filter_callbacks['woocommerce_checkout_must_be_logged_in_message'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $message ),
+			'woocommerce_checkout_must_be_logged_in_message must be registered with a callable.'
+		);
+		$this->assertStringContainsString(
+			'وارد شوید',
+			(string) $message(),
+			'The guest-checkout message must be the Persian replacement.'
+		);
+	}
 }

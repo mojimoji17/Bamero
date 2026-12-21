@@ -73,10 +73,16 @@ Text Domain: bamero
 	--bamero-space-5: 1.5rem;
 	--bamero-space-6: 2rem;
 	/* Warm commerce CTA, reserved for add-to-cart, proceed-to-checkout and
-	   place-order. #A9542B on white = 5.26:1 (WCAG AA). */
-	--bamero-cta: #A9542B;
-	--bamero-cta-hover: #93471F;
-	--bamero-shadow-cta: 0 0.65rem 1.35rem -0.5rem rgba(169, 84, 43, 0.5);
+	   place-order. Single source of truth: #C9A227 with the charcoal label
+	   #202832 = 6.15:1 (WCAG AA); hover/pressed #B08E1E with the label =
+	   4.77:1 (WCAG AA). #9A7A15 was rejected as a fill: 3.66:1 with #202832
+	   and 4.06:1 with #fff, both below AA. */
+	--bamero-cta: #C9A227;
+	--bamero-cta-hover: #B08E1E;
+	--bamero-cta-active: #B08E1E;
+	--bamero-shadow-cta: 0 0.7rem 1.45rem -0.5rem rgba(201, 162, 39, 0.38);
+	/* Gold ink for text/borders on light surfaces: #8A5A00 on white = 5.93:1. */
+	--bamero-gold-ink: #8A5A00;
 	--bamero-gutter: clamp(1rem, 3vw, 2rem);
 	--bamero-header-height: 4.75rem;
 }
@@ -2047,7 +2053,7 @@ input[type="radio"] {
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-cta);
 	box-sizing: border-box;
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 	cursor: pointer;
 	display: inline-flex;
 	flex: 1 1 12rem;
@@ -2621,13 +2627,13 @@ main > .wp-block-post-title,
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-cta);
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 }
 
 .wc-block-components-button.wc-block-cart__submit-button:hover:not(:disabled),
 .wc-block-components-button.wc-block-components-checkout-place-order-button:hover:not(:disabled) {
 	background: var(--bamero-cta-hover);
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 	filter: brightness(0.95);
 	transform: translateY(-2px);
 }
@@ -4054,10 +4060,8 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
    ========================================================================= */
 
 :root {
-	/* Deep antique gold keeps white CTA text above WCAG AA contrast. */
-	--bamero-cta: #8A5A00;
-	--bamero-cta-hover: #704800;
-	--bamero-shadow-cta: 0 0.7rem 1.45rem -0.5rem rgba(138, 90, 0, 0.38);
+	/* The CTA tokens (--bamero-cta, -hover, -active, -shadow-cta) are
+	   declared once in the :root token block at the top of this file. */
 	--bamero-shadow-primary: var(--bamero-shadow-cta);
 	--bamero-card-border: rgba(138, 90, 0, 0.16);
 	--bamero-card-highlight: rgba(201, 174, 120, 0.18);
@@ -4079,7 +4083,7 @@ button.wc-block-components-button {
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.22),
 		var(--bamero-shadow-cta);
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 }
 
 :where(.wp-block-button:not(.is-style-outline)) .wp-block-button__link:hover,
@@ -4094,22 +4098,22 @@ button.wc-block-components-button {
 button.wc-block-components-button:hover {
 	background: var(--bamero-cta-hover);
 	border-color: var(--bamero-cta-hover);
-	box-shadow: 0 0.85rem 1.6rem -0.55rem rgba(112, 72, 0, 0.48);
-	color: #fff;
+	box-shadow: 0 0.85rem 1.6rem -0.55rem rgba(176, 142, 30, 0.48);
+	color: var(--wp--preset--color--contrast);
 	filter: none;
 	transform: translateY(-2px);
 }
 
 .wp-block-button.is-style-outline .wp-block-button__link {
-	border-color: var(--bamero-cta);
-	color: var(--bamero-cta);
+	border-color: var(--bamero-gold-ink);
+	color: var(--bamero-gold-ink);
 }
 
 .wp-block-button.is-style-outline .wp-block-button__link:hover {
 	background: var(--bamero-cta);
-	border-color: var(--bamero-cta);
+	border-color: var(--bamero-gold-ink);
 	box-shadow: var(--bamero-shadow-cta);
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 }
 
 .bamero-guide .wp-block-button.is-style-outline .wp-block-button__link:hover {
@@ -4165,7 +4169,7 @@ button.wc-block-components-button:hover {
 }
 
 .bamero-product-card .wp-block-woocommerce-product-price {
-	color: var(--bamero-cta);
+	color: var(--bamero-gold-ink);
 	font-size: 1.02rem;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
@@ -4201,13 +4205,13 @@ button.wc-block-components-button:hover {
 .bamero-category-card__arrow {
 	background: #fbf8f0;
 	border-color: rgba(138, 90, 0, 0.18);
-	color: var(--bamero-cta);
+	color: var(--bamero-gold-ink);
 }
 
 .bamero-category-card:hover .bamero-category-card__arrow {
 	background: var(--bamero-cta);
 	border-color: var(--bamero-cta);
-	color: #fff;
+	color: var(--wp--preset--color--contrast);
 }
 
 /* Cleaner section rhythm and a more deliberate storefront canvas. */
@@ -4237,7 +4241,7 @@ button.wc-block-components-button:hover {
 
 .bamero-hero-kicker {
 	border-color: rgba(138, 90, 0, 0.2);
-	color: var(--bamero-cta);
+	color: var(--bamero-gold-ink);
 }
 
 .bamero-hero-kicker::before {
@@ -4290,7 +4294,7 @@ button.wc-block-components-button:hover {
 	.bamero-primary-nav .current-menu-item > .wp-block-navigation-item__content {
 		background: rgba(201, 174, 120, 0.17);
 		border-color: rgba(138, 90, 0, 0.18);
-		color: var(--bamero-cta);
+		color: var(--bamero-gold-ink);
 	}
 
 	.bamero-hero {
@@ -4466,7 +4470,7 @@ button.wc-block-components-button:hover {
 	margin-block-start: 0;
 }
 .bamero-pdp-summary .wp-block-woocommerce-product-price {
-	color: var(--bamero-cta, #8A5A00);
+	color: var(--bamero-gold-ink);
 	font-size: clamp(1.25rem, 1rem + 0.8vw, 1.8rem);
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
@@ -4508,4 +4512,94 @@ button.wc-block-components-button:hover {
 	border-color: rgba(255, 255, 255, 0.18);
 	color: var(--wp--preset--color--base);
 	filter: brightness(0.94);
+}
+
+/* =========================================================================
+   BAMERO LUXURY GOLD REDESIGN LAYER (0.8.0)
+   -------------------------------------------------------------------------
+   Adds the owner-approved luxury gold treatment on top of the existing
+   design system:
+     - .bamero-btn--buy-final: bright champagne gold fill (#C9A227) with the
+       charcoal label (#202832 = 6.15:1), hover (#B08E1E = 4.77:1 with the
+       label), pressed state via --bamero-cta-active, and a primary
+       focus-visible outline.
+     - .bamero-product-card: refined hover lift.
+     - Mobile (max-width: 1024px) and desktop/mobile separation (max-width: 768px).
+   ========================================================================= */
+
+/* Gold buy button (final purchase call to action). */
+.bamero-btn--buy-final {
+	align-items: center;
+	background: var(--bamero-cta);
+	border: 1px solid var(--bamero-gold-ink);
+	border-radius: var(--bamero-radius-pill);
+	box-sizing: border-box;
+	color: var(--wp--preset--color--contrast);
+	cursor: pointer;
+	display: inline-flex;
+	font-family: inherit;
+	font-weight: 700;
+	justify-content: center;
+	min-height: 3.1rem;
+	padding: 0.6rem 1.4rem;
+	transition:
+		background-color var(--bamero-transition-base),
+		border-color var(--bamero-transition-base),
+		box-shadow var(--bamero-transition-base),
+		color var(--bamero-transition-base),
+		transform var(--bamero-transition-base);
+}
+
+.bamero-btn--buy-final:hover:not(:disabled) {
+	background: var(--bamero-cta-hover);
+	border-color: var(--bamero-cta-hover);
+	box-shadow: 0 1rem 2rem -0.75rem rgba(201, 162, 39, 0.35);
+	transform: translateY(-1px);
+}
+
+.bamero-btn--buy-final:active:not(:disabled) {
+	background: var(--bamero-cta-active);
+	border-color: var(--bamero-cta-active);
+	transform: translateY(0);
+}
+
+.bamero-btn--buy-final:focus-visible {
+	outline: 3px solid var(--wp--preset--color--primary);
+	outline-offset: 2px;
+}
+
+/* Product card refinement: lift on hover, calmer edge. */
+.bamero-product-card {
+	transition:
+		transform var(--bamero-transition-base),
+		box-shadow var(--bamero-transition-base);
+}
+
+.bamero-product-card:hover {
+	box-shadow:
+		0 1px 2px rgba(32, 40, 50, 0.04),
+		0 1.25rem 2.5rem -1.25rem rgba(36, 91, 138, 0.18);
+	transform: translateY(-4px);
+}
+
+/* Mobile (≤1024px) vs desktop separation: header wraps, footer stacks. */
+@media (max-width: 1024px) {
+	.bamero-header-inner {
+		flex-wrap: wrap;
+		row-gap: var(--bamero-space-3);
+	}
+
+	.bamero-footer-grid > .wp-block-column {
+		flex-basis: 50%;
+	}
+}
+
+@media (max-width: 768px) {
+	.bamero-footer-grid > .wp-block-column {
+		flex-basis: 100%;
+	}
+
+	.bamero-btn--buy-final {
+		width: 100%;
+	}
 }

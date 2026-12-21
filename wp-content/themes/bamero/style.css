@@ -73,12 +73,14 @@ Text Domain: bamero
 	--bamero-space-5: 1.5rem;
 	--bamero-space-6: 2rem;
 	/* Warm commerce CTA, reserved for add-to-cart, proceed-to-checkout and
-	   place-order. #C9A227 with the charcoal label #202832 = 6.15:1
-	   (WCAG AA). #B08E1E with the charcoal label = 4.77:1 (WCAG AA). */
+	   place-order. Single source of truth: #C9A227 with the charcoal label
+	   #202832 = 6.15:1 (WCAG AA); hover/pressed #B08E1E with the label =
+	   4.77:1 (WCAG AA). #9A7A15 was rejected as a fill: 3.66:1 with #202832
+	   and 4.06:1 with #fff, both below AA. */
 	--bamero-cta: #C9A227;
 	--bamero-cta-hover: #B08E1E;
 	--bamero-cta-active: #B08E1E;
-	--bamero-shadow-cta: 0 0.65rem 1.35rem -0.5rem rgba(201, 162, 39, 0.5);
+	--bamero-shadow-cta: 0 0.7rem 1.45rem -0.5rem rgba(201, 162, 39, 0.38);
 	/* Gold ink for text/borders on light surfaces: #8A5A00 on white = 5.93:1. */
 	--bamero-gold-ink: #8A5A00;
 	--bamero-gutter: clamp(1rem, 3vw, 2rem);
@@ -4058,14 +4060,8 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
    ========================================================================= */
 
 :root {
-	/* Bright champagne gold fill with the charcoal label (#C9A227 on
-	   #202832 = 6.15:1; #B08E1E on #202832 = 4.77:1, both WCAG AA).
-	   #9A7A15 cannot carry a text label at WCAG AA (3.66:1 with #202832),
-	   so the pressed state is expressed by transform/shadow instead. */
-	--bamero-cta: #C9A227;
-	--bamero-cta-hover: #B08E1E;
-	--bamero-cta-active: #B08E1E;
-	--bamero-shadow-cta: 0 0.7rem 1.45rem -0.5rem rgba(201, 162, 39, 0.38);
+	/* The CTA tokens (--bamero-cta, -hover, -active, -shadow-cta) are
+	   declared once in the :root token block at the top of this file. */
 	--bamero-shadow-primary: var(--bamero-shadow-cta);
 	--bamero-card-border: rgba(138, 90, 0, 0.16);
 	--bamero-card-highlight: rgba(201, 174, 120, 0.18);
@@ -4523,16 +4519,15 @@ button.wc-block-components-button:hover {
    -------------------------------------------------------------------------
    Adds the owner-approved luxury gold treatment on top of the existing
    design system:
-     - .bamero-btn--primary / .bamero-btn--buy-final: bright champagne gold
-       fill (#C9A227) with the charcoal label (#202832 = 6.15:1), hover
-       (#B08E1E = 4.77:1 with the label), pressed state via transform,
-       and a primary focus-visible outline.
+     - .bamero-btn--buy-final: bright champagne gold fill (#C9A227) with the
+       charcoal label (#202832 = 6.15:1), hover (#B08E1E = 4.77:1 with the
+       label), pressed state via --bamero-cta-active, and a primary
+       focus-visible outline.
      - .bamero-product-card: refined hover lift.
      - Mobile (max-width: 1024px) and desktop/mobile separation (max-width: 768px).
    ========================================================================= */
 
-/* Gold primary button (add-to-cart, proceed to checkout, final buy). */
-.bamero-btn--primary,
+/* Gold buy button (final purchase call to action). */
 .bamero-btn--buy-final {
 	align-items: center;
 	background: var(--bamero-cta);
@@ -4555,7 +4550,6 @@ button.wc-block-components-button:hover {
 		transform var(--bamero-transition-base);
 }
 
-.bamero-btn--primary:hover:not(:disabled),
 .bamero-btn--buy-final:hover:not(:disabled) {
 	background: var(--bamero-cta-hover);
 	border-color: var(--bamero-cta-hover);
@@ -4563,14 +4557,12 @@ button.wc-block-components-button:hover {
 	transform: translateY(-1px);
 }
 
-.bamero-btn--primary:active:not(:disabled),
 .bamero-btn--buy-final:active:not(:disabled) {
 	background: var(--bamero-cta-active);
 	border-color: var(--bamero-cta-active);
 	transform: translateY(0);
 }
 
-.bamero-btn--primary:focus-visible,
 .bamero-btn--buy-final:focus-visible {
 	outline: 3px solid var(--wp--preset--color--primary);
 	outline-offset: 2px;
@@ -4607,7 +4599,6 @@ button.wc-block-components-button:hover {
 		flex-basis: 100%;
 	}
 
-	.bamero-btn--primary,
 	.bamero-btn--buy-final {
 		width: 100%;
 	}

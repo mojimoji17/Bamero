@@ -563,7 +563,7 @@ function bamero_render_coverage_calculator(): void {
  */
 function bamero_checkout_must_be_logged_in_message(): string {
 	return esc_html__(
-		'برای ادامه خرید باید وارد شوید؛ ورود مشتریان فقط از طریق رمز یک‌بارمصرد پیامکی ملی‌پیامک انجام می‌شود.',
+		'برای ادامه خرید باید وارد شوید؛ ورود مشتریان فقط از طریق رمز یک‌بارمصرف پیامکی ملی‌پیامک انجام می‌شود.',
 		'bamero'
 	);
 }

@@ -67,6 +67,7 @@ final class ThemeBootstrapTest extends TestCase {
 		WpStubs::$theme_supports   = array();
 		WpStubs::$enqueued_styles  = array();
 		WpStubs::$image_sizes      = array();
+		WpStubs::$script_data      = array();
 		WpStubs::$textdomain_loads = array();
 		WpStubs::$i18n_calls       = array();
 
@@ -101,18 +102,48 @@ final class ThemeBootstrapTest extends TestCase {
 	 * child at 10 (or the parent at 20) keeps every individual assertion in
 	 * this file green while the child theme silently stops overriding
 	 * anything - which is why the two registrations are asserted TOGETHER.
+	 * bamero_defer_jquery is registered in the parent file (before the child
+	 * loads) but fires at priority 25, after both enqueue handlers.
 	 */
 	public function test_child_enqueues_after_the_parent_so_its_overrides_win(): void {
 		$this->assertSame(
-			array( 'bamero_enqueue_styles', 'bamero_child_enqueue_styles' ),
+			array( 'bamero_enqueue_styles', 'bamero_defer_jquery', 'bamero_child_enqueue_styles' ),
 			WpStubs::$action_callbacks['wp_enqueue_scripts'] ?? array(),
-			'wp_enqueue_scripts must hold exactly the parent handler then the child handler, in that registration order.'
+			'wp_enqueue_scripts must hold the parent handler, then the jquery deferral, then the child handler, in that registration order.'
 		);
 
 		$this->assertSame(
-			array( 10, 20 ),
+			array( 10, 25, 20 ),
 			WpStubs::$action_priorities['wp_enqueue_scripts'] ?? array(),
-			'The parent must be priority 10 and the child priority 20: WordPress fires lower priorities first, and the child stylesheet has to come second in the cascade.'
+			'The parent must be priority 10, the child priority 20, and the jquery deferral 25: WordPress fires lower priorities first, and the child stylesheet has to come second in the cascade.'
+		);
+	}
+
+	/**
+	 * Input:    wp_enqueue_scripts fired through the WordPress stubs
+	 * Action:   read back what wp_script_add_data() received
+	 * Expected: jquery and jquery-migrate both carry strategy=defer, so they
+	 *           stop blocking first paint; every other head script is already
+	 *           defer/module and none of the head inline scripts uses jQuery
+	 * Actual:   see assertion below
+	 */
+	public function test_jquery_is_registered_with_a_delayed_strategy(): void {
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$jquery_rows = array();
+		foreach ( WpStubs::$script_data as $row ) {
+			if ( in_array( $row[0], array( 'jquery', 'jquery-migrate' ), true ) ) {
+				$jquery_rows[] = $row;
+			}
+		}
+
+		$this->assertSame(
+			array(
+				array( 'jquery', 'strategy', 'defer' ),
+				array( 'jquery-migrate', 'strategy', 'defer' ),
+			),
+			$jquery_rows,
+			'jQuery and its migrate shim must be registered with the delayed "defer" strategy: without it they are the only render-blocking scripts in the head.'
 		);
 	}
 

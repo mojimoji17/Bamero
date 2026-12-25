@@ -157,6 +157,13 @@ final class WpStubs {
 	public static array $enqueued_styles = array();
 
 	/**
+	 * Image sizes registered through add_image_size(), in call order.
+	 *
+	 * @var list<array{name: string, width: int, height: int, crop: bool}>
+	 */
+	public static array $image_sizes = array();
+
+	/**
 	 * Domain and path passed to load_theme_textdomain(), in call order.
 	 *
 	 * @var list<array{0: string, 1: string|false}>
@@ -470,6 +477,7 @@ final class WpStubs {
 		self::$logger_calls               = array();
 		self::$theme_supports             = array();
 		self::$enqueued_styles            = array();
+		self::$image_sizes                = array();
 		self::$textdomain_loads           = array();
 		self::$i18n_calls                 = array();
 		self::$filters                    = array();

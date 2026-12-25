@@ -24,6 +24,13 @@ function bamero_theme_setup(): void {
 	foreach ( ThemeMetadata::theme_supports() as $feature ) {
 		add_theme_support( $feature );
 	}
+
+	// The 449x512 brand logo is rendered at 48px. Without a small size that
+	// keeps the logo's ratio, wp_calculate_image_srcset() rejects the square
+	// 100/150/300 crops and the browser downloads the 114 KB 263x300 file.
+	// 112x128 matches the 449x512 ratio within the 1px wp_image_matches_ratio()
+	// tolerance, so the srcset gains a light candidate the logo can use.
+	add_image_size( 'bamero-logo', 112, 128, true );
 }
 add_action( 'after_setup_theme', 'bamero_theme_setup' );
 
@@ -447,6 +454,26 @@ function bamero_seo_head(): void {
 	);
 }
 add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Preload only the Vazir weights the storefront renders.
+ *
+ * The theme.json file declares five weights but style.css only uses 400, 500
+ * and 700; preloading Thin/Light would download bytes no rule asks for.
+ * Without this the browser discovers the fonts only after CSS layout, so text
+ * paints in the fallback face and reflows on swap.
+ */
+function bamero_preload_fonts(): void {
+	$fonts = array( 'Vazir.woff2', 'Vazir-Medium.woff2', 'Vazir-Bold.woff2' );
+
+	foreach ( $fonts as $font ) {
+		printf(
+			'<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n",
+			esc_url( get_template_directory_uri() . '/assets/fonts/' . $font )
+		);
+	}
+}
+add_action( 'wp_head', 'bamero_preload_fonts', 1 );
 
 /**
  * Remove the public users REST routes for unauthenticated requests.

@@ -187,6 +187,17 @@ if ( ! function_exists( 'add_theme_support' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_image_size' ) ) {
+	function add_image_size( string $name, int $width = 0, int $height = 0, bool $crop = false ): void {
+		WpStubs::$image_sizes[] = array(
+			'name'   => $name,
+			'width'  => $width,
+			'height' => $height,
+			'crop'   => $crop,
+		);
+	}
+}
+
 if ( ! function_exists( 'wp_enqueue_style' ) ) {
 	function wp_enqueue_style(
 		string $handle,

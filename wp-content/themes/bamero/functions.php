@@ -459,10 +459,21 @@ function bamero_seo_head(): void {
 			'description'  => bamero_store_description(),
 			'inLanguage'   => 'fa-IR',
 			'areaServed'   => 'IR',
+			'address'      => array(
+				'@type'           => 'PostalAddress',
+				'streetAddress'   => 'خیابان خرم جنوبی، پشت ایستگاه صمدیه',
+				'addressLocality' => 'اصفهان',
+				'addressCountry'  => 'IR',
+			),
 			'contactPoint' => array(
 				'@type'             => 'ContactPoint',
 				'contactType'       => 'customer support',
+				'telephone'         => '+989134292329',
 				'availableLanguage' => array( 'fa' ),
+			),
+			'sameAs'       => array(
+				'https://wa.me/989134292329',
+				'https://www.instagram.com/rang.chasb.bamero',
 			),
 		),
 		array(

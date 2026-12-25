@@ -43,10 +43,10 @@ repository does not hold.
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
 - **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
-- **Customer authentication:** candidate `bamero-auth` plugin (ADR-005) using
-  native WordPress auth/session APIs and Melipayamak SMS OTP; deterministic unit
-  tests use stubs only. Live provider delivery and staging verification are
-  `UNKNOWN`.
+- **Customer authentication:** `bamero-auth` plugin (ADR-005), merged to main
+  (PR #102, #103) but not deployed, using native WordPress auth/session APIs and
+  Melipayamak SMS OTP; deterministic unit tests use stubs only. Live provider
+  delivery and staging verification are `UNKNOWN`.
 - **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
@@ -437,7 +437,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-045).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-046).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

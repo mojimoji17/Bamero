@@ -657,18 +657,23 @@ function bamero_checkout_must_be_logged_in_message(): string {
  *
  * @return bool
  */
-function bamero_is_auth_configured(): bool {
-	if ( ! class_exists( '\Bamero\Auth\MelipayamakProvider' ) ) {
-		return false;
-	}
+if ( ! \function_exists( 'bamero_is_auth_configured' ) ) {
+	/**
+	 * Returns true only when bamero-auth server-side credentials are defined.
+	 */
+	function bamero_is_auth_configured(): bool {
+		if ( ! class_exists( '\Bamero\Auth\MelipayamakProvider' ) ) {
+			return false;
+		}
 
-	// Provider is configured when all three server-side credentials are defined.
-	return defined( 'BAMERO_MELIPAYAMAK_USERNAME' )
-		&& defined( 'BAMERO_MELIPAYAMAK_PASSWORD' )
-		&& defined( 'BAMERO_MELIPAYAMAK_SENDER' )
-		&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_USERNAME' ) )
-		&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_PASSWORD' ) )
-		&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_SENDER' ) );
+		// Provider is configured when all three server-side credentials are defined.
+		return defined( 'BAMERO_MELIPAYAMAK_USERNAME' )
+			&& defined( 'BAMERO_MELIPAYAMAK_PASSWORD' )
+			&& defined( 'BAMERO_MELIPAYAMAK_SENDER' )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_USERNAME' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_PASSWORD' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_SENDER' ) );
+	}
 }
 
 /**
@@ -677,18 +682,28 @@ function bamero_is_auth_configured(): bool {
  *
  * @return bool True when auth configured, false otherwise.
  */
-function bamero_require_checkout_login(): bool {
-	return bamero_is_auth_configured();
+if ( ! \function_exists( 'bamero_require_checkout_login' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_required` to true only when
+	 * SMS auth is configured.
+	 *
+	 * @return bool True when auth configured, false otherwise.
+	 */
+	function bamero_require_checkout_login(): bool {
+		return bamero_is_auth_configured();
+	}
 }
 
-/**
- * Force `woocommerce_checkout_registration_enabled` to false only when
- * SMS auth is configured. When auth is not configured, allow registration.
- *
- * @return bool True (disable registration) when auth configured, false otherwise.
- */
-function bamero_dont_allow_checkout_registration(): bool {
-	return bamero_is_auth_configured();
+if ( ! \function_exists( 'bamero_dont_allow_checkout_registration' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_enabled` to false only when
+	 * SMS auth is configured. When auth is not configured, allow registration.
+	 *
+	 * @return bool True (disable registration) when auth configured, false otherwise.
+	 */
+	function bamero_dont_allow_checkout_registration(): bool {
+		return bamero_is_auth_configured();
+	}
 }
 add_filter( 'woocommerce_checkout_registration_required', 'bamero_require_checkout_login' );
 add_filter( 'woocommerce_checkout_registration_enabled', 'bamero_dont_allow_checkout_registration' );

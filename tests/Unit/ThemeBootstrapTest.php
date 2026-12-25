@@ -890,14 +890,19 @@ final class ThemeBootstrapTest extends TestCase {
 	 *           that purchase is limited to logged-in customers.
 	 */
 	public function test_checkout_purchase_is_limited_to_logged_in_customers(): void {
+		// The checkout lock is conditional on SMS auth being configured
+		// (P3). When credentials are not defined, WooCommerce defaults apply.
+		$auth_configured = \bamero_is_auth_configured();
+
 		$required = WpStubs::$filter_callbacks['woocommerce_checkout_registration_required'][0] ?? null;
 		$this->assertTrue(
 			is_callable( $required ),
 			'woocommerce_checkout_registration_required must be registered with a callable.'
 		);
-		$this->assertTrue(
+		$this->assertSame(
+			$auth_configured,
 			$required(),
-			'woocommerce_checkout_registration_required must force registration (login) to be required.'
+			'woocommerce_checkout_registration_required must match auth configuration.'
 		);
 
 		$enabled = WpStubs::$filter_callbacks['woocommerce_checkout_registration_enabled'][0] ?? null;
@@ -905,9 +910,10 @@ final class ThemeBootstrapTest extends TestCase {
 			is_callable( $enabled ),
 			'woocommerce_checkout_registration_enabled must be registered with a callable.'
 		);
-		$this->assertFalse(
+		$this->assertSame(
+			$auth_configured,
 			$enabled(),
-			'woocommerce_checkout_registration_enabled must force inline checkout registration off.'
+			'woocommerce_checkout_registration_enabled must match auth configuration.'
 		);
 
 		$message = WpStubs::$filter_callbacks['woocommerce_checkout_must_be_logged_in_message'][0] ?? null;

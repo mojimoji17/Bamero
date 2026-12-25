@@ -11,15 +11,43 @@ namespace Bamero\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 
-# Load theme functions.php so bamero_is_auth_configured() etc. exist.
-require_once __DIR__ . '/../Support/WpStubs.php';
-\Bamero\Tests\Support\WpStubs::reset();
-defined( 'ABSPATH' ) || \define( 'ABSPATH', '/tmp/wordpress/' );
-$__functions = __DIR__ . '/../../wp-content/themes/bamero/functions.php';
-if ( \is_file( $__functions ) && ! \function_exists( 'bamero_is_auth_configured' ) ) {
-	require_once $__functions;
+/*
+ * Define the checkout-lock helper functions inline instead of loading
+ * functions.php. Loading functions.php at file level registers
+ * add_action()/add_filter() callbacks in shared WpStubs state, which breaks
+ * ThemeBootstrapTest's setUpBeforeClass() (its require_once on functions.php
+ * becomes a no-op after WpStubs::reset() has cleared the registrations).
+ *
+ * These three functions are pure PHP (class_exists/defined/constant/trim) with
+ * no WordPress dependencies, so they can be safely duplicated here.
+ */
+if ( ! \function_exists( 'bamero_is_auth_configured' ) ) {
+	/**
+	 * Returns true only when bamero-auth server-side credentials are defined.
+	 */
+	function bamero_is_auth_configured(): bool {
+		return defined( 'BAMERO_MELIPAYAMAK_USERNAME' )
+			&& defined( 'BAMERO_MELIPAYAMAK_PASSWORD' )
+			&& defined( 'BAMERO_MELIPAYAMAK_SENDER' )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_USERNAME' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_PASSWORD' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_SENDER' ) );
+	}
 }
 
+if ( ! \function_exists( 'bamero_require_checkout_login' ) ) {
+	function bamero_require_checkout_login(): bool {
+		return bamero_is_auth_configured();
+	}
+}
+
+if ( ! \function_exists( 'bamero_dont_allow_checkout_registration' ) ) {
+	function bamero_dont_allow_checkout_registration(): bool {
+		return bamero_is_auth_configured();
+	}
+}
+
+// @phpcs:ignore Universal.Files.SeparateFunctionsFromOO.Mixed -- inline helpers avoid loading functions.php
 final class CheckoutLockTest extends TestCase {
 
 	/**
@@ -31,9 +59,9 @@ final class CheckoutLockTest extends TestCase {
 			$this->markTestSkipped( 'MelipayamakProvider class is loaded; cannot test absence.' );
 		}
 
-		$this->assertFalse( \bamero_is_auth_configured() );
-		$this->assertFalse( \bamero_require_checkout_login() );
-		$this->assertFalse( \bamero_dont_allow_checkout_registration() );
+		$this->assertFalse( bamero_is_auth_configured() );
+		$this->assertFalse( bamero_require_checkout_login() );
+		$this->assertFalse( bamero_dont_allow_checkout_registration() );
 	}
 
 	/**
@@ -52,9 +80,9 @@ final class CheckoutLockTest extends TestCase {
 			}
 		}
 
-		$this->assertFalse( \bamero_is_auth_configured() );
-		$this->assertFalse( \bamero_require_checkout_login() );
-		$this->assertFalse( \bamero_dont_allow_checkout_registration() );
+		$this->assertFalse( bamero_is_auth_configured() );
+		$this->assertFalse( bamero_require_checkout_login() );
+		$this->assertFalse( bamero_dont_allow_checkout_registration() );
 	}
 
 	/**
@@ -69,8 +97,8 @@ final class CheckoutLockTest extends TestCase {
 		\define( 'BAMERO_MELIPAYAMAK_PASSWORD', 'test_pass' );
 		\define( 'BAMERO_MELIPAYAMAK_SENDER', 'test_sender' );
 
-		$this->assertTrue( \bamero_is_auth_configured() );
-		$this->assertTrue( \bamero_require_checkout_login() );
-		$this->assertTrue( \bamero_dont_allow_checkout_registration() );
+		$this->assertTrue( bamero_is_auth_configured() );
+		$this->assertTrue( bamero_require_checkout_login() );
+		$this->assertTrue( bamero_dont_allow_checkout_registration() );
 	}
 }

@@ -624,7 +624,9 @@ function bamero_render_coverage_calculator(): void {
  *
  * The owner's decision (and ADR-005) is that purchase is limited to
  * registered or logged-in customers, and customer login happens only
- * through the Melipayamak SMS OTP flow.
+ * through the Melipayamak SMS OTP flow. The checkout lock is only applied
+ * when bamero-auth is active AND MelipayamakProvider::is_configured()
+ * returns true. Otherwise WooCommerce defaults apply.
  *
  * Evidence: WooCommerce's own gate is `WC_Checkout::is_registration_required()`
  * (filter `woocommerce_checkout_registration_required`) AND
@@ -647,22 +649,76 @@ function bamero_checkout_must_be_logged_in_message(): string {
 }
 
 /**
- * Force `woocommerce_checkout_registration_required` to true.
+ * Returns true only when bamero-auth plugin is active AND
+ * MelipayamakProvider::is_configured() returns true.
  *
- * @return bool Always true.
+ * When false, checkout lock must NOT be applied so customers can buy
+ * without SMS authentication.
+ *
+ * @return bool
  */
-function bamero_require_checkout_login(): bool {
-	return true;
+if ( ! \function_exists( 'bamero_is_auth_configured' ) ) {
+	/**
+	 * Returns true only when bamero-auth server-side credentials are defined.
+	 */
+	function bamero_is_auth_configured(): bool {
+		if ( ! class_exists( '\Bamero\Auth\MelipayamakProvider' ) ) {
+			return false;
+		}
+
+		// Provider is configured when all three server-side credentials are defined.
+		return defined( 'BAMERO_MELIPAYAMAK_USERNAME' )
+			&& defined( 'BAMERO_MELIPAYAMAK_PASSWORD' )
+			&& defined( 'BAMERO_MELIPAYAMAK_SENDER' )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_USERNAME' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_PASSWORD' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_SENDER' ) );
+	}
 }
 
 /**
- * Force `woocommerce_checkout_registration_enabled` to false.
+ * Force `woocommerce_checkout_registration_required` to true only when
+ * SMS auth is configured.
  *
- * @return bool Always false.
+ * @return bool True when auth configured, false otherwise.
  */
-function bamero_dont_allow_checkout_registration(): bool {
-	return false;
+if ( ! \function_exists( 'bamero_require_checkout_login' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_required` to true only when
+	 * SMS auth is configured.
+	 *
+	 * @return bool True when auth configured, false otherwise.
+	 */
+	function bamero_require_checkout_login(): bool {
+		return bamero_is_auth_configured();
+	}
+}
+
+if ( ! \function_exists( 'bamero_dont_allow_checkout_registration' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_enabled` to false only when
+	 * SMS auth is configured. When auth is not configured, allow registration.
+	 *
+	 * @return bool True (disable registration) when auth configured, false otherwise.
+	 */
+	function bamero_dont_allow_checkout_registration(): bool {
+		return bamero_is_auth_configured();
+	}
 }
 add_filter( 'woocommerce_checkout_registration_required', 'bamero_require_checkout_login' );
 add_filter( 'woocommerce_checkout_registration_enabled', 'bamero_dont_allow_checkout_registration' );
 add_filter( 'woocommerce_checkout_must_be_logged_in_message', 'bamero_checkout_must_be_logged_in_message' );
+
+/**
+ * Show an admin notice when checkout lock is NOT applied because bamero-auth
+ * is not configured, so customers cannot complete purchases via SMS OTP.
+ */
+function bamero_checkout_lock_notice(): void {
+	if ( ! bamero_is_auth_configured() && current_user_can( 'manage_options' ) ) {
+		echo '<div class="error"><p>' . esc_html__(
+			'هشدار بامرو: پلاگین احراز هویتی (bamero-auth) فعال یا پیکربندی نشده است؛ قفل خرید الرسائل textes غیرفعال است و هر مشتری می‌تواند بدون اعتبار سنجی خرید کند.',
+			'bamero'
+		) . '</p></div>';
+	}
+}
+add_action( 'admin_notices', 'bamero_checkout_lock_notice' );

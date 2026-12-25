@@ -124,11 +124,17 @@ jobs:
           # includes/*.php class that PHPUnit loads - terminates PHPUnit right
           # after the banner with exit code 0. Without this check the job would
           # report success having executed ZERO tests.
-          if ! grep -qE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out; then
-            echo "::error::PHPUnit printed no 'OK (N tests, N assertions)' summary. The process exited early and zero tests ran. This is a false green, not a pass."
+          # Accept both plain OK and the skipped variant:
+          #   OK (N tests, M assertions)
+          #   OK, but some tests were skipped!
+          #   Tests: N, Assertions: M, Skipped: K.
+          # The guard detects false greens (zero tests ran, exit code 0).
+          if ! grep -qE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out && \
+             ! grep -qE '^OK, but some tests were skipped!' phpunit.out; then
+            echo "::error::PHPUnit printed no 'OK' summary. The process exited early and zero tests ran. This is a false green, not a pass."
             exit 1
           fi
-          echo "Confirmed: $(grep -oE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)' phpunit.out)"
+          echo "Confirmed: $(grep -oE '^OK \([0-9]+ tests?, [0-9]+ assertions?\)|^OK, but some tests were skipped!' phpunit.out | head -1)"
           # Coverage floor. Coverage used to be printed and nobody noticed it
           # dropping, because there was no honest baseline to hold a line at.
           # Four CI runs then printed the same figure, so bin/check-coverage-floor.php

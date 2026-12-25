@@ -4603,3 +4603,31 @@ button.wc-block-components-button:hover {
 		width: 100%;
 	}
 }
+
+/* Bamero contact icons */
+.bamero-contact-icons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin: 0.75rem 0;
+}
+.bamero-contact-icon {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.5rem 0.75rem;
+	border-radius: 8px;
+	background: rgba(138, 90, 0, 0.08);
+	color: var(--bamero-cta, #8A5A00);
+	text-decoration: none;
+	font-size: 0.85rem;
+	font-weight: 500;
+	transition: background 0.2s, transform 0.2s;
+}
+.bamero-contact-icon:hover {
+	background: rgba(138, 90, 0, 0.16);
+	transform: translateY(-2px);
+}
+.bamero-contact-icon svg {
+	flex-shrink: 0;
+}

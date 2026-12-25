@@ -66,6 +66,7 @@ final class ThemeBootstrapTest extends TestCase {
 	protected function setUp(): void {
 		WpStubs::$theme_supports   = array();
 		WpStubs::$enqueued_styles  = array();
+		WpStubs::$image_sizes      = array();
 		WpStubs::$textdomain_loads = array();
 		WpStubs::$i18n_calls       = array();
 
@@ -140,6 +141,31 @@ final class ThemeBootstrapTest extends TestCase {
 			6,
 			WpStubs::$theme_supports,
 			'ThemeMetadata::theme_supports() declares six features; fewer registrations means the loop stopped early.'
+		);
+	}
+
+	/**
+	 * Input:    after_setup_theme fired through the WordPress stubs
+	 * Action:   read back what add_image_size() received
+	 * Expected: one bamero-logo 112x128 cropped size - the ratio-matched
+	 *           candidate wp_calculate_image_srcset() needs so a 48px logo
+	 *           stops downloading the 114 KB 263x300 file
+	 * Actual:   see assertion below
+	 */
+	public function test_after_setup_theme_registers_the_logo_srcset_size(): void {
+		WpStubs::fire_action( 'after_setup_theme' );
+
+		$this->assertSame(
+			array(
+				array(
+					'name'   => 'bamero-logo',
+					'width'  => 112,
+					'height' => 128,
+					'crop'   => true,
+				),
+			),
+			WpStubs::$image_sizes,
+			'add_image_size() must register the 112x128 logo size: the 100/150/300 crops are rejected by wp_image_matches_ratio() and the browser falls back to the 263x300 medium file.'
 		);
 	}
 
@@ -653,6 +679,32 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( 'property="og:type" content="product"', $output );
 		// Organization identity stays constant even on product views.
 		$this->assertStringContainsString( 'فروشگاه تخصصی رنگ، چسب، عایق', $output );
+	}
+
+	public function test_wp_head_preloads_only_the_three_vazir_weights_the_theme_uses(): void {
+		$this->reset_seo_context();
+
+		ob_start();
+		WpStubs::fire_action( 'wp_head' );
+		$output = (string) ob_get_clean();
+
+		foreach ( array( 'Vazir.woff2', 'Vazir-Medium.woff2', 'Vazir-Bold.woff2' ) as $font ) {
+			$this->assertStringContainsString(
+				sprintf(
+					'<link rel="preload" href="%s/assets/fonts/%s" as="font" type="font/woff2" crossorigin>',
+					WpStubs::$template_directory_uri,
+					$font
+				),
+				$output,
+				"style.css renders weight {$font} but wp_head does not preload it; the text paints in the fallback face and reflows on swap."
+			);
+		}
+
+		$this->assertSame(
+			3,
+			substr_count( $output, 'as="font"' ),
+			'Exactly the three weights style.css uses may be preloaded; Thin/Light are unused and would add bytes no rule asks for.'
+		);
 	}
 
 	public function test_restrict_users_endpoint_removes_routes_when_anonymous(): void {

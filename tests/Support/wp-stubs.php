@@ -224,6 +224,14 @@ if ( ! function_exists( 'wp_enqueue_style' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_dequeue_style' ) ) {
+	function wp_dequeue_style( string $handle ): bool {
+		WpStubs::$dequeued_styles[] = $handle;
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wp_get_theme' ) ) {
 	/**
 	 * Returns the theme WordPress would resolve for the given slug: the
@@ -844,6 +852,12 @@ function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.Fu
 // Query-context stubs for the theme SEO head (bamero_seo_head). Defaults
 // describe the front page; tests flip the WpStubs flags explicitly.
 // ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'is_front_page' ) ) {
+	function is_front_page(): bool {
+		return WpStubs::$is_front_page;
+	}
+}
 
 if ( ! function_exists( 'is_singular' ) ) {
 	function is_singular(): bool {

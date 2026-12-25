@@ -66,7 +66,9 @@ final class ThemeBootstrapTest extends TestCase {
 	protected function setUp(): void {
 		WpStubs::$theme_supports   = array();
 		WpStubs::$enqueued_styles  = array();
+		WpStubs::$dequeued_styles  = array();
 		WpStubs::$image_sizes      = array();
+		WpStubs::$is_front_page    = true;
 		WpStubs::$script_data      = array();
 		WpStubs::$textdomain_loads = array();
 		WpStubs::$i18n_calls       = array();
@@ -107,15 +109,15 @@ final class ThemeBootstrapTest extends TestCase {
 	 */
 	public function test_child_enqueues_after_the_parent_so_its_overrides_win(): void {
 		$this->assertSame(
-			array( 'bamero_enqueue_styles', 'bamero_defer_jquery', 'bamero_child_enqueue_styles' ),
+			array( 'bamero_enqueue_styles', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles', 'bamero_child_enqueue_styles' ),
 			WpStubs::$action_callbacks['wp_enqueue_scripts'] ?? array(),
-			'wp_enqueue_scripts must hold the parent handler, then the jquery deferral, then the child handler, in that registration order.'
+			'wp_enqueue_scripts must hold the parent handler, the jquery deferral, the legacy-style cleanup, then the child handler, in that registration order.'
 		);
 
 		$this->assertSame(
-			array( 10, 25, 20 ),
+			array( 10, 25, 100, 20 ),
 			WpStubs::$action_priorities['wp_enqueue_scripts'] ?? array(),
-			'The parent must be priority 10, the child priority 20, and the jquery deferral 25: WordPress fires lower priorities first, and the child stylesheet has to come second in the cascade.'
+			'The parent must be priority 10, the child priority 20, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
 		);
 	}
 
@@ -146,6 +148,34 @@ final class ThemeBootstrapTest extends TestCase {
 			),
 			$jquery_rows,
 			'jquery-core and its migrate shim must carry the delayed "defer" strategy: without it jQuery stays render-blocking in the head.'
+		);
+	}
+
+	/**
+	 * Input:    wp_enqueue_scripts fired with is_front_page() true, then false
+	 * Action:   read back what wp_dequeue_style() received
+	 * Expected: the three legacy WooCommerce stylesheets are dequeued on the
+	 *           block-built front page only; classic templates keep them
+	 * Actual:   see assertions below
+	 */
+	public function test_legacy_woocommerce_styles_are_dequeued_on_the_front_page_only(): void {
+		WpStubs::$is_front_page = true;
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$this->assertSame(
+			array( 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general' ),
+			WpStubs::$dequeued_styles,
+			'The front page renders WooCommerce blocks only, so the legacy layout, smallscreen and general stylesheets must be dequeued there.'
+		);
+
+		WpStubs::$dequeued_styles = array();
+		WpStubs::$is_front_page   = false;
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$this->assertSame(
+			array(),
+			WpStubs::$dequeued_styles,
+			'Classic templates such as the my-account shortcode still need the legacy WooCommerce stylesheets.'
 		);
 	}
 

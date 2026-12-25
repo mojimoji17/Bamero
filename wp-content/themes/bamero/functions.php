@@ -69,6 +69,26 @@ function bamero_defer_jquery(): void {
 add_action( 'wp_enqueue_scripts', 'bamero_defer_jquery', 25 );
 
 /**
+ * Drop WooCommerce's legacy front-end stylesheets on the block-built front page.
+ *
+ * The front page renders only WooCommerce blocks (product collection,
+ * mini-cart); PSI's CSS coverage measured woocommerce-general as 99.4% unused
+ * there, and woocommerce-layout, woocommerce-smallscreen and
+ * woocommerce-general together add ~21 KB of render-blocking CSS. Classic
+ * templates such as the my-account shortcode keep them.
+ */
+function bamero_drop_legacy_woocommerce_styles(): void {
+	if ( ! is_front_page() ) {
+		return;
+	}
+
+	foreach ( array( 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general' ) as $handle ) {
+		wp_dequeue_style( $handle );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'bamero_drop_legacy_woocommerce_styles', 100 );
+
+/**
  * Currencies whose prices are written amount-first with the unit as a word.
  *
  * Mirrors Bamero\Commerce\RialConverter without coupling the theme to that

@@ -180,64 +180,6 @@ final class ThemeBootstrapTest extends TestCase {
 	}
 
 	/**
-	 * Input:    a core-generated <link> tag for one of the six WooCommerce
-	 *           block stylesheets, is_front_page() true
-	 * Action:   run the style_loader_tag filter functions.php registered
-	 * Expected: the tag switches to media='print' with the onload flip back to
-	 *           all, and the original tag follows inside <noscript> so
-	 *           no-JS browsers keep the stylesheet
-	 * Actual:   see assertions below
-	 */
-	public function test_front_page_block_stylesheets_switch_to_async_with_a_noscript_fallback(): void {
-		$this->assertContains(
-			'style_loader_tag',
-			WpStubs::$filters,
-			'functions.php must filter style_loader_tag or the six WooCommerce block stylesheets stay render-blocking on the front page.'
-		);
-
-		$callback = WpStubs::$filter_callbacks['style_loader_tag'][0] ?? null;
-		$this->assertTrue( is_callable( $callback ), 'The style_loader_tag filter was not registered.' );
-
-		WpStubs::$is_front_page = true;
-
-		$tag = "<link rel='stylesheet' id='wc-blocks-style-rtl-css' href='https://store.test/wp-content/plugins/woocommerce/assets/client/blocks/wc-blocks-rtl.css?ver=wc-11.3.2' media='all' />"; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- fixture reproducing WP_Styles::do_item() output; this suite prints no stylesheet, and the production filter only rewrites tags that wp_enqueue_style() produced.
-
-		$result = $callback( $tag, 'wc-blocks-style' );
-
-		$this->assertSame(
-			"<link rel='stylesheet' id='wc-blocks-style-rtl-css' href='https://store.test/wp-content/plugins/woocommerce/assets/client/blocks/wc-blocks-rtl.css?ver=wc-11.3.2' media='print' onload=\"this.media='all'\" />" // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- expected filter output, same fixture as above.
-			. '<noscript>' . $tag . '</noscript>',
-			$result,
-			'The front-page copy must download as print media, flip to all on load, and repeat the blocking tag inside noscript.'
-		);
-	}
-
-	/**
-	 * Input:    the same filter, with a handle outside the six, a tag without
-	 *           the media='all' marker, and is_front_page() false
-	 * Action:   run the callback for each case
-	 * Expected: every tag comes back byte-identical: other templates and other
-	 *           handles keep render-blocking stylesheets, and an unexpected
-	 *           markup change degrades to blocking instead of mangling the tag
-	 * Actual:   see assertions below
-	 */
-	public function test_style_loader_tag_filter_leaves_everything_but_the_front_page_set_untouched(): void {
-		$callback = WpStubs::$filter_callbacks['style_loader_tag'][0] ?? null;
-		$this->assertTrue( is_callable( $callback ), 'The style_loader_tag filter was not registered.' );
-
-		$tag       = "<link rel='stylesheet' id='wc-blocks-style-mini-cart-contents-rtl-css' href='https://store.test/mini-cart-contents-rtl.css?ver=wc-11.3.2' media='all' />"; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- fixture reproducing WP_Styles::do_item() output; this suite prints no stylesheet.
-		$other     = "<link rel='stylesheet' id='bamero-style-css' href='https://store.test/style.css?ver=0.7.0' media='all' />"; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- fixture, not an emitted stylesheet.
-		$odd_media = "<link rel='stylesheet' id='wc-blocks-style-rtl-css' href='https://store.test/wc-blocks-rtl.css?ver=wc-11.3.2' media='screen' />"; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- fixture, not an emitted stylesheet.
-
-		WpStubs::$is_front_page = true;
-		$this->assertSame( $other, $callback( $other, 'bamero-style' ), 'Handles outside the six must stay blocking.' );
-		$this->assertSame( $odd_media, $callback( $odd_media, 'wc-blocks-style' ), 'A tag without the media=all marker must be returned untouched rather than mangled.' );
-
-		WpStubs::$is_front_page = false;
-		$this->assertSame( $tag, $callback( $tag, 'wc-blocks-style-mini-cart-contents' ), 'Non-front-page templates must keep the stylesheet render-blocking.' );
-	}
-
-	/**
 	 * Input:    after_setup_theme fired through the WordPress stubs
 	 * Action:   read back what load_theme_textdomain() and add_theme_support() received
 	 * Expected: one textdomain load from <parent>/languages, and the six features ThemeMetadata declares

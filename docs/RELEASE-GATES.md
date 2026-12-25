@@ -1,6 +1,6 @@
 # BAMERO — Release Readiness & Acceptance Criteria
 
-Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-045** (2026-12-18), covering local gate verification of branch `feat/release-finalization-otp-payment` at `169523f3` (full unit suite 413 tests/4825 assertions, PHPCS 89 files, PHPStan L6, PHP lint, JS tests 6/6, composer validate/audit, `git diff --check`); browser-flow evidence T-042/T-043 applies to deployed test-host commit `9ac25ad`, and exact-head live browser verification remains UNKNOWN. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
+Audit baseline: `df64413` (2026-12-01). The latest documented re-audit is `docs/TEST-EVIDENCE.md` **T-037** (2026-12-07). The most recent pass is `docs/TEST-EVIDENCE.md` **T-046** (2026-12-25), covering the merged P1/P3/P6 changes on main at `4876107` (P1 fix + conditional checkout lock) and `a6a54a2` (subnet OTP rate limiting): full unit suite 425 tests/5014 assertions with 1 documented skip, PHPCS clean, PHPStan L6, PHP lint, JS tests 6/6, composer validate/audit, `git diff --check`; browser-flow evidence T-042/T-043 applies to deployed test-host commit `9ac25ad`, and exact-head live browser verification remains UNKNOWN. Real catalog data availability, pixel visual/device-touch review, and checkout/payment/order placement remain blocked or unknown; §8.1 of the Runbook documents prerequisites, input, output and exit codes.
 
 Authority: `AGENTS.md` (its own `Version:` header is the source of truth for the
 current revision); security-reporting policy: `SECURITY.md`.
@@ -140,7 +140,7 @@ Do not mint retroactive backlog IDs (the `C-12` mistake).
 - **L-12** — Parent `style.css` has no CSS (expected for a block theme; not a defect).
 - **C-10** — Integration-suite runs and local WordPress/WooCommerce runtime checks exist (`docs/TEST-EVIDENCE.md`); missing evidence is staging/production runtime verification (live URL, HPOS, browser UAT).
 - **C-11 (remainder)** — Monitoring/alerting and executed backup→restore drill open; need a runtime.
-- **ADR-005** — SMS OTP via Melipayamak approved; candidate `bamero-auth` implementation and deterministic unit tests exist in the release-finalization branch, but staging/provider/browser verification and owner UAT are pending.
+- **ADR-005** — SMS OTP via Melipayamak approved; `bamero-auth` implementation and deterministic unit tests are merged to main (PR #102 for P1/P3, PR #103 for P6), but the plugin is not deployed and staging/provider/browser verification and owner UAT are pending.
 
 ### UNKNOWN
 

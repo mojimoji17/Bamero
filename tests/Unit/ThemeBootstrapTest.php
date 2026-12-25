@@ -122,9 +122,11 @@ final class ThemeBootstrapTest extends TestCase {
 	/**
 	 * Input:    wp_enqueue_scripts fired through the WordPress stubs
 	 * Action:   read back what wp_script_add_data() received
-	 * Expected: jquery and jquery-migrate both carry strategy=defer, so they
-	 *           stop blocking first paint; every other head script is already
-	 *           defer/module and none of the head inline scripts uses jQuery
+	 * Expected: jquery-core and jquery-migrate both carry strategy=defer, so
+	 *           they stop blocking first paint; every other head script is
+	 *           already defer/module and none of the head inline scripts uses
+	 *           jQuery. `jquery` itself is an alias without src and must not
+	 *           receive a strategy: WP_Scripts::add_data() rejects it.
 	 * Actual:   see assertion below
 	 */
 	public function test_jquery_is_registered_with_a_delayed_strategy(): void {
@@ -132,18 +134,18 @@ final class ThemeBootstrapTest extends TestCase {
 
 		$jquery_rows = array();
 		foreach ( WpStubs::$script_data as $row ) {
-			if ( in_array( $row[0], array( 'jquery', 'jquery-migrate' ), true ) ) {
+			if ( in_array( $row[0], array( 'jquery', 'jquery-core', 'jquery-migrate' ), true ) ) {
 				$jquery_rows[] = $row;
 			}
 		}
 
 		$this->assertSame(
 			array(
-				array( 'jquery', 'strategy', 'defer' ),
+				array( 'jquery-core', 'strategy', 'defer' ),
 				array( 'jquery-migrate', 'strategy', 'defer' ),
 			),
 			$jquery_rows,
-			'jQuery and its migrate shim must be registered with the delayed "defer" strategy: without it they are the only render-blocking scripts in the head.'
+			'jquery-core and its migrate shim must carry the delayed "defer" strategy: without it jQuery stays render-blocking in the head.'
 		);
 	}
 

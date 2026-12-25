@@ -89,6 +89,63 @@ function bamero_drop_legacy_woocommerce_styles(): void {
 add_action( 'wp_enqueue_scripts', 'bamero_drop_legacy_woocommerce_styles', 100 );
 
 /**
+ * Make WooCommerce's block stylesheets non-render-blocking on the front page.
+ *
+ * After the legacy dequeue above, these six handles are what is left of
+ * WooCommerce's front-page CSS in the critical path (~28 KB of the ~58 KB
+ * PSI still lists as render-blocking): wc-blocks-style 3.4 KB,
+ * mini-cart-contents 10.2 KB, packages-style 8.5 KB, store-notices 1.8 KB,
+ * product-image 1.4 KB, blocktheme 2.7 KB.
+ *
+ * A live computed-style diff of the rendered front page (411 px mobile
+ * viewport, 405 elements) showed that switching all six off changes nothing
+ * in the initial viewport; the whole-page differences are confined to
+ * below-the-fold product-card image containers and the closed mini-cart
+ * drawer, which is fixed off-screen with pointer-events: none. The
+ * print-media pattern downloads the files without blocking first paint and
+ * applies them on load; the noscript copy keeps no-JS browsers correct. If
+ * the media='all' marker is missing from a tag, it is returned untouched, so
+ * a markup change in core degrades to render-blocking, never to a broken
+ * page.
+ *
+ * @param string $tag    The complete <link> tag WordPress generated.
+ * @param string $handle The style's registered handle, without the -rtl suffix.
+ *
+ * @return string The async tag with a noscript fallback, or $tag untouched.
+ */
+function bamero_async_front_page_block_styles( string $tag, string $handle ): string {
+	if ( ! is_front_page() ) {
+		return $tag;
+	}
+
+	$async_handles = array(
+		'wc-blocks-style',
+		'wc-blocks-style-mini-cart-contents',
+		'wc-blocks-packages-style',
+		'wc-blocks-style-store-notices',
+		'wc-blocks-style-product-image',
+		'woocommerce-blocktheme',
+	);
+
+	if ( ! in_array( $handle, $async_handles, true ) ) {
+		return $tag;
+	}
+
+	$async = str_replace(
+		" media='all'",
+		" media='print' onload=\"this.media='all'\"",
+		$tag
+	);
+
+	if ( $async === $tag ) {
+		return $tag;
+	}
+
+	return $async . '<noscript>' . $tag . '</noscript>';
+}
+add_filter( 'style_loader_tag', 'bamero_async_front_page_block_styles', 10, 2 );
+
+/**
  * Currencies whose prices are written amount-first with the unit as a word.
  *
  * Mirrors Bamero\Commerce\RialConverter without coupling the theme to that

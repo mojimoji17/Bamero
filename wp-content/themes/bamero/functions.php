@@ -433,6 +433,7 @@ function bamero_seo_head(): void {
 	$title       = wp_get_document_title();
 
 	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta name="google-site-verification" content="C7GNvjX6GCYBnncD1fKLz38kIGiqswqamqA-ajphJjI">' . "\n" );
 	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
 	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $type ) );
 	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );

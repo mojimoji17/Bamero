@@ -32,6 +32,8 @@ final class AuthPolicy {
 	public const PHONE_SEND_WINDOW  = 600;
 	public const IP_SEND_LIMIT      = 20;
 	public const IP_SEND_WINDOW     = 600;
+	public const SUBNET_SEND_LIMIT  = 40;
+	public const SUBNET_SEND_WINDOW = 600;
 	public const GLOBAL_SEND_LIMIT  = 500;
 	public const GLOBAL_SEND_WINDOW = 3600;
 
@@ -39,6 +41,8 @@ final class AuthPolicy {
 	public const PHONE_VERIFY_WINDOW  = 600;
 	public const IP_VERIFY_LIMIT      = 30;
 	public const IP_VERIFY_WINDOW     = 600;
+	public const SUBNET_VERIFY_LIMIT  = 100;
+	public const SUBNET_VERIFY_WINDOW = 600;
 	public const GLOBAL_VERIFY_LIMIT  = 1000;
 	public const GLOBAL_VERIFY_WINDOW = 3600;
 }

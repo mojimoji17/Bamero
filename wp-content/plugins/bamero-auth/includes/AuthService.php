@@ -323,9 +323,10 @@ final class AuthService {
 
 		$phone_ok  = $this->limiter->attempt( 'otp_send:phone:' . $identity, AuthPolicy::PHONE_SEND_LIMIT, AuthPolicy::PHONE_SEND_WINDOW );
 		$ip_ok     = $this->limiter->attempt( 'otp_send:ip:' . hash( 'sha256', $ip ), AuthPolicy::IP_SEND_LIMIT, AuthPolicy::IP_SEND_WINDOW );
+		$subnet_ok = $this->limiter->attempt( 'otp_send:subnet:' . $this->subnet_key( $ip ), AuthPolicy::SUBNET_SEND_LIMIT, AuthPolicy::SUBNET_SEND_WINDOW );
 		$global_ok = $this->limiter->attempt( 'otp_send:global', AuthPolicy::GLOBAL_SEND_LIMIT, AuthPolicy::GLOBAL_SEND_WINDOW );
 
-		if ( ! $phone_ok || ! $ip_ok || ! $global_ok ) {
+		if ( ! $phone_ok || ! $ip_ok || ! $subnet_ok || ! $global_ok ) {
 			$this->audit->log(
 				'warning',
 				'auth.otp_send_rate_limited',
@@ -440,9 +441,10 @@ final class AuthService {
 
 		$phone_ok  = $this->limiter->attempt( 'otp_verify:phone:' . $identity, AuthPolicy::PHONE_VERIFY_LIMIT, AuthPolicy::PHONE_VERIFY_WINDOW );
 		$ip_ok     = $this->limiter->attempt( 'otp_verify:ip:' . hash( 'sha256', $ip ), AuthPolicy::IP_VERIFY_LIMIT, AuthPolicy::IP_VERIFY_WINDOW );
+		$subnet_ok = $this->limiter->attempt( 'otp_verify:subnet:' . $this->subnet_key( $ip ), AuthPolicy::SUBNET_VERIFY_LIMIT, AuthPolicy::SUBNET_VERIFY_WINDOW );
 		$global_ok = $this->limiter->attempt( 'otp_verify:global', AuthPolicy::GLOBAL_VERIFY_LIMIT, AuthPolicy::GLOBAL_VERIFY_WINDOW );
 
-		return $phone_ok && $ip_ok && $global_ok;
+		return $phone_ok && $ip_ok && $subnet_ok && $global_ok;
 	}
 
 	/**
@@ -457,5 +459,50 @@ final class AuthService {
 		$digits = (string) preg_replace( '/\s+/u', '', $digits );
 
 		return 1 === preg_match( '/^\d{6}$/', $digits ) ? $digits : '';
+	}
+
+	/**
+	 * Derive a subnet key from a client IP.
+	 *
+	 * IPv4 is masked to /24; IPv6 is masked to /64. This provides an
+	 * additional rate-limit layer that cannot be bypassed by rotating IPs
+	 * inside the same subnet (common with cloud ranges and botnets).
+	 *
+	 * @param string $ip Validated IP address.
+	 *
+	 * @return string Subnet key (e.g. "192.168.1.0/24" or "2001:db8::/64").
+	 */
+	private function subnet_key( string $ip ): string {
+		$binary = @inet_pton( $ip );
+		if ( false === $binary || '' === $binary ) {
+			return 'invalid:' . hash( 'sha256', $ip );
+		}
+
+		$bits = 8 * strlen( $binary );
+		// 32 for IPv4, 128 for IPv6.
+		$mask = 32 === $bits ? 24 : ( 128 === $bits ? 64 : $bits );
+		$len  = strlen( $binary );
+
+		$masked = '';
+		$full   = intdiv( $mask, 8 );
+		$rem    = $mask % 8;
+
+		for ( $i = 0; $i < $len; $i++ ) {
+			$byte = ord( $binary[ $i ] );
+			if ( $i < $full ) {
+				$masked .= chr( $byte );
+			} elseif ( $i === $full && $rem > 0 ) {
+				$masked .= chr( $byte & ( 0xFF << ( 8 - $rem ) & 0xFF ) );
+			} else {
+				$masked .= "\x00";
+			}
+		}
+
+		$network = inet_ntop( $masked );
+		if ( false === $network ) {
+			return 'invalid:' . hash( 'sha256', $ip );
+		}
+
+		return $network . '/' . $mask;
 	}
 }

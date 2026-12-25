@@ -473,7 +473,7 @@ final class AuthService {
 	 * @return string Subnet key (e.g. "192.168.1.0/24" or "2001:db8::/64").
 	 */
 	private function subnet_key( string $ip ): string {
-		$binary = @inet_pton( $ip );
+		$binary = inet_pton( $ip );
 		if ( false === $binary || '' === $binary ) {
 			return 'invalid:' . hash( 'sha256', $ip );
 		}

@@ -26,6 +26,9 @@ final class WooOrderGatewayAdapter implements OrderGatewayPort {
 	/** Order meta key holding the Zibal trackId for a pending payment. */
 	public const META_TRACK_ID = '_bamero_zibal_track_id';
 
+	/** Order meta key holding the history of superseded Zibal trackIds. */
+	public const META_TRACK_ID_HISTORY = '_bamero_zibal_track_id_history';
+
 	/** Prefix for the option-backed cross-request lock. */
 	private const LOCK_OPTION_PREFIX = 'bamero_zibal_lock_';
 
@@ -243,7 +246,17 @@ final class WooOrderGatewayAdapter implements OrderGatewayPort {
 			return false;
 		}
 
+		$track_id = $this->read_track_id( $order );
+		if ( null !== $track_id ) {
+			$history   = $order->get_meta( self::META_TRACK_ID_HISTORY, true );
+			$history   = is_array( $history ) ? $history : array();
+			$history[] = $track_id;
+			$order->update_meta_data( self::META_TRACK_ID_HISTORY, $history );
+			$order->delete_meta_data( self::META_TRACK_ID );
+		}
+
 		$order->update_status( 'failed', $reason );
+		$order->save();
 
 		return true;
 	}

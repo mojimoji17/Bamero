@@ -992,9 +992,64 @@ final class PaymentProcessorTest extends TestCase {
 	 * @param int|float|string $amount
 	 * @param int|null          $track_id
 	 *
-	 * @return array{amount: int|float|string, currency: string, paid: bool, track_id: int|null, customer_mobile: string}
+	 * @return mixed
 	 */
-	private function order_row( $amount, string $currency, bool $paid, $track_id, string $customer_mobile ): array {
+	/**
+	 * P1: after a failed verify, start_payment must request a NEW transaction,
+	 * not reuse the stale trackId from the failed attempt.
+	 *
+	 * Input:    order 42, unpaid, stored track_id=4949329093; /v1/verify -> 202 (fail)
+	 * Action:   handle_callback(42, 4949329093) then start_payment(42, CALLBACK)
+	 * Expected: a new trackId is requested from Zibal (transport called), and
+	 *           the order's active track_id is null after mark_failed.
+	 */
+	public function test_start_payment_requests_new_transaction_after_failed_verify(): void {
+		$transport          = new FakeTransport(
+			array(
+				ZibalClient::VERIFY_URL  => array( 'result' => 202 ),
+				ZibalClient::REQUEST_URL => array(
+					'result'  => 100,
+					'trackId' => 9999999999,
+				),
+			)
+		);
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 150000, 'IRR', false, 4949329093, '' );
+
+		$processor = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders );
+
+		$this->assertFalse( $processor->handle_callback( 42, 4949329093 ) );
+		$this->assertNull( $orders->orders[42]['track_id'], 'mark_failed must clear the active trackId' );
+		$this->assertContains( 4949329093, $orders->orders[42]['track_id_history'] ?? array(), 'failed trackId must be preserved in history' );
+
+		$url = $processor->start_payment( 42, self::CALLBACK );
+
+		$this->assertSame( 'https://gateway.zibal.ir/start/9999999999', $url );
+		$this->assertCount( 2, $transport->calls, 'verify + request must both be called' );
+	}
+
+	/**
+	 * P1: reuse is preserved for a still-pending order (customer cancelled on
+	 * the gateway page and returns to retry).
+	 *
+	 * Input:    order 42, unpaid, stored track_id=4949329093
+	 * Action:   start_payment(42, CALLBACK) without any prior failure
+	 * Expected: the existing trackId is reused, no Zibal request is made
+	 */
+	public function test_start_payment_reuses_track_id_for_pending_order(): void {
+		$transport          = new FakeTransport();
+		$orders             = new InMemoryOrderGateway();
+		$orders->orders[42] = $this->order_row( 15000, 'IRT', false, 4949329093, '09120000000' );
+		$audit              = new SpyAuditLogger();
+		$processor          = new PaymentProcessor( new ZibalClient( 'zibal', $transport ), $orders, $audit );
+
+		$url = $processor->start_payment( 42, self::CALLBACK );
+
+		$this->assertSame( 'https://gateway.zibal.ir/start/4949329093', $url );
+		$this->assertCount( 0, $transport->calls );
+	}
+
+	private function order_row( int|float|string $amount, string $currency, bool $paid, ?int $track_id, string $customer_mobile ): mixed {
 		return array(
 			'amount'          => $amount,
 			'currency'        => $currency,

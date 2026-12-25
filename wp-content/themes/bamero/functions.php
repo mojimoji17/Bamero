@@ -50,6 +50,21 @@ function bamero_enqueue_styles(): void {
 add_action( 'wp_enqueue_scripts', 'bamero_enqueue_styles' );
 
 /**
+ * Load jQuery and its migrate shim with a delayed strategy.
+ *
+ * Both are the only render-blocking scripts in <head> (jQuery 34.9 KB +
+ * migrate 7.4 KB, measured by the PSI report). No head inline script uses
+ * jQuery - sourcebuster and order-attribution are vanilla UMD/IIFE bundles -
+ * so deferring them does not break any consumer, and the deferred WooCommerce
+ * bundles execute after jQuery in document order.
+ */
+function bamero_defer_jquery(): void {
+	wp_script_add_data( 'jquery', 'strategy', 'defer' );
+	wp_script_add_data( 'jquery-migrate', 'strategy', 'defer' );
+}
+add_action( 'wp_enqueue_scripts', 'bamero_defer_jquery', 25 );
+
+/**
  * Currencies whose prices are written amount-first with the unit as a word.
  *
  * Mirrors Bamero\Commerce\RialConverter without coupling the theme to that

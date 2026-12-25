@@ -198,6 +198,14 @@ if ( ! function_exists( 'add_image_size' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_script_add_data' ) ) {
+	function wp_script_add_data( string $handle, string $key, mixed $value ): bool {
+		WpStubs::$script_data[] = array( $handle, $key, $value );
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wp_enqueue_style' ) ) {
 	function wp_enqueue_style(
 		string $handle,

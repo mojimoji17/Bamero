@@ -164,6 +164,13 @@ final class WpStubs {
 	public static array $image_sizes = array();
 
 	/**
+	 * Script metadata passed to wp_script_add_data(), in call order.
+	 *
+	 * @var list<array{0: string, 1: string, 2: mixed}>
+	 */
+	public static array $script_data = array();
+
+	/**
 	 * Domain and path passed to load_theme_textdomain(), in call order.
 	 *
 	 * @var list<array{0: string, 1: string|false}>
@@ -478,6 +485,7 @@ final class WpStubs {
 		self::$theme_supports             = array();
 		self::$enqueued_styles            = array();
 		self::$image_sizes                = array();
+		self::$script_data                = array();
 		self::$textdomain_loads           = array();
 		self::$i18n_calls                 = array();
 		self::$filters                    = array();

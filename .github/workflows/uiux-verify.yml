@@ -93,9 +93,9 @@ jobs:
           cp -r wp-content/plugins/bamero-auth /tmp/wp/wordpress/wp-content/plugins/
           cp -r wp-content/plugins/bamero-commerce /tmp/wp/wordpress/wp-content/plugins/
           cp -r wp-content/plugins/bamero-zibal /tmp/wp/wordpress/wp-content/plugins/
-      - name: wp core config + install
+      - name: Install WordPress
         run: |
-          wp core config --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
+          wp config create --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
           wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
           wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
           wp rewrite flush --path=/tmp/wp/wordpress
@@ -103,14 +103,34 @@ jobs:
         run: |
           wp plugin activate woocommerce --path=/tmp/wp/wordpress
           wp theme activate bamero --path=/tmp/wp/wordpress
+          ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
+          echo "Active theme: $ACTIVE"
+          if [ "$ACTIVE" != "bamero" ]; then
+            echo "::error::Expected active theme bamero, got $ACTIVE"
+            wp theme list --path=/tmp/wp/wordpress
+            exit 1
+          fi
+          # Disable WooCommerce coming-soon mode so storefront pages render the real UI.
+          wp option update woocommerce_coming_soon no --path=/tmp/wp/wordpress
+          wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
+          wp option update woocommerce_private_link no --path=/tmp/wp/wordpress
+          wp option update woocommerce_currency IRR --path=/tmp/wp/wordpress
+          wp rewrite flush --path=/tmp/wp/wordpress
       - name: Create two sample products
         run: |
-          A=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product A" --post_content="Sample A" --porcelain)
-          B=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product B" --post_content="Sample B" --porcelain)
+          A=$(wp eval 'wp_set_current_user(1); $p = new WC_Product_Simple(); $p->set_name("Sample Product A"); $p->set_sku("SAMPLE-A"); $p->set_regular_price("150000"); $p->set_description("Sample product A for UI verification."); $p->set_status("publish"); $p->set_stock_status("instock"); echo $p->save();' --path=/tmp/wp/wordpress)
+          B=$(wp eval 'wp_set_current_user(1); $p = new WC_Product_Simple(); $p->set_name("Sample Product B"); $p->set_sku("SAMPLE-B"); $p->set_regular_price("250000"); $p->set_description("Sample product B for UI verification."); $p->set_status("publish"); $p->set_stock_status("instock"); echo $p->save();' --path=/tmp/wp/wordpress)
+          test -n "$A"
+          test -n "$B"
           SLUG_A=$(wp post get "$A" --field=post_name --path=/tmp/wp/wordpress)
           SLUG_B=$(wp post get "$B" --field=post_name --path=/tmp/wp/wordpress)
-          echo "PRODUCT_SLUG_A=$SLUG_A" >> "$GITHUB_ENV"
-          echo "PRODUCT_SLUG_B=$SLUG_B" >> "$GITHUB_ENV"
+          {
+            echo "PRODUCT_ID_A=$A"
+            echo "PRODUCT_ID_B=$B"
+            echo "PRODUCT_SLUG_A=$SLUG_A"
+            echo "PRODUCT_SLUG_B=$SLUG_B"
+          } >> "$GITHUB_ENV"
+          wp post list --post_type=product --fields=ID,post_title,post_name --path=/tmp/wp/wordpress
       - name: Start PHP dev server
         run: |
           setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
@@ -133,48 +153,164 @@ jobs:
           cat > /tmp/e2e-tools/shots.js <<'EOF'
           const { chromium } = require('playwright');
           const crypto = require('crypto');
-          const pages = ['/', '/shop/', `/product/${process.env.PRODUCT_SLUG_A}/`, '/cart/', '/checkout/', '/my-account/'];
+          const BASE = 'http://127.0.0.1:8888';
+          const PRODUCT_SLUG_A = process.env.PRODUCT_SLUG_A;
+          const PRODUCT_ID_A = process.env.PRODUCT_ID_A;
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const failures = [];
+          const hashes = new Map();
+
+          function assert(cond, msg) {
+            if (!cond) {
+              failures.push(msg);
+              console.log('ASSERT-FAIL: ' + msg);
+            }
+          }
+
+          async function settle(page) {
+            await page.evaluate(() => document.fonts && document.fonts.ready);
+            await sleep(1200);
+          }
+
+          async function navigate(page, url) {
+            let lastErr;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                return await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+              } catch (e) {
+                lastErr = e;
+                console.log('retry ' + attempt + ' ' + url + ': ' + e.message);
+                await sleep(1500);
+              }
+            }
+            throw lastErr;
+          }
+
+          async function inspect(page) {
+            return page.evaluate(() => {
+              const main = document.querySelector('main') || document.body;
+              const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
+              return {
+                title: document.title,
+                h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
+                bodyClass: document.body.className,
+                mainLen: text.length,
+                mainText: text.slice(0, 400),
+                cards: document.querySelectorAll('.bamero-product-card').length,
+                comingSoon: /Great things are on the horizon|Our store is in the works/i.test(document.body.innerText),
+                themeBamero: document.body.classList.contains('wp-theme-bamero'),
+                hasHome: !!document.querySelector('.bamero-homepage'),
+                hasShop: !!document.querySelector('.bamero-shop-page'),
+                hasPdp: !!document.querySelector('.bamero-pdp'),
+                hasCartBlock: !!document.querySelector('.wc-block-cart'),
+                hasCheckoutBlock: !!document.querySelector('.wc-block-checkout'),
+                hasAccountNav: !!document.querySelector('.woocommerce-MyAccount-navigation'),
+                hasLoginForm: !!document.querySelector('form.woocommerce-form-login, #loginform'),
+              };
+            });
+          }
+
+          async function checkShot(page, resp, route, checks) {
+            const info = await inspect(page);
+            assert(resp && resp.status() === 200, route + ': HTTP status ' + (resp ? resp.status() : 'none'));
+            assert(info.themeBamero, route + ': active theme is not bamero (' + info.bodyClass + ')');
+            assert(!info.comingSoon, route + ': rendered WooCommerce coming-soon page');
+            assert(info.mainLen > 40, route + ': main content too short (' + info.mainLen + ')');
+            if (checks) checks(info, page.url());
+            return info;
+          }
+
+          async function shoot(page, route, name) {
+            const file = `/tmp/e2e-tools/shots_${name}.png`;
+            const buf = await page.screenshot({ path: file, fullPage: true });
+            const hash = crypto.createHash('md5').update(buf).digest('hex');
+            if (hashes.has(hash)) {
+              failures.push(`duplicate screenshot: ${name} identical to ${hashes.get(hash)} (${hash})`);
+              console.log('ASSERT-FAIL: duplicate screenshot ' + name + ' == ' + hashes.get(hash));
+            } else {
+              hashes.set(hash, name);
+            }
+            return hash;
+          }
+
+          async function capture(page, route, name, checks) {
+            const resp = await navigate(page, BASE + route);
+            await settle(page);
+            const info = await checkShot(page, resp, route, checks);
+            const hash = await shoot(page, route, name);
+            console.log('shot: ' + JSON.stringify({ name, route, status: resp ? resp.status() : null, finalUrl: page.url(), hash, ...info }));
+          }
+
           (async () => {
             const browser = await chromium.launch();
-            const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+            const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+            const page = await context.newPage();
             page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
             page.on('console', (m) => { if (m.type() === 'error') console.log('console-error: ' + m.text()); });
             page.on('response', (r) => { if (r.status() >= 400) console.log('http-error: ' + r.status() + ' ' + r.url()); });
-            for (const p of pages) {
-              try {
-                const resp = await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 30000 });
-                await sleep(1500);
-                const info = await page.evaluate(() => {
-                  const main = document.querySelector('main') || document.body;
-                  const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
-                  return {
-                    title: document.title,
-                    h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
-                    bodyClass: document.body.className,
-                    template: (document.querySelector('.wp-site-blocks') || {}).className || '',
-                    mainLen: text.length,
-                    mainText: text.slice(0, 400),
-                    cards: document.querySelectorAll('.bamero-product-card').length,
-                  };
-                });
-                const file = `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`;
-                const buf = await page.screenshot({ path: file, fullPage: false });
-                const hash = crypto.createHash('md5').update(buf).digest('hex');
-                console.log('shot: ' + JSON.stringify({ route: p, status: resp ? resp.status() : null, finalUrl: page.url(), hash, ...info }));
-              } catch (e) { console.log('shot-failed: ' + p + ' ' + e.message); }
+
+            try {
+              await capture(page, '/', 'home', (i) => {
+                assert(i.hasHome, '/: missing .bamero-homepage');
+                assert(i.h1.includes('رنگ'), '/: H1 missing brand headline (' + i.h1 + ')');
+              });
+              await capture(page, '/shop/', 'shop', (i) => {
+                assert(i.hasShop, '/shop/: missing .bamero-shop-page');
+                assert(i.cards >= 2, '/shop/: expected >= 2 product cards, got ' + i.cards);
+              });
+              await capture(page, `/product/${PRODUCT_SLUG_A}/`, 'product', (i) => {
+                assert(i.hasPdp, '/product/: missing .bamero-pdp');
+                assert(i.h1.includes('Sample Product A'), '/product/: H1 mismatch (' + i.h1 + ')');
+              });
+
+              // Add a product so cart and checkout render their real interfaces.
+              await navigate(page, BASE + '/?add-to-cart=' + PRODUCT_ID_A);
+              await sleep(800);
+
+              await capture(page, '/cart/', 'cart', (i) => {
+                assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');
+                assert(i.mainText.includes('Sample Product A'), '/cart/: product missing from cart');
+              });
+              await capture(page, '/checkout/', 'checkout', (i, finalUrl) => {
+                assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), '/checkout/: redirected to ' + finalUrl);
+                assert(i.hasCheckoutBlock, '/checkout/: missing .wc-block-checkout');
+              });
+              await capture(page, '/my-account/', 'my-account', (i) => {
+                assert(i.hasLoginForm, '/my-account/: login form missing');
+              });
+
+              // Logged-in account dashboard.
+              await navigate(page, BASE + '/wp-login.php');
+              await page.fill('#user_login', 'admin');
+              await page.fill('#user_pass', 'admin');
+              await Promise.all([
+                page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                page.click('#wp-submit'),
+              ]);
+              await capture(page, '/my-account/', 'my-account-dashboard', (i) => {
+                assert(i.hasAccountNav, 'my-account-dashboard: account navigation missing');
+              });
+            } catch (e) {
+              failures.push('fatal: ' + e.message);
+              console.log('shot-failed: ' + e.message);
             }
+
+            if (hashes.size !== 7) failures.push('expected 7 unique screenshots, got ' + hashes.size);
             await browser.close();
+            if (failures.length) {
+              console.log('SCREENSHOT-TEST-FAILED: ' + failures.length + ' assertion(s)');
+              process.exitCode = 1;
+            } else {
+              console.log('SCREENSHOT-TEST-PASSED: ' + hashes.size + ' unique screenshots');
+            }
           })();
           EOF
       - name: Run Playwright screenshots
         run: |
           cd /tmp/e2e-tools
-          PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} node shots.js
-          echo "--- php server log ---"
-          tail -60 /tmp/php-server.log || true
+          PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} PRODUCT_ID_A=${{ env.PRODUCT_ID_A }} node shots.js
           mkdir -p /tmp/e2e-artifacts/screenshots
-          cp /tmp/e2e-tools/shots*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
+          cp /tmp/e2e-tools/shots_*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
       - name: Run Lighthouse (desktop)
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}

@@ -154,7 +154,7 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
-          npx lighthouse http://127.0.0.1:8888/ --preset=desktop --output=json --output-path=/tmp/e2e-artifacts/lighthouse-desktop.json > /tmp/e2e-artifacts/lighthouse-desktop.log 2>&1 || true
+          npx lighthouse http://127.0.0.1:8888/ --preset=desktop --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-desktop.json > /tmp/e2e-artifacts/lighthouse-desktop.log 2>&1 || true
           echo "--- lighthouse desktop log ---"
           cat /tmp/e2e-artifacts/lighthouse-desktop.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-desktop.json
@@ -164,7 +164,7 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
-          npx lighthouse http://127.0.0.1:8888/ --form-factor=mobile --output=json --output-path=/tmp/e2e-artifacts/lighthouse-mobile.json > /tmp/e2e-artifacts/lighthouse-mobile.log 2>&1 || true
+          npx lighthouse http://127.0.0.1:8888/ --form-factor=mobile --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-mobile.json > /tmp/e2e-artifacts/lighthouse-mobile.log 2>&1 || true
           echo "--- lighthouse mobile log ---"
           cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-mobile.json

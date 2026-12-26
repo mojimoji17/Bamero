@@ -131,6 +131,8 @@ PHPStan L6 clean; `git diff --check` clean.
 - Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires
   `pip install fonttools brotli`): `tools/subset-iransharp.sh`
   (applied 2026-12-26; dry-run verified 563/661 glyphs retained)
+- IranSharp subset verification: `python3 tools/verify-iransharp-subset.py`
+  (PASS: all 558 required glyphs retained in each weight)
 - Lighthouse (repeatable replacement for the stuck PSI web UI; requires
   Chrome on PATH or `--chrome-flags`/CHROME_PATH):
   desktop: `npx lighthouse https://bamero.ir --preset=desktop --output=json`

@@ -3468,6 +3468,169 @@ font-weight: 700;
 	unicode-bidi: isolate;
 }
 
+/* --- Phase 2 unification (shop / pdp / cart / checkout / account) ------- */
+
+/* Shop archive: tighten card grid density and keep cards aligned. */
+.bamero-shop-results .wc-block-product-template {
+	display: grid;
+	gap: clamp(0.85rem, 1.6vw, 1.35rem);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bamero-product-card {
+	background: #fff;
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-lg);
+	box-shadow: var(--bamero-shadow-soft);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	padding: 0.85rem 0.85rem 1rem;
+	transition:
+		border-color var(--bamero-transition-fast),
+		box-shadow var(--bamero-transition-base),
+		transform var(--bamero-transition-base);
+}
+
+.bamero-product-card:hover {
+	border-color: var(--wp--preset--color--secondary);
+	box-shadow: var(--bamero-shadow-card);
+	transform: translateY(-2px);
+}
+
+.bamero-shop-head {
+	margin-bottom: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+/* Single product: strengthen title/price hierarchy. */
+.single-product .product_title,
+.single-product h1.product_title {
+	color: var(--wp--preset--color--contrast);
+	font-size: var(--wp--preset--font-size--x-large);
+	font-weight: 700;
+	line-height: 1.3;
+	margin: 0 0 0.5rem;
+}
+
+.single-product .price,
+.single-product p.price {
+	color: var(--wp--preset--color--primary);
+	font-size: var(--wp--preset--font-size--large);
+	font-weight: 700;
+	line-height: 1.4;
+	margin: 0.25rem 0 1rem;
+}
+
+.single-product .woocommerce-product-details__short-description {
+	color: var(--bamero-muted);
+	font-size: 0.9375rem;
+	line-height: 1.9;
+	margin: 0 0 1rem;
+}
+
+/* Cart: readable totals and quantity controls. */
+.woocommerce-cart table.cart td,
+.woocommerce-cart table.cart th {
+	padding: 0.85rem 0.75rem;
+}
+
+.woocommerce-cart .quantity input.qty {
+	border: 1px solid var(--bamero-border-strong);
+	border-radius: var(--bamero-radius-sm);
+	font-size: 0.9375rem;
+	font-weight: 500;
+	min-height: 2.5rem;
+	text-align: center;
+	width: 3.25rem;
+}
+
+.woocommerce-cart .cart_totals,
+.woocommerce-cart .cart-collaterals {
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-lg);
+	box-shadow: var(--bamero-shadow-soft);
+	padding: 1.1rem 1.25rem;
+}
+
+.woocommerce-cart .cart_totals h2,
+.woocommerce-cart .cart-collaterals h2 {
+	color: var(--wp--preset--color--contrast);
+	font-size: var(--wp--preset--font-size--medium);
+	font-weight: 700;
+	margin: 0 0 0.75rem;
+}
+
+/* Checkout: form clarity and spacing. */
+.woocommerce-checkout .woocommerce-billing-fields,
+.woocommerce-checkout .woocommerce-shipping-fields,
+.woocommerce-checkout .woocommerce-additional-fields {
+	margin-bottom: 1.25rem;
+}
+
+.woocommerce-checkout .form-row label,
+.woocommerce-checkout label {
+	color: var(--wp--preset--color--contrast);
+	font-size: 0.875rem;
+	font-weight: 500;
+	margin-bottom: 0.35rem;
+}
+
+.woocommerce-checkout input.input-text,
+.woocommerce-checkout textarea,
+.woocommerce-checkout select {
+	border: 1px solid var(--bamero-border-strong);
+	border-radius: var(--bamero-radius-sm);
+	font-size: 0.9375rem;
+	min-height: 2.85rem;
+	padding: 0.5rem 0.75rem;
+}
+
+.woocommerce-checkout .woocommerce-error,
+.woocommerce-checkout .woocommerce-info,
+.woocommerce-checkout .woocommerce-message {
+	border-radius: var(--bamero-radius-md);
+	font-size: 0.875rem;
+	line-height: 1.8;
+	margin-bottom: 1rem;
+	padding: 0.85rem 1rem;
+}
+
+/* My Account: consistent form and tab styling. */
+.woocommerce-MyAccount-navigation ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0 0 1.25rem;
+	padding: 0;
+}
+
+.woocommerce-MyAccount-navigation li a {
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-border);
+	border-radius: var(--bamero-radius-pill);
+	color: var(--wp--preset--color--contrast);
+	display: inline-flex;
+	font-size: 0.875rem;
+	font-weight: 500;
+	min-height: 2.5rem;
+	padding: 0.4rem 0.9rem;
+	text-decoration: none;
+	transition:
+		background-color var(--bamero-transition-fast),
+		border-color var(--bamero-transition-fast),
+		color var(--bamero-transition-fast);
+}
+
+.woocommerce-MyAccount-navigation li.is-active a,
+.woocommerce-MyAccount-navigation li a:hover {
+	background: var(--wp--preset--color--primary);
+	border-color: var(--wp--preset--color--primary);
+	color: #fff;
+}
+
 /* --- 12. Responsive adjustments ----------------------------------------- */
 
 @media (max-width: 1279px) {

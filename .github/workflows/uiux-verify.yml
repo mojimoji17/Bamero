@@ -132,18 +132,36 @@ jobs:
         run: |
           cat > /tmp/e2e-tools/shots.js <<'EOF'
           const { chromium } = require('playwright');
+          const crypto = require('crypto');
           const pages = ['/', '/shop/', `/product/${process.env.PRODUCT_SLUG_A}/`, '/cart/', '/checkout/', '/my-account/'];
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           (async () => {
             const browser = await chromium.launch();
             const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+            page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
+            page.on('console', (m) => { if (m.type() === 'error') console.log('console-error: ' + m.text()); });
+            page.on('response', (r) => { if (r.status() >= 400) console.log('http-error: ' + r.status() + ' ' + r.url()); });
             for (const p of pages) {
               try {
-                await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 30000 });
+                const resp = await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 30000 });
                 await sleep(1500);
-                const title = await page.title();
-                await page.screenshot({ path: `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`, fullPage: false });
-                console.log('shot: ' + p + ' | title: ' + title);
+                const info = await page.evaluate(() => {
+                  const main = document.querySelector('main') || document.body;
+                  const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
+                  return {
+                    title: document.title,
+                    h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
+                    bodyClass: document.body.className,
+                    template: (document.querySelector('.wp-site-blocks') || {}).className || '',
+                    mainLen: text.length,
+                    mainText: text.slice(0, 400),
+                    cards: document.querySelectorAll('.bamero-product-card').length,
+                  };
+                });
+                const file = `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`;
+                const buf = await page.screenshot({ path: file, fullPage: false });
+                const hash = crypto.createHash('md5').update(buf).digest('hex');
+                console.log('shot: ' + JSON.stringify({ route: p, status: resp ? resp.status() : null, finalUrl: page.url(), hash, ...info }));
               } catch (e) { console.log('shot-failed: ' + p + ' ' + e.message); }
             }
             await browser.close();
@@ -153,6 +171,8 @@ jobs:
         run: |
           cd /tmp/e2e-tools
           PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} node shots.js
+          echo "--- php server log ---"
+          tail -60 /tmp/php-server.log || true
           mkdir -p /tmp/e2e-artifacts/screenshots
           cp /tmp/e2e-tools/shots*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
       - name: Run Lighthouse (desktop)

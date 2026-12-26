@@ -253,6 +253,8 @@ jobs:
                 hasCheckoutBlock: !!document.querySelector('.wc-block-checkout'),
                 hasAccountNav: !!document.querySelector('.woocommerce-MyAccount-navigation'),
                 hasLoginForm: !!document.querySelector('form.woocommerce-form-login, #loginform'),
+                is404: document.body.classList.contains('error404'),
+                isSearch: document.body.classList.contains('search'),
                 overflow: {
                   innerWidth: vw,
                   scrollWidth: document.documentElement.scrollWidth,
@@ -273,9 +275,10 @@ jobs:
             });
           }
 
-          async function checkShot(page, resp, route, checks) {
+          async function checkShot(page, resp, route, checks, expectedStatus) {
             const info = await inspect(page);
-            assert(resp && resp.status() === 200, route + ': HTTP status ' + (resp ? resp.status() : 'none'));
+            const wantStatus = expectedStatus || 200;
+            assert(resp && resp.status() === wantStatus, route + ': HTTP status ' + (resp ? resp.status() : 'none') + ' (expected ' + wantStatus + ')');
             assert(info.themeBamero, route + ': active theme is not bamero (' + info.bodyClass + ')');
             assert(!info.comingSoon, route + ': rendered WooCommerce coming-soon page');
             assert(info.mainLen > 40, route + ': main content too short (' + info.mainLen + ')');
@@ -301,7 +304,7 @@ jobs:
             return hash;
           }
 
-          async function capture(page, route, name, checks, waitForText) {
+          async function capture(page, route, name, checks, waitForText, expectedStatus) {
             const resp = await navigate(page, BASE + route);
             if (waitForText) {
               try {
@@ -311,7 +314,7 @@ jobs:
               }
             }
             await settle(page);
-            const info = await checkShot(page, resp, route, checks);
+            const info = await checkShot(page, resp, route, checks, expectedStatus);
             const hash = await shoot(page, route, name);
             console.log('shot: ' + JSON.stringify({ name, route, status: resp ? resp.status() : null, finalUrl: page.url(), hash, ...info }));
           }
@@ -329,6 +332,13 @@ jobs:
                 assert(i.hasHome, '/: missing .bamero-homepage');
                 assert(i.h1.includes('رنگ'), '/: H1 missing brand headline (' + i.h1 + ')');
               });
+              await capture(page, '/?s=Sample&post_type=product', 'search', (i) => {
+                assert(i.isSearch, 'search: body missing .search class');
+                assert(i.cards >= 2, 'search: expected >= 2 product cards, got ' + i.cards);
+              }, 'Sample Product A');
+              await capture(page, '/missing-page-qa-404/', '404', (i) => {
+                assert(i.is404, '404: body missing .error404 class');
+              }, undefined, 404);
               await capture(page, '/shop/', 'shop', (i) => {
                 assert(i.hasShop, '/shop/: missing .bamero-shop-page');
                 assert(i.cards >= 2, '/shop/: expected >= 2 product cards, got ' + i.cards);
@@ -391,12 +401,41 @@ jobs:
               await capture(page, '/my-account/', 'my-account-dashboard', (i) => {
                 assert(i.hasAccountNav, 'my-account-dashboard: account navigation missing');
               });
+
+              // Mobile viewport checks (shared cart + logged-in session).
+              const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await context.storageState() });
+              const mp = await mobileCtx.newPage();
+              mp.on('pageerror', (e) => { pageErrors.push('mobile ' + e.message); console.log('pageerror: ' + e.message); });
+              mp.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push('mobile ' + m.text()); console.log('console-error: ' + m.text()); } });
+              mp.on('response', (r) => { if (r.status() >= 400) { httpErrors.push('mobile ' + r.status() + ' ' + r.url()); console.log('http-error: ' + r.status() + ' ' + r.url()); } });
+              await capture(mp, '/', 'home-mobile', (i) => {
+                assert(i.hasHome, 'mobile /: missing .bamero-homepage');
+              });
+              await capture(mp, '/shop/', 'shop-mobile', (i) => {
+                assert(i.hasShop, 'mobile /shop/: missing .bamero-shop-page');
+                assert(i.cards >= 2, 'mobile /shop/: expected >= 2 product cards, got ' + i.cards);
+              }, 'Sample Product A');
+              await capture(mp, `/product/${PRODUCT_SLUG_A}/`, 'product-mobile', (i) => {
+                assert(i.hasPdp, 'mobile /product/: missing .bamero-pdp');
+              });
+              await capture(mp, '/cart/', 'cart-mobile', (i) => {
+                assert(i.hasCartBlock, 'mobile /cart/: missing .wc-block-cart');
+                assert(i.mainText.includes('Sample Product A') || /Sample Product A/.test(i.mainText), 'mobile /cart/: product missing from cart');
+              }, 'Sample Product A');
+              await capture(mp, '/checkout/', 'checkout-mobile', (i, finalUrl) => {
+                assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), 'mobile /checkout/: redirected to ' + finalUrl);
+                assert(i.hasCheckoutBlock, 'mobile /checkout/: missing .wc-block-checkout');
+              }, 'Contact information');
+              await capture(mp, '/my-account/', 'my-account-mobile', (i) => {
+                assert(i.hasAccountNav, 'mobile my-account: account navigation missing');
+              });
+              await mobileCtx.close();
             } catch (e) {
               failures.push('fatal: ' + e.message);
               console.log('shot-failed: ' + e.message);
             }
 
-            if (hashes.size !== 7) failures.push('expected 7 unique screenshots, got ' + hashes.size);
+            if (hashes.size !== 15) failures.push('expected 15 unique screenshots, got ' + hashes.size);
             for (const e of pageErrors) failures.push('pageerror: ' + e);
             console.log('runtime-errors: ' + JSON.stringify({ pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, httpErrors: httpErrors.length }));
             await browser.close();
@@ -440,6 +479,18 @@ jobs:
           echo "--- lighthouse mobile log ---"
           cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-mobile.json
+      - name: Summarize Lighthouse scores
+        if: always()
+        run: |
+          node -e "
+          for (const f of ['desktop', 'mobile']) {
+            const p = '/tmp/e2e-artifacts/lighthouse-' + f + '.json';
+            if (!require('fs').existsSync(p)) { console.log(f + ': report missing'); continue; }
+            const r = require(p);
+            const s = (k) => r.categories[k] ? Math.round(r.categories[k].score * 100) : 'n/a';
+            console.log(f + ': performance=' + s('performance') + ' accessibility=' + s('accessibility') + ' best-practices=' + s('best-practices') + ' seo=' + s('seo'));
+          }
+          "
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

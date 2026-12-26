@@ -4995,3 +4995,18 @@ button.wc-block-components-button:hover {
 		min-width: 7.5rem;
 	}
 }
+
+/* WooCommerce Blocks parks the hidden "address line 2" input far outside the
+   inline-start edge, which inflates the document's scrollable width (and
+   full-page captures) by ~19,000px in RTL. Keep the input in the accessibility
+   tree but clip it in place at the inline-start edge instead. */
+.wc-block-components-address-form__address_2-hidden-input {
+	block-size: 1px;
+	clip-path: inset(50%);
+	inline-size: 1px;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+}

@@ -80,34 +80,36 @@ jobs:
           curl -fsSL --retry 5 --retry-delay 5 -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip
           test -s /tmp/wordpress.zip
           test -s /tmp/woocommerce.zip
+          rm -rf /tmp/wp
           mkdir -p /tmp/wp
-          cd /tmp/wp
-          unzip -q /tmp/wordpress.zip
+          unzip -q /tmp/wordpress.zip -d /tmp/wp
+          cd /tmp/wp/wordpress
           unzip -q /tmp/woocommerce.zip -d wp-content/plugins
-          ls /tmp/wp/wp-content/plugins/woocommerce/woocommerce.php
+          ls /tmp/wp/wordpress/wp-content/plugins/woocommerce/woocommerce.php
+          echo "WP_ROOT=/tmp/wp/wordpress" >> "$GITHUB_ENV" 
       - name: Copy theme and plugins from the repo
         run: |
-          cp -r wp-content/themes/bamero /tmp/wp/wp-content/themes/
-          cp -r wp-content/plugins/bamero-auth /tmp/wp/wp-content/plugins/
-          cp -r wp-content/plugins/bamero-commerce /tmp/wp/wp-content/plugins/
-          cp -r wp-content/plugins/bamero-zibal /tmp/wp/wp-content/plugins/
+          cp -r wp-content/themes/bamero /tmp/wp/wordpress/wp-content/themes/
+          cp -r wp-content/plugins/bamero-auth /tmp/wp/wordpress/wp-content/plugins/
+          cp -r wp-content/plugins/bamero-commerce /tmp/wp/wordpress/wp-content/plugins/
+          cp -r wp-content/plugins/bamero-zibal /tmp/wp/wordpress/wp-content/plugins/
       - name: wp core config + install
         run: |
-          wp core config --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp --url=http://127.0.0.1:8888 --skip-check
-          wp core install --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
+          wp core config --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
+          wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
       - name: Activate WooCommerce and the bamero theme
         run: |
-          wp plugin activate woocommerce --path=/tmp/wp
-          wp theme activate bamero --path=/tmp/wp
+          wp plugin activate woocommerce --path=/tmp/wp/wordpress
+          wp theme activate bamero --path=/tmp/wp/wordpress
       - name: Create two sample products
         run: |
-          A=$(wp post create --post_type=product --post_status=publish --post_title="Sample Product A" --post_content="Sample A" --porcelain)
-          B=$(wp post create --post_type=product --post_status=publish --post_title="Sample Product B" --post_content="Sample B" --porcelain)
+          A=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product A" --post_content="Sample A" --porcelain)
+          B=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product B" --post_content="Sample B" --porcelain)
           echo "PRODUCT_SLUG_A=$A" >> "$GITHUB_ENV"
           echo "PRODUCT_SLUG_B=$B" >> "$GITHUB_ENV"
       - name: Start PHP dev server
         run: |
-          setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp > /tmp/php-server.log 2>&1 &
+          setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
           sleep 2
           curl -s -o /dev/null -w "%{http_code}" "$WP_URL/"
       - name: Install Playwright and Lighthouse

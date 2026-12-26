@@ -354,18 +354,6 @@ jobs:
               });
 
               // Add a product through the real product-page button so cart and checkout render their interfaces.
-              const cartState = await context.storageState();
-              const addForm = await page.evaluate(() => {
-                const btn = document.querySelector('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button');
-                const form = btn ? btn.closest('form') : null;
-                return {
-                  found: !!btn,
-                  tag: btn ? btn.tagName + ' type=' + btn.type + ' name=' + btn.name + ' value=' + btn.value : '',
-                  formAction: form ? form.action : '',
-                  formMethod: form ? form.method : '',
-                };
-              });
-              console.log('add-form: ' + JSON.stringify(addForm));
               await Promise.all([
                 page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
                 page.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
@@ -373,16 +361,18 @@ jobs:
               await sleep(1200);
               const afterAdd = await page.evaluate(async () => {
                 const res = await fetch('/wp-json/wc/store/v1/cart', { credentials: 'same-origin' });
-                const body = await res.text();
+                const json = await res.json();
                 return {
                   url: location.href,
                   addedNotice: /added to your cart/i.test(document.body.innerText),
-                  cookies: document.cookie,
                   cartApiStatus: res.status,
-                  cartApiBody: body.slice(0, 500),
+                  cartItems: Array.isArray(json.items) ? json.items.map((it) => it.name) : [],
                 };
               });
               console.log('add-to-cart: ' + JSON.stringify(afterAdd));
+              assert(afterAdd.addedNotice, 'add-to-cart: confirmation notice missing');
+              assert(afterAdd.cartItems.length === 1, 'add-to-cart: cart API expected 1 item, got ' + JSON.stringify(afterAdd.cartItems));
+              const cartState = await context.storageState();
 
               await capture(page, '/cart/', 'cart', (i) => {
                 assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');

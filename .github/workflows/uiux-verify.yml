@@ -118,6 +118,12 @@ jobs:
           cd /tmp/e2e-tools
           npm install playwright lighthouse
           npx playwright install --with-deps chromium
+      - name: Locate Chrome for Lighthouse
+        run: |
+          CHROME_PATH=$(find /home/runner/.cache/ms-playwright -name chrome -type f | head -1)
+          echo "CHROME_PATH=$CHROME_PATH"
+          test -x "$CHROME_PATH"
+          echo "CHROME_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
       - name: Write Playwright screenshot script
         run: |
           cat > /tmp/e2e-tools/shots.js <<'EOF'
@@ -143,15 +149,25 @@ jobs:
           mkdir -p /tmp/e2e-artifacts/screenshots
           cp /tmp/e2e-tools/shots*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
       - name: Run Lighthouse (desktop)
+        env:
+          CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
           npx lighthouse http://127.0.0.1:8888/ --preset=desktop --output=json --output-path=/tmp/e2e-artifacts/lighthouse-desktop.json > /tmp/e2e-artifacts/lighthouse-desktop.log 2>&1 || true
+          echo "--- lighthouse desktop log ---"
+          cat /tmp/e2e-artifacts/lighthouse-desktop.log | tail -20
+          test -s /tmp/e2e-artifacts/lighthouse-desktop.json
       - name: Run Lighthouse (mobile)
+        env:
+          CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
           npx lighthouse http://127.0.0.1:8888/ --form-factor=mobile --output=json --output-path=/tmp/e2e-artifacts/lighthouse-mobile.json > /tmp/e2e-artifacts/lighthouse-mobile.log 2>&1 || true
+          echo "--- lighthouse mobile log ---"
+          cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
+          test -s /tmp/e2e-artifacts/lighthouse-mobile.json
       - name: Upload screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -162,5 +178,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: uiux-e2e-lighthouse
-          path: /tmp/e2e-artifacts/lighthouse-*.json
+          path: |
+            /tmp/e2e-artifacts/lighthouse-*.json
+            /tmp/e2e-artifacts/lighthouse-*.log
           if-no-files-found: warn

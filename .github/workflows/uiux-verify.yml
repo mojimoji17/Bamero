@@ -269,12 +269,34 @@ jobs:
               });
 
               // Add a product through the real product-page button so cart and checkout render their interfaces.
+              const addForm = await page.evaluate(() => {
+                const btn = document.querySelector('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button');
+                const form = btn ? btn.closest('form') : null;
+                return {
+                  found: !!btn,
+                  tag: btn ? btn.tagName + ' type=' + btn.type + ' name=' + btn.name + ' value=' + btn.value : '',
+                  formAction: form ? form.action : '',
+                  formMethod: form ? form.method : '',
+                };
+              });
+              console.log('add-form: ' + JSON.stringify(addForm));
               await Promise.all([
                 page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
                 page.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
               ]);
               await sleep(1200);
-              console.log('add-to-cart: ' + page.url());
+              const afterAdd = await page.evaluate(async () => {
+                const res = await fetch('/wp-json/wc/store/v1/cart', { credentials: 'same-origin' });
+                const body = await res.text();
+                return {
+                  url: location.href,
+                  addedNotice: /added to your cart/i.test(document.body.innerText),
+                  cookies: document.cookie,
+                  cartApiStatus: res.status,
+                  cartApiBody: body.slice(0, 500),
+                };
+              });
+              console.log('add-to-cart: ' + JSON.stringify(afterAdd));
 
               await capture(page, '/cart/', 'cart', (i) => {
                 assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');
@@ -317,9 +339,15 @@ jobs:
       - name: Run Playwright screenshots
         run: |
           cd /tmp/e2e-tools
+          set +e
           PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} PRODUCT_ID_A=${{ env.PRODUCT_ID_A }} node shots.js
+          RC=$?
+          set -e
+          echo "--- php server log tail ---"
+          tail -40 /tmp/php-server.log || true
           mkdir -p /tmp/e2e-artifacts/screenshots
           cp /tmp/e2e-tools/shots_*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
+          exit $RC
       - name: Run Lighthouse (desktop)
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}
@@ -341,12 +369,14 @@ jobs:
           cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-mobile.json
       - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: uiux-e2e-screenshots
           path: /tmp/e2e-artifacts/screenshots/
           if-no-files-found: warn
       - name: Upload Lighthouse reports
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: uiux-e2e-lighthouse

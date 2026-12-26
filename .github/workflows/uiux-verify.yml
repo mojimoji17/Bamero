@@ -97,6 +97,8 @@ jobs:
         run: |
           wp core config --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
           wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
+          wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
+          wp rewrite flush --path=/tmp/wp/wordpress
       - name: Activate WooCommerce and the bamero theme
         run: |
           wp plugin activate woocommerce --path=/tmp/wp/wordpress
@@ -135,8 +137,9 @@ jobs:
             for (const p of pages) {
               try {
                 await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 20000 });
+                const title = await page.title();
                 await page.screenshot({ path: `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`, fullPage: false });
-                console.log('shot: ' + p);
+                console.log('shot: ' + p + ' | title: ' + title);
               } catch (e) { console.log('shot-failed: ' + p + ' ' + e.message); }
             }
             await browser.close();

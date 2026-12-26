@@ -71,8 +71,8 @@ jobs:
           coverage: none
       - name: Install wp-cli
         run: curl -sS https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /usr/local/bin/wp && chmod +x /usr/local/bin/wp
-      - name: Install unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
+      - name: Install unzip and xvfb
+        run: sudo apt-get update && sudo apt-get install -y unzip xvfb
       - name: Download WordPress and WooCommerce
         run: |
           set -e
@@ -154,7 +154,7 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
-          npx lighthouse http://127.0.0.1:8888/ --preset=desktop --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-desktop.json > /tmp/e2e-artifacts/lighthouse-desktop.log 2>&1 || true
+          xvfb-run --server-args="-screen 0 1024x768x24" npx lighthouse http://127.0.0.1:8888/ --preset=desktop --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-desktop.json > /tmp/e2e-artifacts/lighthouse-desktop.log 2>&1 || true
           echo "--- lighthouse desktop log ---"
           cat /tmp/e2e-artifacts/lighthouse-desktop.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-desktop.json
@@ -164,7 +164,7 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-artifacts
           cd /tmp/e2e-tools
-          npx lighthouse http://127.0.0.1:8888/ --form-factor=mobile --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-mobile.json > /tmp/e2e-artifacts/lighthouse-mobile.log 2>&1 || true
+          xvfb-run --server-args="-screen 0 1024x768x24" npx lighthouse http://127.0.0.1:8888/ --form-factor=mobile --chrome-flags="--no-sandbox" --output=json --output-path=/tmp/e2e-artifacts/lighthouse-mobile.json > /tmp/e2e-artifacts/lighthouse-mobile.log 2>&1 || true
           echo "--- lighthouse mobile log ---"
           cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-mobile.json

@@ -71,14 +71,20 @@ jobs:
           coverage: none
       - name: Install wp-cli
         run: curl -sS https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /usr/local/bin/wp && chmod +x /usr/local/bin/wp
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
       - name: Download WordPress and WooCommerce
         run: |
-          curl -sL https://wordpress.org/latest.zip -o /tmp/wordpress.zip
-          curl -sL https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip -o /tmp/woocommerce.zip
+          set -e
+          curl -fsSL --retry 5 --retry-delay 5 -o /tmp/wordpress.zip https://wordpress.org/latest.zip
+          curl -fsSL --retry 5 --retry-delay 5 -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip
+          test -s /tmp/wordpress.zip
+          test -s /tmp/woocommerce.zip
           mkdir -p /tmp/wp
           cd /tmp/wp
           unzip -q /tmp/wordpress.zip
           unzip -q /tmp/woocommerce.zip -d wp-content/plugins
+          ls /tmp/wp/wp-content/plugins/woocommerce/woocommerce.php
       - name: Copy theme and plugins from the repo
         run: |
           cp -r wp-content/themes/bamero /tmp/wp/wp-content/themes/

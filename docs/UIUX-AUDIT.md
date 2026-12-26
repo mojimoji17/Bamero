@@ -127,6 +127,10 @@ PHPStan L6 clean; `git diff --check` clean.
 
 - Independent verification workflow (branch, lint, phpcs, phpstan, phpunit,
   temp WP+WC env, Playwright, Lighthouse): `bash tools/uiux-verify.sh`
+- Cloud Runner workflow (manual dispatch only; no automatic push/PR/merge/
+  deploy; builds a temp WP+WooCommerce env with a scratch MySQL service,
+  runs Playwright screenshots and Lighthouse, uploads artifacts):
+  `.github/workflows/uiux-verify.yml` (`workflow_dispatch` only)
 - PHPCS: `php vendor/bin/phpcs --no-colors`
 - PHPStan: `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G`
 - Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires

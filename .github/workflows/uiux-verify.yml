@@ -99,10 +99,9 @@ jobs:
           wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
           wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
           wp rewrite flush --path=/tmp/wp/wordpress
-      - name: Activate WooCommerce and the bamero theme
+      - name: Activate the bamero theme
         run: |
-          wp plugin activate woocommerce --path=/tmp/wp/wordpress
-          wp theme activate bamero --path=/tmp/wp/wordpress
+          wp theme activate bamero --path=/tmp/wp/wordpress --debug
           ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
           echo "Active theme: $ACTIVE"
           if [ "$ACTIVE" != "bamero" ]; then
@@ -110,12 +109,18 @@ jobs:
             wp theme list --path=/tmp/wp/wordpress
             exit 1
           fi
+      - name: Activate WooCommerce and configure storefront
+        run: |
+          wp plugin activate woocommerce --path=/tmp/wp/wordpress
           # Disable WooCommerce coming-soon mode so storefront pages render the real UI.
           wp option update woocommerce_coming_soon no --path=/tmp/wp/wordpress
           wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
           wp option update woocommerce_private_link no --path=/tmp/wp/wordpress
           wp option update woocommerce_currency IRR --path=/tmp/wp/wordpress
           wp rewrite flush --path=/tmp/wp/wordpress
+          ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
+          echo "Active theme after WooCommerce activation: $ACTIVE"
+          test "$ACTIVE" = "bamero"
       - name: Create two sample products
         run: |
           A=$(wp eval 'wp_set_current_user(1); $p = new WC_Product_Simple(); $p->set_name("Sample Product A"); $p->set_sku("SAMPLE-A"); $p->set_regular_price("150000"); $p->set_description("Sample product A for UI verification."); $p->set_status("publish"); $p->set_stock_status("instock"); echo $p->save();' --path=/tmp/wp/wordpress)

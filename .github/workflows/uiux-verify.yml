@@ -133,12 +133,14 @@ jobs:
           cat > /tmp/e2e-tools/shots.js <<'EOF'
           const { chromium } = require('playwright');
           const pages = ['/', '/shop/', `/product/${process.env.PRODUCT_SLUG_A}/`, '/cart/', '/checkout/', '/my-account/'];
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           (async () => {
             const browser = await chromium.launch();
             const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
             for (const p of pages) {
               try {
-                await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 20000 });
+                await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 30000 });
+                await sleep(1500);
                 const title = await page.title();
                 await page.screenshot({ path: `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`, fullPage: false });
                 console.log('shot: ' + p + ' | title: ' + title);

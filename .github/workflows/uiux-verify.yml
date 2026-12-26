@@ -193,26 +193,47 @@ jobs:
 
           async function inspect(page) {
             return page.evaluate(() => {
-              const main = document.querySelector('main') || document.body;
-              const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
               const vw = window.innerWidth;
+              const main = document.querySelector('main') || document.body;
+              const text = (main.innerText || '').replace(/\\s+/g, ' ').trim();
+              const rectOf = (el) => {
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) };
+              };
+              const parkedSel = '.wc-block-components-drawer, .wc-block-mini-cart__drawer, .wc-block-mini-cart__drawer-overlay, .wp-block-woocommerce-mini-cart-contents, .wc-block-components-address-form__address_2-hidden-input, .screen-reader-text, [hidden], .wc-block-product-filters__overlay, .wp-block-navigation__responsive-container:not(.is-menu-open)';
               const offenders = [];
+              const parked = [];
               for (const el of document.querySelectorAll('body *')) {
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
                 const cs = getComputedStyle(el);
                 if (cs.visibility === 'hidden' || cs.display === 'none') continue;
-                if (r.right > vw + 2 || r.left < -2 || r.width > vw + 2) {
-                  offenders.push({
-                    tag: el.tagName.toLowerCase(),
-                    cls: (typeof el.className === 'string' ? el.className : el.getAttribute('class') || '').slice(0, 100),
-                    left: Math.round(r.left),
-                    right: Math.round(r.right),
-                    width: Math.round(r.width),
-                  });
-                }
+                const overL = Math.round(Math.max(0, -r.left));
+                const overR = Math.round(Math.max(0, r.right - vw));
+                if (overL <= 2 && overR <= 2) continue;
+                const cls = (typeof el.className === 'string' ? el.className : el.getAttribute('class') || '');
+                const rec = {
+                  tag: el.tagName.toLowerCase(),
+                  cls: cls.slice(0, 90),
+                  left: Math.round(r.left),
+                  right: Math.round(r.right),
+                  width: Math.round(r.width),
+                  overL, overR,
+                  pos: cs.position,
+                  inParked: !!el.closest(parkedSel),
+                };
+                if (rec.inParked) parked.push(rec); else offenders.push(rec);
               }
-              offenders.sort((a, b) => Math.max(b.right - vw, -b.left, b.width - vw) - Math.max(a.right - vw, -a.left, a.width - vw));
+              const score = (o) => Math.max(o.overL, o.overR);
+              offenders.sort((a, b) => score(b) - score(a));
+              parked.sort((a, b) => score(b) - score(a));
+              const x0 = window.scrollX;
+              window.scrollTo(500, 0);
+              const xr = window.scrollX;
+              window.scrollTo(-500, 0);
+              const xl = window.scrollX;
+              window.scrollTo(x0, 0);
               return {
                 title: document.title,
                 h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
@@ -232,7 +253,17 @@ jobs:
                 overflow: {
                   innerWidth: vw,
                   scrollWidth: document.documentElement.scrollWidth,
-                  offenders: offenders.slice(0, 6),
+                  bodyWidth: document.body.scrollWidth,
+                  canScrollX: xr !== 0 || xl !== 0,
+                  scrollX: x0,
+                  body: rectOf(document.body),
+                  siteBlocks: rectOf(document.querySelector('.wp-site-blocks')),
+                  header: rectOf(document.querySelector('.bamero-site-header')),
+                  headerInner: rectOf(document.querySelector('.bamero-header-inner')),
+                  main: rectOf(main),
+                  offenders: offenders.slice(0, 8),
+                  parkedCount: parked.length,
+                  parked: parked.slice(0, 3),
                 },
               };
             });

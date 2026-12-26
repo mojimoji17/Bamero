@@ -21,7 +21,7 @@ composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.c
 
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
 - Decision: customer login and registration use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.
-- Status: **candidate implemented** in `wp-content/plugins/bamero-auth/` with deterministic unit tests; not merged or deployed. Live WordPress/WooCommerce behavior, Melipayamak sender/credentials/delivery, staging verification and owner UAT remain **UNKNOWN**.
+- Status: **implementation merged to main** (PR #102, PR #103) with deterministic unit tests; the plugin itself is not deployed. Live WordPress/WooCommerce behavior, Melipayamak sender/credentials/delivery, staging verification and owner UAT remain **UNKNOWN**.
 - Standards status: SMS-only does not satisfy OWASP ASVS 5.0.0 V6.6.1 Level 2; no conformance or production-readiness claim is made.
 - See `SECURITY.md` and `docs/ADR-005-AUTHENTICATION.md`; staging verification, provider account setup and production approval remain open.
 

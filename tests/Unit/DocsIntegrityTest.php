@@ -2586,9 +2586,10 @@ final class DocsIntegrityTest extends TestCase {
 	 * Input:    README.md, docs/RUNBOOK.md, and docs/ADR-005-AUTHENTICATION.md
 	 * Action:   check the active deployment checklists against the approved
 	 *           authentication decision and current implementation state
-	 * Expected: no TOTP fallback gate; candidate auth plugin is named everywhere
-	 *           and SMS race evidence requires staging without pretending unit
-	 *           tests prove live concurrency
+	 * Expected: no TOTP fallback gate; the auth plugin is named everywhere with an
+	 *           explicit merged-but-not-deployed status, and SMS race evidence
+	 *           requires staging without pretending unit tests prove live
+	 *           concurrency
 	 * Actual:   see assertions below
 	 */
 	public function test_auth_deployment_checklists_match_the_sms_only_adr(): void {
@@ -2600,13 +2601,18 @@ final class DocsIntegrityTest extends TestCase {
 		$this->assertStringContainsString( 'Before deploying `bamero-auth`: staging SMS OTP race test passed', $readme );
 		$this->assertStringContainsString( 'before deploying the candidate', $runbook );
 		$this->assertStringContainsString( 'deterministic unit tests cover only the', $runbook );
-		$this->assertStringContainsString( 'candidate implemented', strtolower( $readme ) );
+		$this->assertStringContainsString( 'merged to main', strtolower( $readme ) );
+		$this->assertStringContainsString( 'not deployed', strtolower( $readme ) );
+		$this->assertStringNotContainsString( 'not merged or deployed', strtolower( $readme ) );
 		$this->assertStringNotContainsString( 'If future `bamero-auth` is included', $readme );
 		$this->assertStringNotContainsString( 'required only if the future', $runbook );
 		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $readme );
 		$this->assertStringNotContainsString( 'TOTP fallback visible on login page', $runbook );
 		$this->assertStringContainsString( 'Use one-time passwords delivered by Melipayamak SMS as the sole customer authentication factor.', $adr );
-		$this->assertStringContainsString( 'candidate code exists in `wp-content/plugins/bamero-auth/`', $adr );
+		$this->assertStringContainsString( 'implementation merged to main', $adr );
+		$this->assertStringContainsString( 'not deployed', $adr );
+		$this->assertStringNotContainsString( 'not merged or deployed', $adr );
+		$this->assertStringContainsString( 'per-subnet', $adr );
 	}
 
 	/**

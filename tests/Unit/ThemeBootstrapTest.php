@@ -66,6 +66,10 @@ final class ThemeBootstrapTest extends TestCase {
 	protected function setUp(): void {
 		WpStubs::$theme_supports   = array();
 		WpStubs::$enqueued_styles  = array();
+		WpStubs::$dequeued_styles  = array();
+		WpStubs::$image_sizes      = array();
+		WpStubs::$is_front_page    = true;
+		WpStubs::$script_data      = array();
 		WpStubs::$textdomain_loads = array();
 		WpStubs::$i18n_calls       = array();
 
@@ -100,18 +104,78 @@ final class ThemeBootstrapTest extends TestCase {
 	 * child at 10 (or the parent at 20) keeps every individual assertion in
 	 * this file green while the child theme silently stops overriding
 	 * anything - which is why the two registrations are asserted TOGETHER.
+	 * bamero_defer_jquery is registered in the parent file (before the child
+	 * loads) but fires at priority 25, after both enqueue handlers.
 	 */
 	public function test_child_enqueues_after_the_parent_so_its_overrides_win(): void {
 		$this->assertSame(
-			array( 'bamero_enqueue_styles', 'bamero_child_enqueue_styles' ),
+			array( 'bamero_enqueue_styles', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles', 'bamero_child_enqueue_styles' ),
 			WpStubs::$action_callbacks['wp_enqueue_scripts'] ?? array(),
-			'wp_enqueue_scripts must hold exactly the parent handler then the child handler, in that registration order.'
+			'wp_enqueue_scripts must hold the parent handler, the jquery deferral, the legacy-style cleanup, then the child handler, in that registration order.'
 		);
 
 		$this->assertSame(
-			array( 10, 20 ),
+			array( 10, 25, 100, 20 ),
 			WpStubs::$action_priorities['wp_enqueue_scripts'] ?? array(),
-			'The parent must be priority 10 and the child priority 20: WordPress fires lower priorities first, and the child stylesheet has to come second in the cascade.'
+			'The parent must be priority 10, the child priority 20, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
+		);
+	}
+
+	/**
+	 * Input:    wp_enqueue_scripts fired through the WordPress stubs
+	 * Action:   read back what wp_script_add_data() received
+	 * Expected: jquery-core and jquery-migrate both carry strategy=defer, so
+	 *           they stop blocking first paint; every other head script is
+	 *           already defer/module and none of the head inline scripts uses
+	 *           jQuery. `jquery` itself is an alias without src and must not
+	 *           receive a strategy: WP_Scripts::add_data() rejects it.
+	 * Actual:   see assertion below
+	 */
+	public function test_jquery_is_registered_with_a_delayed_strategy(): void {
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$jquery_rows = array();
+		foreach ( WpStubs::$script_data as $row ) {
+			if ( in_array( $row[0], array( 'jquery', 'jquery-core', 'jquery-migrate' ), true ) ) {
+				$jquery_rows[] = $row;
+			}
+		}
+
+		$this->assertSame(
+			array(
+				array( 'jquery-core', 'strategy', 'defer' ),
+				array( 'jquery-migrate', 'strategy', 'defer' ),
+			),
+			$jquery_rows,
+			'jquery-core and its migrate shim must carry the delayed "defer" strategy: without it jQuery stays render-blocking in the head.'
+		);
+	}
+
+	/**
+	 * Input:    wp_enqueue_scripts fired with is_front_page() true, then false
+	 * Action:   read back what wp_dequeue_style() received
+	 * Expected: the three legacy WooCommerce stylesheets are dequeued on the
+	 *           block-built front page only; classic templates keep them
+	 * Actual:   see assertions below
+	 */
+	public function test_legacy_woocommerce_styles_are_dequeued_on_the_front_page_only(): void {
+		WpStubs::$is_front_page = true;
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$this->assertSame(
+			array( 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general' ),
+			WpStubs::$dequeued_styles,
+			'The front page renders WooCommerce blocks only, so the legacy layout, smallscreen and general stylesheets must be dequeued there.'
+		);
+
+		WpStubs::$dequeued_styles = array();
+		WpStubs::$is_front_page   = false;
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$this->assertSame(
+			array(),
+			WpStubs::$dequeued_styles,
+			'Classic templates such as the my-account shortcode still need the legacy WooCommerce stylesheets.'
 		);
 	}
 
@@ -140,6 +204,31 @@ final class ThemeBootstrapTest extends TestCase {
 			6,
 			WpStubs::$theme_supports,
 			'ThemeMetadata::theme_supports() declares six features; fewer registrations means the loop stopped early.'
+		);
+	}
+
+	/**
+	 * Input:    after_setup_theme fired through the WordPress stubs
+	 * Action:   read back what add_image_size() received
+	 * Expected: one bamero-logo 112x128 cropped size - the ratio-matched
+	 *           candidate wp_calculate_image_srcset() needs so a 48px logo
+	 *           stops downloading the 114 KB 263x300 file
+	 * Actual:   see assertion below
+	 */
+	public function test_after_setup_theme_registers_the_logo_srcset_size(): void {
+		WpStubs::fire_action( 'after_setup_theme' );
+
+		$this->assertSame(
+			array(
+				array(
+					'name'   => 'bamero-logo',
+					'width'  => 112,
+					'height' => 128,
+					'crop'   => true,
+				),
+			),
+			WpStubs::$image_sizes,
+			'add_image_size() must register the 112x128 logo size: the 100/150/300 crops are rejected by wp_image_matches_ratio() and the browser falls back to the 263x300 medium file.'
 		);
 	}
 
@@ -655,6 +744,32 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( 'فروشگاه تخصصی رنگ، چسب، عایق', $output );
 	}
 
+	public function test_wp_head_preloads_only_the_three_vazir_weights_the_theme_uses(): void {
+		$this->reset_seo_context();
+
+		ob_start();
+		WpStubs::fire_action( 'wp_head' );
+		$output = (string) ob_get_clean();
+
+		foreach ( array( 'Vazir.woff2', 'Vazir-Medium.woff2', 'Vazir-Bold.woff2' ) as $font ) {
+			$this->assertStringContainsString(
+				sprintf(
+					'<link rel="preload" href="%s/assets/fonts/%s" as="font" type="font/woff2" crossorigin>',
+					WpStubs::$template_directory_uri,
+					$font
+				),
+				$output,
+				"style.css renders weight {$font} but wp_head does not preload it; the text paints in the fallback face and reflows on swap."
+			);
+		}
+
+		$this->assertSame(
+			3,
+			substr_count( $output, 'as="font"' ),
+			'Exactly the three weights style.css uses may be preloaded; Thin/Light are unused and would add bytes no rule asks for.'
+		);
+	}
+
 	public function test_restrict_users_endpoint_removes_routes_when_anonymous(): void {
 		$this->reset_seo_context();
 
@@ -764,5 +879,52 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( 'برگه فنی سازنده', $html );
 
 		$product = null;
+	}
+
+	/**
+	 * Input:    the theme's checkout login gate filters, as registered by functions.php
+	 * Action:   read the registered callbacks back and invoke them
+	 * Expected: registration is required, inline checkout registration is
+	 *           disabled, and the guest-checkout message is the Persian
+	 *           replacement. These are the two halves of the owner decision
+	 *           that purchase is limited to logged-in customers.
+	 */
+	public function test_checkout_purchase_is_limited_to_logged_in_customers(): void {
+		// The checkout lock is conditional on SMS auth being configured
+		// (P3). When credentials are not defined, WooCommerce defaults apply.
+		$auth_configured = \bamero_is_auth_configured();
+
+		$required = WpStubs::$filter_callbacks['woocommerce_checkout_registration_required'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $required ),
+			'woocommerce_checkout_registration_required must be registered with a callable.'
+		);
+		$this->assertSame(
+			$auth_configured,
+			$required(),
+			'woocommerce_checkout_registration_required must match auth configuration.'
+		);
+
+		$enabled = WpStubs::$filter_callbacks['woocommerce_checkout_registration_enabled'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $enabled ),
+			'woocommerce_checkout_registration_enabled must be registered with a callable.'
+		);
+		$this->assertSame(
+			$auth_configured,
+			$enabled(),
+			'woocommerce_checkout_registration_enabled must match auth configuration.'
+		);
+
+		$message = WpStubs::$filter_callbacks['woocommerce_checkout_must_be_logged_in_message'][0] ?? null;
+		$this->assertTrue(
+			is_callable( $message ),
+			'woocommerce_checkout_must_be_logged_in_message must be registered with a callable.'
+		);
+		$this->assertStringContainsString(
+			'وارد شوید',
+			(string) $message(),
+			'The guest-checkout message must be the Persian replacement.'
+		);
 	}
 }

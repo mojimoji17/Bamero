@@ -1675,3 +1675,19 @@ php /data/user/0/ai.antigem/files/home/.local/bin/composer audit --no-interactio
 **محدودیت‌ها و وضعیت:** وضعیت تولید Melipayamak (بفرستنده، اعتبار، محدودیت‌ها) و حالت بلوک WooCommerce روی تولیدUNKNOWN است؛ هیچ پیامک زنده یا پرداختقيقي ارسال/ثبت نشد (به‌صورت deliberate). پوشش درصدی محلی UNیknown (phpd/xdebug غیرفعال). بازبینی دیداری/لمسی و نمایش بلوک در WordPress real استUNKNOWN. کد و یکتاستی تایید شده است؛ استقرار تولید **NOT READY** تا تایید مالک و proofs استخرagen/تولید — این فقط تایید کد و یکتاستی است.
 
 **بازگشتی:** هیچ دادهٔ مشتری، سفارش، پرداخت یا تولید تغییر نکرد؛ هیچ کامیت/پوش/ادغام/استقرار انجام نشد.
+
+## T-046 — ادغام P1/P3/P6: رفعٔ retry پرداخت، قفل خرید شرطی و محدودیت نرخ زیرشبکهٔ OTP (2026-12-25)
+
+**Input:** ادغامهای main `4876107` (PR #102: رفع P1 در `PaymentProcessor::start_payment()` و `WooOrderGatewayAdapter::mark_failed()`، قفل خرید شرطی P3 در `functions.php`، و اصلاح جداسازی تست‌های `CheckoutLockTest`) و `a6a54a2` (PR #103: محدودیت نرخ زیرشبکه در `AuthService`/`AuthPolicy`)؛ به‌همراه `tests/Unit/PaymentProcessorTest.php`، `tests/Unit/CheckoutLockTest.php`، `tests/Unit/AuthServiceTest.php` و `tests/Unit/DocsIntegrityTest.php`.
+
+**Action:** اجرای گاردهای مستقل روی main: PHPUnit unit، PHPCS، PHPStan L6، composer validate/audit، lint، JS tests، `git diff --check`، و اجرای filter سه مجموعهٔ P1/P3/P6. هیچ استقرار، پرداخت زنده، پیامک زنده یا تغییر دادهٔ تولیدی انجام نشد.
+
+**Expected:** تمام اجراها سبز (یک skip مستند در `CheckoutLockTest` وقتی کلاس `MelipayamakProvider` در فرآیند تست لود شده باشد)؛ PHPCS بدون خطا/هشدار؛ PHPStan `[OK] No errors`؛ composer validate valid و audit بدون advisory؛ lint و `git diff --check` exit 0؛ exit 0 برای همه.
+
+**Actual:** `php vendor/bin/phpunit --testsuite unit` → `OK, but some tests were skipped!` / `Tests: 425, Assertions: 5014, Skipped: 1` exit 0. اجرای filter `PaymentProcessorTest|CheckoutLockTest|AuthServiceTest` → `OK, but some tests were skipped!` / `Tests: 65, Assertions: 2080, Skipped: 1` exit 0. `php vendor/bin/phpcs --no-colors --report=summary` → exit 0 بدون خطا/هشدار. `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G` → `[OK] No errors` (فقط هشدار محیطی turbo-ext/glibc). `php .../composer lint` → exit 0. `php .../composer validate --strict --no-check-publish` → valid (exit 0)؛ `php .../composer audit --locked --no-interaction` → `No security vulnerability advisories found.` (exit 0). `node --test tests/js/bamero-commerce-ux.test.mjs` → ۶ pass / 0 fail. `git diff --check` → exit 0 بدون خروجی.
+
+**Evidence / commands:** `php vendor/bin/phpunit --testsuite unit` → OK, but some tests were skipped! / Tests: 425, Assertions: 5014, Skipped: 1; `php vendor/bin/phpunit --filter 'PaymentProcessorTest|CheckoutLockTest|AuthServiceTest'` → Tests: 65, Assertions: 2080, Skipped: 1; `php vendor/bin/phpcs --no-colors --report=summary` → exit 0; `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G` → [OK] No errors; `php .../composer lint` → exit 0; `php .../composer validate --strict --no-check-publish` → valid; `php .../composer audit --locked --no-interaction` → No security vulnerability advisories found; `node --test tests/js/bamero-commerce-ux.test.mjs` → 6 pass / 0 fail; `git diff --check` → exit 0.
+
+**محدودیت‌ها و وضعیت:** این اجرای فقط کد و یکتاستی را اثبات می‌کند؛ رفتار زندهٔ WordPress/WooCommerce، تحویل Melipayamak، تراکنش Zibal زنده، مرورگر و UAT همچنان `UNKNOWN` است. skip در `CheckoutLockTest` نتیجهٔ طراحی است، نه شکست: وقتی کلاس `MelipayamakProvider` لود شده باشد، شرط «اعتبارنامهٔ تعریف‌شده» برقرار است و قفل فعال می‌شود؛ سناریوهای بدون اعتبارنامه و بدون فعال بودن افزونه در همان فایل پوشش داده شده‌اند. مستندات (ADR-005، README، STANDARDS-AND-COVERAGE-AUDIT، RUNBOOK، RELEASE-GATES) با وضعیت ادغام هم‌تراز شد؛ این تغییر مستندات/تست است و دادهٔ تولیدی را تغییر نمی‌دهد.
+
+**بازگشتی:** هیچ دادهٔ مشتری، سفارش، پرداخت یا تولید تغییر نکرد؛ بازگشت فقط بازگردانی commitهای مستندات/تست است.

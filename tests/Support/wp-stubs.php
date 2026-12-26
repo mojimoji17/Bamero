@@ -187,6 +187,25 @@ if ( ! function_exists( 'add_theme_support' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_image_size' ) ) {
+	function add_image_size( string $name, int $width = 0, int $height = 0, bool $crop = false ): void {
+		WpStubs::$image_sizes[] = array(
+			'name'   => $name,
+			'width'  => $width,
+			'height' => $height,
+			'crop'   => $crop,
+		);
+	}
+}
+
+if ( ! function_exists( 'wp_script_add_data' ) ) {
+	function wp_script_add_data( string $handle, string $key, mixed $value ): bool {
+		WpStubs::$script_data[] = array( $handle, $key, $value );
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wp_enqueue_style' ) ) {
 	function wp_enqueue_style(
 		string $handle,
@@ -202,6 +221,14 @@ if ( ! function_exists( 'wp_enqueue_style' ) ) {
 			'ver'    => $ver,
 			'media'  => $media,
 		);
+	}
+}
+
+if ( ! function_exists( 'wp_dequeue_style' ) ) {
+	function wp_dequeue_style( string $handle ): bool {
+		WpStubs::$dequeued_styles[] = $handle;
+
+		return true;
 	}
 }
 
@@ -825,6 +852,12 @@ function WC() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.Fu
 // Query-context stubs for the theme SEO head (bamero_seo_head). Defaults
 // describe the front page; tests flip the WpStubs flags explicitly.
 // ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'is_front_page' ) ) {
+	function is_front_page(): bool {
+		return WpStubs::$is_front_page;
+	}
+}
 
 if ( ! function_exists( 'is_singular' ) ) {
 	function is_singular(): bool {

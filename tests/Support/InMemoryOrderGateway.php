@@ -19,7 +19,7 @@ use Bamero\Zibal\OrderGatewayPort;
 
 class InMemoryOrderGateway implements OrderGatewayPort {
 
-	/** @var array<int, array{amount: int|float|string, currency: string, paid: bool, track_id: int|null, customer_mobile: string}> */
+	/** @var array<int, array{amount: int|float|string, currency: string, paid: bool, track_id: int|null, customer_mobile: string, track_id_history?: list<int>}> */
 	public array $orders = array();
 
 	/** @var list<string> */
@@ -107,6 +107,14 @@ class InMemoryOrderGateway implements OrderGatewayPort {
 
 		if ( $this->orders[ $order_id ]['paid'] ) {
 			return false;
+		}
+
+		$track_id = $this->orders[ $order_id ]['track_id'] ?? null;
+		if ( null !== $track_id ) {
+			$history                                       = $this->orders[ $order_id ]['track_id_history'] ?? array();
+			$history[]                                     = $track_id;
+			$this->orders[ $order_id ]['track_id_history'] = $history;
+			$this->orders[ $order_id ]['track_id']         = null;
 		}
 
 		$this->events[] = 'mark_failed:' . $reason;

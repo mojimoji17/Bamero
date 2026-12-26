@@ -157,6 +157,27 @@ final class WpStubs {
 	public static array $enqueued_styles = array();
 
 	/**
+	 * Style handles passed to wp_dequeue_style(), in call order.
+	 *
+	 * @var list<string>
+	 */
+	public static array $dequeued_styles = array();
+
+	/**
+	 * Image sizes registered through add_image_size(), in call order.
+	 *
+	 * @var list<array{name: string, width: int, height: int, crop: bool}>
+	 */
+	public static array $image_sizes = array();
+
+	/**
+	 * Script metadata passed to wp_script_add_data(), in call order.
+	 *
+	 * @var list<array{0: string, 1: string, 2: mixed}>
+	 */
+	public static array $script_data = array();
+
+	/**
 	 * Domain and path passed to load_theme_textdomain(), in call order.
 	 *
 	 * @var list<array{0: string, 1: string|false}>
@@ -316,7 +337,8 @@ final class WpStubs {
 
 
 	/** Query-context flags for SEO-head tests (default: front page). */
-	public static bool $is_singular = false;
+	public static bool $is_front_page = true;
+	public static bool $is_singular   = false;
 
 	/** Whether the current view is a single product (WooCommerce). */
 	public static bool $is_product = false;
@@ -470,6 +492,9 @@ final class WpStubs {
 		self::$logger_calls               = array();
 		self::$theme_supports             = array();
 		self::$enqueued_styles            = array();
+		self::$dequeued_styles            = array();
+		self::$image_sizes                = array();
+		self::$script_data                = array();
 		self::$textdomain_loads           = array();
 		self::$i18n_calls                 = array();
 		self::$filters                    = array();
@@ -497,6 +522,7 @@ final class WpStubs {
 			'min' => '',
 			'max' => '',
 		);
+		self::$is_front_page              = true;
 		self::$is_singular                = false;
 		self::$is_product                 = false;
 		self::$is_tax                     = false;

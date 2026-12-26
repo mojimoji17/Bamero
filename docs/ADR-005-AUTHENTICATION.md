@@ -3,7 +3,7 @@
 - **Status:** ACCEPTED — explicit project-owner decision
 - **Decision date:** 2026-12-10
 - **Scope:** Customer sign-in, account creation/linking, and phone-number verification
-- **Implementation status:** candidate code exists in `wp-content/plugins/bamero-auth/` with deterministic stub-based tests; not merged or deployed; staging/provider/browser verification and owner UAT remain pending
+- **Implementation status:** implementation merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic stub-based tests; the plugin itself is not deployed; staging/provider/browser verification and owner UAT remain pending
 - **Provider:** Melipayamak (ملی پیامک), Iran
 
 ## Context
@@ -39,10 +39,10 @@ The project MUST NOT claim ASVS V6.6.1 or ASVS Level 2 authentication conformanc
 
 Reference: [OWASP ASVS 5.0.0 V6.6.1](https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x15-V6-Authentication.md).
 
-## Candidate implementation notes (2026-12-18)
+## Implementation notes (2026-12-18; subnet layer added 2026-12-25)
 
 - `wp-content/plugins/bamero-auth/` implements the customer SMS OTP flow on native WordPress auth/session APIs, with 14 explicit includes loaded on `plugins_loaded`.
-- OTP challenges are 6-digit `random_int()` codes, 120 s TTL, single-use, purpose-bound HMAC-SHA256 hashes in WordPress options, 5-attempt cap, 60 s resend cooldown, and locked per-phone/per-IP/global send and verify rate limits.
+- OTP challenges are 6-digit `random_int()` codes, 120 s TTL, single-use, purpose-bound HMAC-SHA256 hashes in WordPress options, 5-attempt cap, 60 s resend cooldown, and locked per-phone/per-IP/per-subnet (IPv4 /24, IPv6 /64)/global send and verify rate limits.
 - Login and phone-change forms use per-action nonces, validation and escaping; phone change requires fresh login (15 min) plus verification of the new number. Staff/admin accounts are excluded from OTP login and customer password login is blocked, while native admin/staff authentication stays unchanged.
 - Deterministic unit tests cover the above with stubs; they do not prove live provider delivery, actual WordPress/WooCommerce runtime behavior, or browser/device visuals.
 

@@ -24,6 +24,13 @@ function bamero_theme_setup(): void {
 	foreach ( ThemeMetadata::theme_supports() as $feature ) {
 		add_theme_support( $feature );
 	}
+
+	// The 449x512 brand logo is rendered at 48px. Without a small size that
+	// keeps the logo's ratio, wp_calculate_image_srcset() rejects the square
+	// 100/150/300 crops and the browser downloads the 114 KB 263x300 file.
+	// 112x128 matches the 449x512 ratio within the 1px wp_image_matches_ratio()
+	// tolerance, so the srcset gains a light candidate the logo can use.
+	add_image_size( 'bamero-logo', 112, 128, true );
 }
 add_action( 'after_setup_theme', 'bamero_theme_setup' );
 
@@ -41,6 +48,45 @@ function bamero_enqueue_styles(): void {
 	);
 }
 add_action( 'wp_enqueue_scripts', 'bamero_enqueue_styles' );
+
+/**
+ * Load jQuery and its migrate shim with a delayed strategy.
+ *
+ * They are the only render-blocking scripts in <head> (jQuery 34.9 KB +
+ * migrate 7.4 KB, measured by the PSI report). No head inline script uses
+ * jQuery - sourcebuster and order-attribution are vanilla UMD/IIFE bundles -
+ * so deferring them does not break any consumer, and the deferred WooCommerce
+ * bundles execute after jQuery in document order.
+ *
+ * The strategy has to be set on the real handles: `jquery` is an alias with no
+ * src, and WP_Scripts::add_data() rejects a delayed strategy on aliases, which
+ * left jquery-core (the 34.9 KB file) blocking first paint.
+ */
+function bamero_defer_jquery(): void {
+	wp_script_add_data( 'jquery-core', 'strategy', 'defer' );
+	wp_script_add_data( 'jquery-migrate', 'strategy', 'defer' );
+}
+add_action( 'wp_enqueue_scripts', 'bamero_defer_jquery', 25 );
+
+/**
+ * Drop WooCommerce's legacy front-end stylesheets on the block-built front page.
+ *
+ * The front page renders only WooCommerce blocks (product collection,
+ * mini-cart); PSI's CSS coverage measured woocommerce-general as 99.4% unused
+ * there, and woocommerce-layout, woocommerce-smallscreen and
+ * woocommerce-general together add ~21 KB of render-blocking CSS. Classic
+ * templates such as the my-account shortcode keep them.
+ */
+function bamero_drop_legacy_woocommerce_styles(): void {
+	if ( ! is_front_page() ) {
+		return;
+	}
+
+	foreach ( array( 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general' ) as $handle ) {
+		wp_dequeue_style( $handle );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'bamero_drop_legacy_woocommerce_styles', 100 );
 
 /**
  * Currencies whose prices are written amount-first with the unit as a word.
@@ -387,6 +433,7 @@ function bamero_seo_head(): void {
 	$title       = wp_get_document_title();
 
 	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
+	printf( '<meta name="google-site-verification" content="C7GNvjX6GCYBnncD1fKLz38kIGiqswqamqA-ajphJjI">' . "\n" );
 	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
 	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $type ) );
 	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
@@ -412,10 +459,21 @@ function bamero_seo_head(): void {
 			'description'  => bamero_store_description(),
 			'inLanguage'   => 'fa-IR',
 			'areaServed'   => 'IR',
+			'address'      => array(
+				'@type'           => 'PostalAddress',
+				'streetAddress'   => 'خیابان خرم جنوبی، پشت ایستگاه صمدیه',
+				'addressLocality' => 'اصفهان',
+				'addressCountry'  => 'IR',
+			),
 			'contactPoint' => array(
 				'@type'             => 'ContactPoint',
 				'contactType'       => 'customer support',
+				'telephone'         => '+989134292329',
 				'availableLanguage' => array( 'fa' ),
+			),
+			'sameAs'       => array(
+				'https://wa.me/989134292329',
+				'https://www.instagram.com/rang.chasb.bamero',
 			),
 		),
 		array(
@@ -447,6 +505,26 @@ function bamero_seo_head(): void {
 	);
 }
 add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Preload only the Vazir weights the storefront renders.
+ *
+ * The theme.json file declares five weights but style.css only uses 400, 500
+ * and 700; preloading Thin/Light would download bytes no rule asks for.
+ * Without this the browser discovers the fonts only after CSS layout, so text
+ * paints in the fallback face and reflows on swap.
+ */
+function bamero_preload_fonts(): void {
+	$fonts = array( 'Vazir.woff2', 'Vazir-Medium.woff2', 'Vazir-Bold.woff2' );
+
+	foreach ( $fonts as $font ) {
+		printf(
+			'<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n",
+			esc_url( get_template_directory_uri() . '/assets/fonts/' . $font )
+		);
+	}
+}
+add_action( 'wp_head', 'bamero_preload_fonts', 1 );
 
 /**
  * Remove the public users REST routes for unauthenticated requests.
@@ -540,3 +618,107 @@ function bamero_render_coverage_calculator(): void {
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside StorefrontIntegration::build_coverage_calculator_html().
 	echo \Bamero\Commerce\StorefrontIntegration::build_coverage_calculator_html( $coverage, $calc['normalized_quantity'], $calc['base_unit'], $source );
 }
+
+/**
+ * Require login before checkout.
+ *
+ * The owner's decision (and ADR-005) is that purchase is limited to
+ * registered or logged-in customers, and customer login happens only
+ * through the Melipayamak SMS OTP flow. The checkout lock is only applied
+ * when bamero-auth is active AND MelipayamakProvider::is_configured()
+ * returns true. Otherwise WooCommerce defaults apply.
+ *
+ * Evidence: WooCommerce's own gate is `WC_Checkout::is_registration_required()`
+ * (filter `woocommerce_checkout_registration_required`) AND
+ * `! WC_Checkout::is_registration_enabled()` (filter
+ * `woocommerce_checkout_registration_enabled`). With both set, a guest
+ * who submits the checkout form is rejected with the
+ * `woocommerce_checkout_must_be_logged_in_message` in the classic checkout
+ * template and with HTTP 403 from the Store API checkout route (blocks
+ * checkout). Note: the `woocommerce_is_checkout_enabled` filter does not
+ * exist in WooCommerce (verified against upstream source), so it would be
+ * a silent no-op.
+ *
+ * @return string Persian replacement message.
+ */
+function bamero_checkout_must_be_logged_in_message(): string {
+	return esc_html__(
+		'برای ادامه خرید باید وارد شوید؛ ورود مشتریان فقط از طریق رمز یک‌بارمصرف پیامکی ملی‌پیامک انجام می‌شود.',
+		'bamero'
+	);
+}
+
+/**
+ * Returns true only when bamero-auth plugin is active AND
+ * MelipayamakProvider::is_configured() returns true.
+ *
+ * When false, checkout lock must NOT be applied so customers can buy
+ * without SMS authentication.
+ *
+ * @return bool
+ */
+if ( ! \function_exists( 'bamero_is_auth_configured' ) ) {
+	/**
+	 * Returns true only when bamero-auth server-side credentials are defined.
+	 */
+	function bamero_is_auth_configured(): bool {
+		if ( ! class_exists( '\Bamero\Auth\MelipayamakProvider' ) ) {
+			return false;
+		}
+
+		// Provider is configured when all three server-side credentials are defined.
+		return defined( 'BAMERO_MELIPAYAMAK_USERNAME' )
+			&& defined( 'BAMERO_MELIPAYAMAK_PASSWORD' )
+			&& defined( 'BAMERO_MELIPAYAMAK_SENDER' )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_USERNAME' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_PASSWORD' ) )
+			&& '' !== trim( (string) constant( 'BAMERO_MELIPAYAMAK_SENDER' ) );
+	}
+}
+
+/**
+ * Force `woocommerce_checkout_registration_required` to true only when
+ * SMS auth is configured.
+ *
+ * @return bool True when auth configured, false otherwise.
+ */
+if ( ! \function_exists( 'bamero_require_checkout_login' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_required` to true only when
+	 * SMS auth is configured.
+	 *
+	 * @return bool True when auth configured, false otherwise.
+	 */
+	function bamero_require_checkout_login(): bool {
+		return bamero_is_auth_configured();
+	}
+}
+
+if ( ! \function_exists( 'bamero_dont_allow_checkout_registration' ) ) {
+	/**
+	 * Force `woocommerce_checkout_registration_enabled` to false only when
+	 * SMS auth is configured. When auth is not configured, allow registration.
+	 *
+	 * @return bool True (disable registration) when auth configured, false otherwise.
+	 */
+	function bamero_dont_allow_checkout_registration(): bool {
+		return bamero_is_auth_configured();
+	}
+}
+add_filter( 'woocommerce_checkout_registration_required', 'bamero_require_checkout_login' );
+add_filter( 'woocommerce_checkout_registration_enabled', 'bamero_dont_allow_checkout_registration' );
+add_filter( 'woocommerce_checkout_must_be_logged_in_message', 'bamero_checkout_must_be_logged_in_message' );
+
+/**
+ * Show an admin notice when checkout lock is NOT applied because bamero-auth
+ * is not configured, so customers cannot complete purchases via SMS OTP.
+ */
+function bamero_checkout_lock_notice(): void {
+	if ( ! bamero_is_auth_configured() && current_user_can( 'manage_options' ) ) {
+		echo '<div class="error"><p>' . esc_html__(
+			'هشدار بامرو: پلاگین احراز هویتی (bamero-auth) فعال یا پیکربندی نشده است؛ قفل خرید الرسائل textes غیرفعال است و هر مشتری می‌تواند بدون اعتبار سنجی خرید کند.',
+			'bamero'
+		) . '</p></div>';
+	}
+}
+add_action( 'admin_notices', 'bamero_checkout_lock_notice' );

@@ -85,6 +85,23 @@ Text Domain: bamero
 	--bamero-gold-ink: #8A5A00;
 	--bamero-gutter: clamp(1rem, 3vw, 2rem);
 	--bamero-header-height: 4.75rem;
+
+	/* OKLCh mirrors of the palette tokens above (approximate hues for the
+	   blue/gold/charcoal palette; used for derived color-mix() shades). */
+	--bamero-primary-oklch: oklch(61% 0.41 215);
+	--bamero-contrast-oklch: oklch(55% 0.48 220);
+	--bamero-accent-oklch: oklch(86% 0.24 45);
+	--bamero-surface-oklch: oklch(100% 0 0);
+}
+
+/* Modern typography hardening: balanced heading wrapping (MDN text-wrap). */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	text-wrap: balance;
 }
 
 /* --- 2. Base, focus, accessibility helpers ------------------------------ */
@@ -3437,7 +3454,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 	display: inline-flex;
 	font-size: 0.875rem;
 font-weight: 700;
-	min-height: 2.5rem;
+	min-height: 2.75rem;
 	padding: 0.4rem 0.9rem;
 	text-decoration: none;
 	transition:
@@ -3447,18 +3464,20 @@ font-weight: 700;
 }
 
 .bamero-footer-action:hover {
-	background: rgba(255, 255, 255, 0.24);
-	border-color: rgba(255, 255, 255, 0.4);
+	background: color-mix(in oklch, white 24%, transparent);
+	border-color: color-mix(in oklch, white 40%, transparent);
 	color: #fff;
 	text-decoration: none;
 	transform: translateY(-1px);
 }
 
 /* Brand-coloured contact icons. */
-.bamero-icon-phone { color: #fff; }
-.bamero-icon-whatsapp { color: #25D366; }
-.bamero-icon-instagram { color: #E4405F; }
-.bamero-icon-map { color: #EA4335; }
+.bamero-icon-phone,
+.bamero-icon-whatsapp,
+.bamero-icon-instagram,
+.bamero-icon-map {
+	color: #fff;
+}
 
 /* Isolate LTR number runs inside RTL text so phone/address digits do not
    reverse (Persian digits are Arabic-Number class). */
@@ -3475,6 +3494,24 @@ font-weight: 700;
 	display: grid;
 	gap: clamp(0.85rem, 1.6vw, 1.35rem);
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Container query support: the shop grid reflows with its own container
+   width (Chrome 105+/Safari 16+), in addition to the media queries below. */
+.bamero-shop-results {
+	container-type: inline-size;
+}
+
+@container (width < 900px) {
+	.bamero-shop-results .wc-block-product-template {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container (width < 460px) {
+	.bamero-shop-results .wc-block-product-template {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .bamero-product-card {
@@ -3494,7 +3531,7 @@ font-weight: 700;
 }
 
 .bamero-product-card:hover {
-	border-color: var(--wp--preset--color--secondary);
+	border-color: color-mix(in oklch, var(--bamero-primary-oklch) 65%, var(--wp--preset--color--base));
 	box-shadow: var(--bamero-shadow-card);
 	transform: translateY(-2px);
 }

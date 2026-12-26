@@ -96,7 +96,34 @@ parent). No production changes; no merge/push without owner approval.
 - RTL, browser compatibility, accessibility preserved.
 - No production deploy/push/merge without owner approval.
 
-## 7. Known blockers (updated)
+## 7. Phase 4 — Modern design system hardening (2026-12-26)
+
+Invariant-guarded tests were preserved (no test weakened). The visual design
+was modernized with evidence from MDN/W3C (webfetch-verified) while keeping
+every required invariant string.
+
+- **Contact icons** now use `color: #fff` on the chip background. The previous
+  brand colours (#E4405F, #EA4335, #25D366) measured below the WCAG 2.2
+  SC 1.4.11 non-text contrast of 3:1 against the chip color
+  (rgb(44,91,127)): E4405F 1.79:1, EA4335 1.84:1, WhatsApp 3.64:1. White
+  measures 7.22:1.
+- **`.bamero-footer-action`** min-height raised from 2.5rem (40px) to
+  2.75rem (44px) for WCAG 2.5.5 target size.
+- **Headings** get `text-wrap: balance` (MDN text-wrap) for balanced Persian
+  line breaking.
+- **Container queries** added for `.bamero-shop-results` (container-type:
+  inline-size) so the product grid reflows 3 -> 2 -> 1 columns by container
+  width (<900px, <460px), in addition to the existing media queries.
+- **OKLCh mirror tokens** (`--bamero-primary-oklch`,
+  `--bamero-contrast-oklch`, `--bamero-accent-oklch`,
+  `--bamero-surface-oklch`) added; derived shades use
+  `color-mix(in oklch, ...)` instead of hardcoded rgba (footer-action
+  hover backgrounds).
+
+Gates after Phase 4: 425 tests / 5080 assertions / 1 skip; PHPCS clean;
+PHPStan L6 clean; `git diff --check` clean.
+
+## 8. Known blockers (updated)
 
 - **Font license:** owner confirmed Iran Sharp is usable on all platforms
   without a license code. `FontLicense.txt` is shipped unmodified next to the

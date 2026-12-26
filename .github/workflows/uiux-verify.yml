@@ -99,6 +99,8 @@ jobs:
           wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email --locale=fa_IR
           wp language core install fa_IR --activate --path=/tmp/wp/wordpress
           wp language plugin install woocommerce fa_IR --path=/tmp/wp/wordpress || echo "WooCommerce fa_IR language pack unavailable"
+          echo "WordPress version: $(wp core version --path=/tmp/wp/wordpress)"
+          echo "PHP version: $(php -r 'echo PHP_VERSION;')"
           wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
           wp rewrite flush --path=/tmp/wp/wordpress
       - name: Activate the bamero theme
@@ -114,6 +116,7 @@ jobs:
       - name: Activate WooCommerce and configure storefront
         run: |
           wp plugin activate woocommerce --path=/tmp/wp/wordpress
+          echo "WooCommerce version: $(wp plugin get woocommerce --field=version --path=/tmp/wp/wordpress)"
           # Disable WooCommerce coming-soon mode so storefront pages render the real UI.
           wp option update woocommerce_coming_soon no --path=/tmp/wp/wordpress
           wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
@@ -141,7 +144,7 @@ jobs:
           SLUG_A=$(wp post get "$A" --field=post_name --path=/tmp/wp/wordpress)
           SLUG_B=$(wp post get "$B" --field=post_name --path=/tmp/wp/wordpress)
           # Seed deterministic content routes so page, single-post and category templates get live coverage.
-          wp eval 'wp_set_current_user(1); $cat=(int) wp_create_category("QA Category", 0); $page=wp_insert_post(["post_type"=>"page","post_status"=>"publish","post_title"=>"QA Page","post_name"=>"qa-page","post_content"=>"QA page content for theme verification."]); $post=wp_insert_post(["post_type"=>"post","post_status"=>"publish","post_title"=>"QA Post","post_name"=>"qa-post","post_content"=>"QA post content for theme verification.","post_category"=>[$cat]]); echo $page . " " . $post . " " . $cat;' --path=/tmp/wp/wordpress
+          wp eval 'wp_set_current_user(1); $cat=(int) wp_create_category("QA Category", 0); $emptycat=(int) wp_create_category("QA Empty", 0); $page=wp_insert_post(["post_type"=>"page","post_status"=>"publish","post_title"=>"QA Page","post_name"=>"qa-page","post_content"=>"QA page content for theme verification."]); $post=wp_insert_post(["post_type"=>"post","post_status"=>"publish","post_title"=>"QA Post","post_name"=>"qa-post","post_content"=>"QA post content for theme verification.","post_category"=>[$cat]]); echo $page . " " . $post . " " . $cat . " " . $emptycat;' --path=/tmp/wp/wordpress
           {
             echo "PRODUCT_ID_A=$A"
             echo "PRODUCT_ID_B=$B"
@@ -373,6 +376,18 @@ jobs:
                 assert(i.isCategory, '/category/qa-category/: body missing .category class');
                 assert(i.mainText.includes('QA Post'), '/category/qa-category/: seeded post missing from archive');
               }, 'QA Post');
+              await capture(page, '/category/qa-empty/', 'category-empty', (i) => {
+                assert(i.isCategory, '/category/qa-empty/: body missing .category class');
+                assert(i.mainText.includes('موردی یافت نشد.'), '/category/qa-empty/: no-results pattern missing');
+              }, 'موردی یافت نشد.');
+              await capture(page, '/?s=QA', 'search-general', (i) => {
+                assert(i.isSearch, '/?s=QA: body missing .search class');
+                assert(i.mainText.includes('QA Post'), '/?s=QA: seeded post missing from search results');
+              }, 'QA Post');
+              await capture(page, '/?s=zzzz-no-such-term-qa', 'search-empty', (i) => {
+                assert(i.isSearch, '/?s=empty: body missing .search class');
+                assert(i.mainText.includes('نتیجه‌ای یافت نشد.'), '/?s=empty: no-search-results pattern missing');
+              }, 'نتیجه‌ای یافت نشد.');
               await capture(page, '/shop/', 'shop', (i) => {
                 assert(i.hasShop, '/shop/: missing .bamero-shop-page');
                 assert(i.cards >= 2, '/shop/: expected >= 2 product cards, got ' + i.cards);
@@ -472,7 +487,7 @@ jobs:
               console.log('shot-failed: ' + e.message);
             }
 
-            if (hashes.size !== 18) failures.push('expected 18 unique screenshots, got ' + hashes.size);
+            if (hashes.size !== 21) failures.push('expected 21 unique screenshots, got ' + hashes.size);
             for (const e of pageErrors) failures.push('pageerror: ' + e);
             console.log('runtime-errors: ' + JSON.stringify({ pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, httpErrors: httpErrors.length }));
             await browser.close();
@@ -497,6 +512,7 @@ jobs:
           cp /tmp/e2e-tools/shots_*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
           exit $RC
       - name: Run Lighthouse (desktop)
+        if: always()
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |
@@ -507,6 +523,7 @@ jobs:
           cat /tmp/e2e-artifacts/lighthouse-desktop.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-desktop.json
       - name: Run Lighthouse (mobile)
+        if: always()
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |

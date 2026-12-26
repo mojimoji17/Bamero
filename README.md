@@ -27,6 +27,7 @@ composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.c
 
 ## Standards audit
 - Current source-based standards, security, accessibility, responsive and release-gap review: [docs/STANDARDS-AND-COVERAGE-AUDIT.md](docs/STANDARDS-AND-COVERAGE-AUDIT.md).
+- UI/UX audit and redesign plan: [docs/UIUX-AUDIT.md](docs/UIUX-AUDIT.md).
 
 ## Release readiness
 - Release readiness uses risk-based criteria in `docs/RELEASE-GATES.md`; only gates relevant to the candidate's changed features and risks apply.

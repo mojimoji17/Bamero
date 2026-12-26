@@ -96,7 +96,9 @@ jobs:
       - name: Install WordPress
         run: |
           wp config create --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
-          wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
+          wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email --locale=fa_IR
+          wp language core install fa_IR --activate --path=/tmp/wp/wordpress
+          wp language plugin install woocommerce fa_IR --path=/tmp/wp/wordpress || echo "WooCommerce fa_IR language pack unavailable"
           wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
           wp rewrite flush --path=/tmp/wp/wordpress
       - name: Activate the bamero theme
@@ -117,7 +119,16 @@ jobs:
           wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
           wp option update woocommerce_private_link no --path=/tmp/wp/wordpress
           wp option update woocommerce_currency IRR --path=/tmp/wp/wordpress
-          wp rewrite flush --path=/tmp/wp/wordpress
+          # Keep the four WooCommerce page slugs deterministic even when the site language is fa_IR.
+          for pair in woocommerce_cart_page_id:cart woocommerce_checkout_page_id:checkout woocommerce_myaccount_page_id:my-account woocommerce_shop_page_id:shop; do
+            opt="${pair%%:*}"; slug="${pair##*:}"
+            pid=$(wp option get "$opt" --path=/tmp/wp/wordpress 2>/dev/null || true)
+            if [ -n "$pid" ] && [ "$pid" != "0" ]; then
+              wp post update "$pid" --post_name="$slug" --path=/tmp/wp/wordpress
+            fi
+          done
+          wp rewrite flush --hard --path=/tmp/wp/wordpress
+          wp post list --post_type=page --fields=ID,post_title,post_name --path=/tmp/wp/wordpress
           ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
           echo "Active theme after WooCommerce activation: $ACTIVE"
           test "$ACTIVE" = "bamero"
@@ -372,7 +383,6 @@ jobs:
               console.log('add-to-cart: ' + JSON.stringify(afterAdd));
               assert(afterAdd.addedNotice, 'add-to-cart: confirmation notice missing');
               assert(afterAdd.cartItems.length === 1, 'add-to-cart: cart API expected 1 item, got ' + JSON.stringify(afterAdd.cartItems));
-              const cartState = await context.storageState();
 
               await capture(page, '/cart/', 'cart', (i) => {
                 assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');
@@ -399,7 +409,7 @@ jobs:
               });
 
               // Mobile viewport checks (shared cart + logged-in session).
-              const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: cartState });
+              const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
               const mp = await mobileCtx.newPage();
               mp.on('pageerror', (e) => { pageErrors.push('mobile ' + e.message); console.log('pageerror: ' + e.message); });
               mp.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push('mobile ' + m.text()); console.log('console-error: ' + m.text()); } });
@@ -414,14 +424,27 @@ jobs:
               await capture(mp, `/product/${PRODUCT_SLUG_A}/`, 'product-mobile', (i) => {
                 assert(i.hasPdp, 'mobile /product/: missing .bamero-pdp');
               });
+              // Add to cart through the mobile product page button (real mobile shopper flow).
+              await Promise.all([
+                mp.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                mp.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
+              ]);
+              await sleep(1200);
+              const mobileAdd = await mp.evaluate(async () => {
+                const res = await fetch('/wp-json/wc/store/v1/cart', { credentials: 'same-origin' });
+                const json = await res.json();
+                return { url: location.href, status: res.status, items: Array.isArray(json.items) ? json.items.map((it) => it.name) : [] };
+              });
+              console.log('add-to-cart-mobile: ' + JSON.stringify(mobileAdd));
+              assert(mobileAdd.items.length === 1, 'add-to-cart-mobile: cart API expected 1 item, got ' + JSON.stringify(mobileAdd.items));
               await capture(mp, '/cart/', 'cart-mobile', (i) => {
                 assert(i.hasCartBlock, 'mobile /cart/: missing .wc-block-cart');
-                assert(i.mainText.includes('Sample Product A') || /Sample Product A/.test(i.mainText), 'mobile /cart/: product missing from cart');
+                assert(i.mainText.includes('Sample Product A'), 'mobile /cart/: product missing from cart');
               }, 'Sample Product A');
               await capture(mp, '/checkout/', 'checkout-mobile', (i, finalUrl) => {
                 assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), 'mobile /checkout/: redirected to ' + finalUrl);
                 assert(i.hasCheckoutBlock, 'mobile /checkout/: missing .wc-block-checkout');
-              }, 'Contact information');
+              }, 'Sample Product A');
               await capture(mp, '/my-account/', 'my-account-mobile', (i) => {
                 assert(i.hasLoginForm, 'mobile my-account: guest login form missing');
               });

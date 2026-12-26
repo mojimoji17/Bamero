@@ -644,12 +644,18 @@ final class ThemeBootstrapTest extends TestCase {
 				'wp-content/themes/bamero/patterns/no-results.php',
 				array(
 					array( 'esc_html__', 'موردی یافت نشد.', 'bamero' ),
+					array( 'esc_html__', 'عبارت دیگری را جستجو کنید یا از', 'bamero' ),
+					array( 'esc_html__', 'فهرست محصولات بامرو', 'bamero' ),
+					array( 'esc_html__', 'بازدید کنید.', 'bamero' ),
 				),
 			),
 			'no search results' => array(
 				'wp-content/themes/bamero/patterns/no-search-results.php',
 				array(
 					array( 'esc_html__', 'نتیجه‌ای یافت نشد.', 'bamero' ),
+					array( 'esc_html__', 'واژه‌های کمتری امتحان کنید یا از', 'bamero' ),
+					array( 'esc_html__', 'فهرست محصولات بامرو', 'bamero' ),
+					array( 'esc_html__', 'بازدید کنید.', 'bamero' ),
 				),
 			),
 		);

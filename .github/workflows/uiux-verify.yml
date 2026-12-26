@@ -96,6 +96,8 @@ jobs:
       - name: Install WordPress
         run: |
           wp config create --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
+          # Keep the single-machine test environment deterministic: no loopback cron requests against the test server.
+          wp config set DISABLE_WP_CRON true --raw --path=/tmp/wp/wordpress
           wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email --locale=fa_IR
           wp language core install fa_IR --activate --path=/tmp/wp/wordpress
           wp language plugin install woocommerce fa_IR --path=/tmp/wp/wordpress || echo "WooCommerce fa_IR language pack unavailable"
@@ -116,7 +118,7 @@ jobs:
       - name: Activate WooCommerce and configure storefront
         run: |
           wp plugin activate woocommerce --path=/tmp/wp/wordpress
-          echo "WooCommerce version: $(wp plugin get woocommerce --field=version --path=/tmp/wp/wordpress)"
+          echo "WooCommerce version: $(wp eval 'echo WC_VERSION;' --path=/tmp/wp/wordpress)"
           # Disable WooCommerce coming-soon mode so storefront pages render the real UI.
           wp option update woocommerce_coming_soon no --path=/tmp/wp/wordpress
           wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
@@ -155,7 +157,7 @@ jobs:
           wp post list --post_type=product,page,post --fields=ID,post_type,post_title,post_name --path=/tmp/wp/wordpress
       - name: Start PHP dev server
         run: |
-          setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
+          PHP_CLI_SERVER_WORKERS=8 setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
           sleep 2
           curl -s -o /dev/null -w "%{http_code}" "$WP_URL/"
       - name: Install Playwright and Lighthouse

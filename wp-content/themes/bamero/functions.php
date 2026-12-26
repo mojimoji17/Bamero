@@ -535,6 +535,24 @@ function bamero_preload_fonts(): void {
 add_action( 'wp_head', 'bamero_preload_fonts', 1 );
 
 /**
+ * Print a local favicon fallback when the site has no Site Icon configured.
+ *
+ * Prevents the browser's automatic /favicon.ico request from 404ing and
+ * keeps third-party icon services out of the critical path.
+ */
+function bamero_favicon_fallback(): void {
+	if ( function_exists( 'has_site_icon' ) && has_site_icon() ) {
+		return;
+	}
+
+	printf(
+		'<link rel="icon" type="image/png" href="%s">' . "\n",
+		esc_url( get_template_directory_uri() . '/assets/logo/favicon.png' )
+	);
+}
+add_action( 'wp_head', 'bamero_favicon_fallback', 2 );
+
+/**
  * Remove the public users REST routes for unauthenticated requests.
  *
  * /wp/v2/users exposes account names and is a standard enumeration

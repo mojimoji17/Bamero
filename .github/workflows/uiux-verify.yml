@@ -140,13 +140,16 @@ jobs:
           test -n "$B"
           SLUG_A=$(wp post get "$A" --field=post_name --path=/tmp/wp/wordpress)
           SLUG_B=$(wp post get "$B" --field=post_name --path=/tmp/wp/wordpress)
+          # Seed deterministic content routes so page, single-post and category templates get live coverage.
+          wp eval 'wp_set_current_user(1); $cat=(int) wp_create_category("QA Category", 0); $page=wp_insert_post(["post_type"=>"page","post_status"=>"publish","post_title"=>"QA Page","post_name"=>"qa-page","post_content"=>"QA page content for theme verification."]); $post=wp_insert_post(["post_type"=>"post","post_status"=>"publish","post_title"=>"QA Post","post_name"=>"qa-post","post_content"=>"QA post content for theme verification.","post_category"=>[$cat]]); echo $page . " " . $post . " " . $cat;' --path=/tmp/wp/wordpress
           {
             echo "PRODUCT_ID_A=$A"
             echo "PRODUCT_ID_B=$B"
             echo "PRODUCT_SLUG_A=$SLUG_A"
             echo "PRODUCT_SLUG_B=$SLUG_B"
           } >> "$GITHUB_ENV"
-          wp post list --post_type=product --fields=ID,post_title,post_name --path=/tmp/wp/wordpress
+          wp rewrite flush --hard --path=/tmp/wp/wordpress
+          wp post list --post_type=product,page,post --fields=ID,post_type,post_title,post_name --path=/tmp/wp/wordpress
       - name: Start PHP dev server
         run: |
           setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
@@ -266,6 +269,9 @@ jobs:
                 hasLoginForm: !!document.querySelector('form.woocommerce-form-login, #loginform'),
                 is404: document.body.classList.contains('error404'),
                 isSearch: document.body.classList.contains('search'),
+                isPage: document.body.classList.contains('page'),
+                isSinglePost: document.body.classList.contains('single-post'),
+                isCategory: document.body.classList.contains('category'),
                 overflow: {
                   innerWidth: vw,
                   scrollWidth: document.documentElement.scrollWidth,
@@ -355,6 +361,18 @@ jobs:
               // The intentional 404 navigation logs one HTTP and one console error; do not count it as unexpected.
               consoleErrors.length = ceBefore404;
               httpErrors.length = heBefore404;
+              await capture(page, '/qa-page/', 'page', (i) => {
+                assert(i.isPage, '/qa-page/: body missing .page class');
+                assert(i.mainText.includes('QA page content'), '/qa-page/: page content missing');
+              }, 'QA page content');
+              await capture(page, '/qa-post/', 'post', (i) => {
+                assert(i.isSinglePost, '/qa-post/: body missing .single-post class');
+                assert(i.mainText.includes('QA post content'), '/qa-post/: post content missing');
+              }, 'QA post content');
+              await capture(page, '/category/qa-category/', 'category', (i) => {
+                assert(i.isCategory, '/category/qa-category/: body missing .category class');
+                assert(i.mainText.includes('QA Post'), '/category/qa-category/: seeded post missing from archive');
+              }, 'QA Post');
               await capture(page, '/shop/', 'shop', (i) => {
                 assert(i.hasShop, '/shop/: missing .bamero-shop-page');
                 assert(i.cards >= 2, '/shop/: expected >= 2 product cards, got ' + i.cards);
@@ -454,7 +472,7 @@ jobs:
               console.log('shot-failed: ' + e.message);
             }
 
-            if (hashes.size !== 15) failures.push('expected 15 unique screenshots, got ' + hashes.size);
+            if (hashes.size !== 18) failures.push('expected 18 unique screenshots, got ' + hashes.size);
             for (const e of pageErrors) failures.push('pageerror: ' + e);
             console.log('runtime-errors: ' + JSON.stringify({ pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, httpErrors: httpErrors.length }));
             await browser.close();

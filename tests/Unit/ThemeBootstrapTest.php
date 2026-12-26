@@ -736,6 +736,7 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( 'search_term_string', $output );
 		$this->assertStringContainsString( 'property="og:image"', $output );
 		$this->assertStringContainsString( 'assets/logo/og-image.png', $output );
+		$this->assertStringContainsString( '<link rel="icon" type="image/png" href="' . WpStubs::$template_directory_uri . '/assets/logo/favicon.png">', $output );
 	}
 
 	public function test_seo_head_uses_product_og_type_on_product_views(): void {

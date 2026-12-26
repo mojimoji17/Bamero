@@ -4966,6 +4966,15 @@ button.wc-block-components-button:hover {
 	flex-shrink: 0;
 }
 
+.bamero-footer-map {
+	margin-block-start: 0.75rem;
+}
+
+.bamero-footer-map__link {
+	border-radius: 12px;
+	min-height: 2.75rem;
+}
+
 /* =========================================================================
    Header fit at 1280-1439px (laptop widths)
    The desktop header (brand, five navigation links, search, account icon,

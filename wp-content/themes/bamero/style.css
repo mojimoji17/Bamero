@@ -3631,6 +3631,98 @@ font-weight: 700;
 	color: #fff;
 }
 
+/* --- Phase 3 unification (header actions, 404/no-results, responsive) ----- */
+
+/* 404 / no-results: centered, readable empty states. */
+.error404 main,
+.no-results main,
+.search-no-results main {
+	text-align: center;
+}
+
+.error404 .wp-block-heading,
+.no-results .wp-block-heading,
+.search-no-results .wp-block-heading {
+	color: var(--wp--preset--color--contrast);
+	font-size: var(--wp--preset--font-size--x-large);
+	font-weight: 700;
+	margin: 0 0 0.75rem;
+}
+
+.error404 main p,
+.no-results main p,
+.search-no-results main p {
+	color: var(--bamero-muted);
+	font-size: 1rem;
+	line-height: 1.9;
+	margin: 0 auto 1.25rem;
+	max-width: 36rem;
+}
+
+.error404 .wp-block-search,
+.search-no-results .wp-block-search {
+	margin: 0 auto;
+	max-width: 32rem;
+}
+
+/* Header actions: consistent spacing and alignment. */
+.bamero-header-actions {
+	align-items: center;
+	display: flex;
+	gap: 0.5rem;
+}
+
+.bamero-header-actions .wp-block-button,
+.bamero-header-actions .wp-block-woocommerce-mini-cart,
+.bamero-header-actions .wp-block-woocommerce-customer-account {
+	margin: 0;
+}
+
+/* Responsive refinements for Phase 2 surfaces. */
+@media (max-width: 1023px) {
+	.bamero-shop-results .wc-block-product-template {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.woocommerce-cart table.cart,
+	.woocommerce-cart table.cart thead,
+	.woocommerce-cart table.cart tbody,
+	.woocommerce-cart table.cart tr,
+	.woocommerce-cart table.cart td,
+	.woocommerce-cart table.cart th {
+		display: block;
+		width: 100%;
+	}
+
+	.woocommerce-cart table.cart thead {
+		display: none;
+	}
+
+	.woocommerce-cart table.cart td {
+		border-bottom: 1px solid var(--bamero-border);
+		padding: 0.6rem 0.75rem;
+	}
+
+	.woocommerce-MyAccount-navigation ul {
+		flex-direction: column;
+	}
+}
+
+@media (max-width: 639px) {
+	.bamero-shop-results .wc-block-product-template {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.bamero-filter-sidebar {
+		position: static;
+		top: auto;
+	}
+
+	.woocommerce-checkout .form-row {
+		width: 100% !important;
+	}
+}
+
 /* --- 12. Responsive adjustments ----------------------------------------- */
 
 @media (max-width: 1279px) {

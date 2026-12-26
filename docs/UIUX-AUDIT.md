@@ -129,8 +129,8 @@ PHPStan L6 clean; `git diff --check` clean.
 - PHPCS: `php vendor/bin/phpcs --no-colors`
 - PHPStan: `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G`
 - Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires
-  `pip install fonttools brotli`; do not run until the baseline is verified):
-  `tools/subset-iransharp.sh`
+  `pip install fonttools brotli`): `tools/subset-iransharp.sh`
+  (applied 2026-12-26; dry-run verified 563/661 glyphs retained)
 - Lighthouse (repeatable replacement for the stuck PSI web UI; requires
   Chrome on PATH or `--chrome-flags`/CHROME_PATH):
   desktop: `npx lighthouse https://bamero.ir --preset=desktop --output=json`
@@ -148,7 +148,8 @@ PHPStan L6 clean; `git diff --check` clean.
   fresh measurements still UNKNOWN here.
 - **Visual regression tooling** — no screenshot diff tool installed; relying
   on structural checks unless owner approves a tool.
-- **Font subsetting** — repeatable tool `tools/subset-iransharp.sh` exists
-  (see §8); dry-run on the three weights keeps 563/661 glyphs
-  (all Persian, Latin, digits and Arabic diacritics) and reduces each file
-  from ~42.7KB to ~36.9KB (~13%). Not applied: baseline not verified.
+- **Font subsetting** — applied via the repeatable tool
+  `tools/subset-iransharp.sh` (see §8). Each weight now ships 563/661
+  glyphs (all 233 Persian, all 134 Arabic diacritics, 191 Latin,
+  10 digits) and shrank from ~42.7KB to ~36.9KB (~13%). Original ZIP
+  untouched.

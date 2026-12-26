@@ -111,7 +111,7 @@ button,
 input,
 select,
 textarea {
-	font-family: Vazir, Tahoma, system-ui, -apple-system, sans-serif;
+	font-family: IranSharp, Vazir, Tahoma, system-ui, -apple-system, sans-serif;
 }
 
 a {
@@ -3425,6 +3425,47 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 	.wp-block-woocommerce-empty-cart-block .wc-block-grid.has-4-columns .wc-block-grid__product {
 		padding: 0.7rem;
 	}
+}
+
+/* Footer operational links promoted to button-like actions (Phase 1). */
+.bamero-footer-action {
+	align-items: center;
+	background: rgba(255, 255, 255, 0.14);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: var(--bamero-radius-sm);
+	color: #fff;
+	display: inline-flex;
+	font-size: 0.875rem;
+font-weight: 700;
+	min-height: 2.5rem;
+	padding: 0.4rem 0.9rem;
+	text-decoration: none;
+	transition:
+		background-color var(--bamero-transition-fast),
+		border-color var(--bamero-transition-fast),
+		transform var(--bamero-transition-base);
+}
+
+.bamero-footer-action:hover {
+	background: rgba(255, 255, 255, 0.24);
+	border-color: rgba(255, 255, 255, 0.4);
+	color: #fff;
+	text-decoration: none;
+	transform: translateY(-1px);
+}
+
+/* Brand-coloured contact icons. */
+.bamero-icon-phone { color: #fff; }
+.bamero-icon-whatsapp { color: #25D366; }
+.bamero-icon-instagram { color: #E4405F; }
+.bamero-icon-map { color: #EA4335; }
+
+/* Isolate LTR number runs inside RTL text so phone/address digits do not
+   reverse (Persian digits are Arabic-Number class). */
+.bamero-footer-contact bdi,
+.bamero-contact-icon span bdi {
+	direction: ltr;
+	unicode-bidi: isolate;
 }
 
 /* --- 12. Responsive adjustments ----------------------------------------- */

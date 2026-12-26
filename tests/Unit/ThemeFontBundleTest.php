@@ -33,6 +33,9 @@ final class ThemeFontBundleTest extends TestCase {
 	/** The only weights shipped in vazir-font-v16.1.0. */
 	private const VAZIR_WEIGHTS = array( '100', '300', '400', '500', '700' );
 
+	/** The weights shipped for IranSharp (Regular/Light/Bold). */
+	private const IRANSHARP_WEIGHTS = array( '300', '400', '700' );
+
 	private static string $root = '';
 
 	protected function setUp(): void {
@@ -202,30 +205,52 @@ final class ThemeFontBundleTest extends TestCase {
 	public function test_declared_faces_cover_the_real_vazir_weights(): void {
 		$faces = self::font_faces();
 
-		$declared = array();
+		$declared = array(
+			'Vazir'     => array(),
+			'IranSharp' => array(),
+		);
 
 		foreach ( $faces as $face ) {
-			$this->assertSame( 'Vazir', $face['fontFamily'] ?? null, 'All bundled faces belong to the Vazir family.' );
+			$family = (string) ( $face['fontFamily'] ?? '' );
+			$this->assertContains( $family, array( 'Vazir', 'IranSharp' ), 'Bundled faces must belong to Vazir or IranSharp.' );
 			$this->assertSame( 'normal', $face['fontStyle'] ?? null, 'Persian type has no italic; all faces must be normal.' );
 			$this->assertSame( 'swap', $face['fontDisplay'] ?? null, 'Every face must use font-display: swap so Persian text paints immediately.' );
 
 			$weight = (string) ( $face['fontWeight'] ?? '' );
+
+			if ( 'Vazir' === $family ) {
+				$allowed = self::VAZIR_WEIGHTS;
+				$label   = 'vazir-font-v16.1.0';
+			} else {
+				$allowed = self::IRANSHARP_WEIGHTS;
+				$label   = 'IranSharp';
+			}
+
 			$this->assertContains(
 				$weight,
-				self::VAZIR_WEIGHTS,
-				"Declared weight $weight is not shipped by vazir-font-v16.1.0; browsers would synthesize it."
+				$allowed,
+				"Declared weight $weight is not shipped by $label; browsers would synthesize it."
 			);
-			$this->assertNotContains( $weight, $declared, "Weight $weight is declared twice." );
-			$declared[] = $weight;
+			$this->assertNotContains( $weight, $declared[ $family ], "Weight $weight is declared twice for $family." );
+			$declared[ $family ][] = $weight;
 
-			$expected_file = match ( $weight ) {
-				'100'   => 'file:./assets/fonts/Vazir-Thin.woff2',
-				'300'   => 'file:./assets/fonts/Vazir-Light.woff2',
-				'400'   => 'file:./assets/fonts/Vazir.woff2',
-				'500'   => 'file:./assets/fonts/Vazir-Medium.woff2',
-				'700'   => 'file:./assets/fonts/Vazir-Bold.woff2',
-				default => throw new \LogicException( "Unhandled Vazir weight: $weight" ),
-			};
+			if ( 'Vazir' === $family ) {
+				$expected_file = match ( $weight ) {
+					'100'   => 'file:./assets/fonts/Vazir-Thin.woff2',
+					'300'   => 'file:./assets/fonts/Vazir-Light.woff2',
+					'400'   => 'file:./assets/fonts/Vazir.woff2',
+					'500'   => 'file:./assets/fonts/Vazir-Medium.woff2',
+					'700'   => 'file:./assets/fonts/Vazir-Bold.woff2',
+					default => throw new \LogicException( "Unhandled Vazir weight: $weight" ),
+				};
+			} else {
+				$expected_file = match ( $weight ) {
+					'300'   => 'file:./assets/fonts/IranSharp-Light.woff2',
+					'400'   => 'file:./assets/fonts/IranSharp-Regular.woff2',
+					'700'   => 'file:./assets/fonts/IranSharp-Bold.woff2',
+					default => throw new \LogicException( "Unhandled IranSharp weight: $weight" ),
+				};
+			}
 
 			$this->assertSame(
 				array( $expected_file ),
@@ -234,8 +259,11 @@ final class ThemeFontBundleTest extends TestCase {
 			);
 		}
 
-		sort( $declared );
-		$this->assertSame( self::VAZIR_WEIGHTS, $declared, 'All five Vazir weights must be declared.' );
+		sort( $declared['Vazir'] );
+		$this->assertSame( self::VAZIR_WEIGHTS, $declared['Vazir'], 'All five Vazir weights must be declared.' );
+
+		sort( $declared['IranSharp'] );
+		$this->assertSame( self::IRANSHARP_WEIGHTS, $declared['IranSharp'], 'All three IranSharp weights must be declared.' );
 	}
 
 	/**

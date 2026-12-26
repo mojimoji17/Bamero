@@ -130,7 +130,7 @@ See `AGENTS.md` and the relevant ADR/research record for full constraints.
 
 ## Documentation ownership
 
-Eight documents are kept in sync with the code:
+Nine documents are kept in sync with the code:
 
 | Document | Owns |
 | `AGENTS.md` | Binding agent and architecture/security constraints |
@@ -143,6 +143,7 @@ Eight documents are kept in sync with the code:
 | `docs/STANDARDS-AND-COVERAGE-AUDIT.md` | Standards scope and reproducible quality audit |
 | `docs/WOO-CLI-RESEARCH.md` | Verified WP-CLI command provenance |
 | `docs/WOO-TEMPLATES-RESEARCH.md` | Verified WooCommerce template provenance |
+| `docs/UIUX-AUDIT.md` | UI/UX audit and redesign plan |
 | `docs/ZIBAL-RESEARCH.md` | Verified Zibal API contract provenance |
 
 Each requirement has one authoritative home. Other documents should link to it

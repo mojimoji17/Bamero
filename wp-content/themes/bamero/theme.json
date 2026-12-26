@@ -107,6 +107,40 @@
 							]
 						}
 					]
+				},
+				{
+					"fontFamily": "IranSharp, Vazir, Tahoma, system-ui, -apple-system, sans-serif",
+					"slug": "iransharp",
+					"name": "Iran Sharp",
+					"fontFace": [
+						{
+							"fontFamily": "IranSharp",
+							"fontStyle": "normal",
+							"fontWeight": "300",
+							"fontDisplay": "swap",
+							"src": [
+								"file:./assets/fonts/IranSharp-Light.woff2"
+							]
+						},
+						{
+							"fontFamily": "IranSharp",
+							"fontStyle": "normal",
+							"fontWeight": "400",
+							"fontDisplay": "swap",
+							"src": [
+								"file:./assets/fonts/IranSharp-Regular.woff2"
+							]
+						},
+						{
+							"fontFamily": "IranSharp",
+							"fontStyle": "normal",
+							"fontWeight": "700",
+							"fontDisplay": "swap",
+							"src": [
+								"file:./assets/fonts/IranSharp-Bold.woff2"
+							]
+						}
+					]
 				}
 			],
 			"fontSizes": [
@@ -176,7 +210,7 @@
 			"text": "var(--wp--preset--color--contrast)"
 		},
 		"typography": {
-			"fontFamily": "var(--wp--preset--font-family--system-rtl)",
+			"fontFamily": "var(--wp--preset--font-family--iransharp)",
 			"fontSize": "var(--wp--preset--font-size--medium)",
 			"fontStyle": "normal",
 			"fontWeight": "400",

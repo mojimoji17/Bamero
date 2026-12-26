@@ -334,7 +334,7 @@ jobs:
             const browser = await chromium.launch();
             const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
             const page = await context.newPage();
-            page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('pageerror: ' + e.message); });
+            page.on('pageerror', (e) => { const d = e.stack || e.message; pageErrors.push(e.message); console.log('pageerror: ' + d); });
             page.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push(m.text()); console.log('console-error: ' + m.text()); } });
             page.on('response', (r) => { if (r.status() >= 400) { httpErrors.push(r.status() + ' ' + r.url()); console.log('http-error: ' + r.status() + ' ' + r.url()); } });
 
@@ -375,7 +375,7 @@ jobs:
                 const json = await res.json();
                 return {
                   url: location.href,
-                  addedNotice: /added to your cart/i.test(document.body.innerText),
+                  addedNotice: !!document.querySelector('.woocommerce-message, .wc-block-components-notice-banner'),
                   cartApiStatus: res.status,
                   cartItems: Array.isArray(json.items) ? json.items.map((it) => it.name) : [],
                 };

@@ -43,10 +43,10 @@ repository does not hold.
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
 - **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
-- **Customer authentication:** candidate `bamero-auth` plugin (ADR-005) using
-  native WordPress auth/session APIs and Melipayamak SMS OTP; deterministic unit
-  tests use stubs only. Live provider delivery and staging verification are
-  `UNKNOWN`.
+- **Customer authentication:** `bamero-auth` plugin (ADR-005), merged to main
+  (PR #102, #103) but not deployed, using native WordPress auth/session APIs and
+  Melipayamak SMS OTP; deterministic unit tests use stubs only. Live provider
+  delivery and staging verification are `UNKNOWN`.
 - **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
@@ -80,6 +80,41 @@ An item that cannot be ticked from this repository is not ticked.
 - [ ] **Database backup verified restorable** — **not executed**; see §6.
 - [ ] **All seven CI jobs green on the exact commit being deployed**, and the
       coverage floor passed (≥ 95.00% lines).
+
+### 2.1 Domain and HTTPS checklist
+
+Verified on the production host via SSH during go-live. These are server-side
+items: the repository does not contain the DNS records or TLS material, so each
+row records the command that proves it and its current observed state. Re-run
+them after any DNS, certificate, or nginx change.
+
+- [ ] **DNS/NS resolve correctly** — `dig +short bamero.ir NS` and
+      `dig +short bamero.ir A` / `dig +short www.bamero.ir A` return the
+      expected records. Observed: resolves to the production VPS.
+- [ ] **TLS certificate valid and not expiring soon** —
+      `openssl x509 -in /etc/letsencrypt/live/bamero.ir/fullchain.pem -noout -dates`.
+      Observed: `notAfter=Mar 25 2027 GMT` (auto-renew via `certbot.timer`).
+- [ ] **Certbot auto-renew dry-run passes** —
+      `certbot renew --dry-run`. A successful dry-run proves renewal will run
+      before expiry.
+- [ ] **HTTP redirects to HTTPS** — `curl -sI http://bamero.ir/` returns
+      `301` with `Location: https://bamero.ir/...` (and the same for
+      `www.bamero.ir`). nginx config contains `return 301
+      https://$host$request_uri`.
+- [ ] **HTTP/2 negotiated** — `curl -sI --http2 https://bamero.ir/` shows
+      HTTP/2 in the response line, or `nginx -T` shows `http2 on` in the
+      server block. Observed: `http2 on` in `/etc/nginx/sites-available/bamero`.
+- [ ] **HSTS header present** — `curl -sI https://bamero.ir/` includes
+      `Strict-Transport-Security`. Observed:
+      `max-age=31536000; includeSubDomains` (nginx `add_header`).
+- [ ] **SSL config matches the intended TLS version/ciphers** —
+      `openssl s_client -connect bamero.ir:443 -servername bamero.ir </dev/null 2>/dev/null | openssl x509 -noout -subject -dates`.
+      Confirm the served certificate matches the requested hostname and that
+      only intended TLS versions are enabled.
+
+> These items are **server-side** and cannot be proven from a green CI run
+> alone. The repository records the expected commands and the go-live observed
+> state; a redeploy must re-run them after any infrastructure change.
 
 ---
 
@@ -402,7 +437,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-045).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-046).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

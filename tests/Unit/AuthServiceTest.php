@@ -190,6 +190,18 @@ final class AuthServiceTest extends TestCase {
 		$this->assertCount( AuthPolicy::IP_SEND_LIMIT, $this->provider->sent );
 	}
 
+	public function test_request_login_otp_enforces_per_subnet_send_rate_limit(): void {
+		// IPv4 /24 subnet of 203.0.113.10 is 203.0.113.0/24.
+		$this->seed_limit(
+			'otp_send:subnet:203.0.113.0/24',
+			AuthPolicy::SUBNET_SEND_LIMIT,
+			AuthPolicy::SUBNET_SEND_WINDOW
+		);
+
+		$this->assertSame( 'throttled', $this->service->request_login_otp( $this->phone, $this->ip ) );
+		$this->assertSame( array(), $this->provider->sent );
+	}
+
 	public function test_request_login_otp_enforces_global_send_rate_limit(): void {
 		$this->seed_limit(
 			'otp_send:global',
@@ -223,6 +235,22 @@ final class AuthServiceTest extends TestCase {
 			'otp_verify:ip:' . hash( 'sha256', $this->ip ),
 			AuthPolicy::IP_VERIFY_LIMIT,
 			AuthPolicy::IP_VERIFY_WINDOW
+		);
+		$this->assertTrue( $this->challenges->store( AuthPolicy::PURPOSE_AUTH, $this->phone, '123456', AuthPolicy::OTP_TTL, AuthPolicy::MAX_VERIFY_ATTEMPTS, $this->now ) );
+
+		$result = $this->service->verify_otp( $this->phone, '123456', $this->ip );
+
+		$this->assertFalse( $result->ok );
+		$this->assertSame( 'throttled', $result->code );
+		$this->assertSame( 'ok', $this->challenges->consume( AuthPolicy::PURPOSE_AUTH, $this->phone, '123456', $this->now ) );
+	}
+
+	public function test_verify_subnet_rate_limit_does_not_consume_challenge(): void {
+		// IPv4 /24 subnet of 203.0.113.10 is 203.0.113.0/24.
+		$this->seed_limit(
+			'otp_verify:subnet:203.0.113.0/24',
+			AuthPolicy::SUBNET_VERIFY_LIMIT,
+			AuthPolicy::SUBNET_VERIFY_WINDOW
 		);
 		$this->assertTrue( $this->challenges->store( AuthPolicy::PURPOSE_AUTH, $this->phone, '123456', AuthPolicy::OTP_TTL, AuthPolicy::MAX_VERIFY_ATTEMPTS, $this->now ) );
 

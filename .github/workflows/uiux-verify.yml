@@ -164,6 +164,9 @@ jobs:
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           const failures = [];
           const hashes = new Map();
+          const pageErrors = [];
+          const consoleErrors = [];
+          const httpErrors = [];
 
           function assert(cond, msg) {
             if (!cond) {
@@ -261,6 +264,7 @@ jobs:
                   header: rectOf(document.querySelector('.bamero-site-header')),
                   headerInner: rectOf(document.querySelector('.bamero-header-inner')),
                   main: rectOf(main),
+                  offenderCount: offenders.length,
                   offenders: offenders.slice(0, 8),
                   parkedCount: parked.length,
                   parked: parked.slice(0, 3),
@@ -275,7 +279,8 @@ jobs:
             assert(info.themeBamero, route + ': active theme is not bamero (' + info.bodyClass + ')');
             assert(!info.comingSoon, route + ': rendered WooCommerce coming-soon page');
             assert(info.mainLen > 40, route + ': main content too short (' + info.mainLen + ')');
-            assert(info.overflow.scrollWidth <= info.overflow.innerWidth + 1, route + ': horizontal overflow, scrollWidth ' + info.overflow.scrollWidth + ' > innerWidth ' + info.overflow.innerWidth + ' offenders=' + JSON.stringify(info.overflow.offenders));
+            assert(!info.overflow.canScrollX, route + ': page scrolls horizontally');
+            assert(info.overflow.offenderCount === 0, route + ': ' + info.overflow.offenderCount + ' visible element(s) overflow the viewport (scrollWidth ' + info.overflow.scrollWidth + '): ' + JSON.stringify(info.overflow.offenders));
             if (checks) checks(info, page.url());
             return info;
           }
@@ -284,6 +289,9 @@ jobs:
             const file = `/tmp/e2e-tools/shots_${name}.png`;
             const buf = await page.screenshot({ path: file, fullPage: true });
             const hash = crypto.createHash('md5').update(buf).digest('hex');
+            const dims = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+            console.log('shot-dim: ' + name + ' ' + dims.width + 'x' + dims.height);
+            if (dims.width > 1281) failures.push(`screenshot ${name} is ${dims.width}px wide (expected <= 1281)`);
             if (hashes.has(hash)) {
               failures.push(`duplicate screenshot: ${name} identical to ${hashes.get(hash)} (${hash})`);
               console.log('ASSERT-FAIL: duplicate screenshot ' + name + ' == ' + hashes.get(hash));
@@ -312,9 +320,9 @@ jobs:
             const browser = await chromium.launch();
             const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
             const page = await context.newPage();
-            page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
-            page.on('console', (m) => { if (m.type() === 'error') console.log('console-error: ' + m.text()); });
-            page.on('response', (r) => { if (r.status() >= 400) console.log('http-error: ' + r.status() + ' ' + r.url()); });
+            page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('pageerror: ' + e.message); });
+            page.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push(m.text()); console.log('console-error: ' + m.text()); } });
+            page.on('response', (r) => { if (r.status() >= 400) { httpErrors.push(r.status() + ' ' + r.url()); console.log('http-error: ' + r.status() + ' ' + r.url()); } });
 
             try {
               await capture(page, '/', 'home', (i) => {
@@ -389,6 +397,8 @@ jobs:
             }
 
             if (hashes.size !== 7) failures.push('expected 7 unique screenshots, got ' + hashes.size);
+            for (const e of pageErrors) failures.push('pageerror: ' + e);
+            console.log('runtime-errors: ' + JSON.stringify({ pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, httpErrors: httpErrors.length }));
             await browser.close();
             if (failures.length) {
               console.log('SCREENSHOT-TEST-FAILED: ' + failures.length + ' assertion(s)');

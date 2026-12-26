@@ -268,9 +268,13 @@ jobs:
                 assert(i.h1.includes('Sample Product A'), '/product/: H1 mismatch (' + i.h1 + ')');
               });
 
-              // Add a product so cart and checkout render their real interfaces.
-              await navigate(page, BASE + '/?add-to-cart=' + PRODUCT_ID_A);
-              await sleep(800);
+              // Add a product through the real product-page button so cart and checkout render their interfaces.
+              await Promise.all([
+                page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                page.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
+              ]);
+              await sleep(1200);
+              console.log('add-to-cart: ' + page.url());
 
               await capture(page, '/cart/', 'cart', (i) => {
                 assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');

@@ -125,7 +125,8 @@ PHPStan L6 clean; `git diff --check` clean.
 
 ## 8. Repeatable verification commands
 
-- PHPUnit: `php vendor/bin/phpunit --testsuite unit`
+- Independent verification workflow (branch, lint, phpcs, phpstan, phpunit,
+  temp WP+WC env, Playwright, Lighthouse): `bash tools/uiux-verify.sh`
 - PHPCS: `php vendor/bin/phpcs --no-colors`
 - PHPStan: `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G`
 - Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires

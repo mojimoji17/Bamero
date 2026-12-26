@@ -195,6 +195,24 @@ jobs:
             return page.evaluate(() => {
               const main = document.querySelector('main') || document.body;
               const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
+              const vw = window.innerWidth;
+              const offenders = [];
+              for (const el of document.querySelectorAll('body *')) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                const cs = getComputedStyle(el);
+                if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+                if (r.right > vw + 2 || r.left < -2 || r.width > vw + 2) {
+                  offenders.push({
+                    tag: el.tagName.toLowerCase(),
+                    cls: (typeof el.className === 'string' ? el.className : el.getAttribute('class') || '').slice(0, 100),
+                    left: Math.round(r.left),
+                    right: Math.round(r.right),
+                    width: Math.round(r.width),
+                  });
+                }
+              }
+              offenders.sort((a, b) => Math.max(b.right - vw, -b.left, b.width - vw) - Math.max(a.right - vw, -a.left, a.width - vw));
               return {
                 title: document.title,
                 h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
@@ -211,6 +229,11 @@ jobs:
                 hasCheckoutBlock: !!document.querySelector('.wc-block-checkout'),
                 hasAccountNav: !!document.querySelector('.woocommerce-MyAccount-navigation'),
                 hasLoginForm: !!document.querySelector('form.woocommerce-form-login, #loginform'),
+                overflow: {
+                  innerWidth: vw,
+                  scrollWidth: document.documentElement.scrollWidth,
+                  offenders: offenders.slice(0, 6),
+                },
               };
             });
           }
@@ -221,6 +244,7 @@ jobs:
             assert(info.themeBamero, route + ': active theme is not bamero (' + info.bodyClass + ')');
             assert(!info.comingSoon, route + ': rendered WooCommerce coming-soon page');
             assert(info.mainLen > 40, route + ': main content too short (' + info.mainLen + ')');
+            assert(info.overflow.scrollWidth <= info.overflow.innerWidth + 1, route + ': horizontal overflow, scrollWidth ' + info.overflow.scrollWidth + ' > innerWidth ' + info.overflow.innerWidth + ' offenders=' + JSON.stringify(info.overflow.offenders));
             if (checks) checks(info, page.url());
             return info;
           }
@@ -238,8 +262,15 @@ jobs:
             return hash;
           }
 
-          async function capture(page, route, name, checks) {
+          async function capture(page, route, name, checks, waitForText) {
             const resp = await navigate(page, BASE + route);
+            if (waitForText) {
+              try {
+                await page.waitForFunction((t) => document.body.innerText.includes(t), waitForText, { timeout: 15000 });
+              } catch (e) {
+                console.log('waitForText timeout ' + name + ': ' + waitForText);
+              }
+            }
             await settle(page);
             const info = await checkShot(page, resp, route, checks);
             const hash = await shoot(page, route, name);
@@ -301,7 +332,7 @@ jobs:
               await capture(page, '/cart/', 'cart', (i) => {
                 assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');
                 assert(i.mainText.includes('Sample Product A'), '/cart/: product missing from cart');
-              });
+              }, 'Sample Product A');
               await capture(page, '/checkout/', 'checkout', (i, finalUrl) => {
                 assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), '/checkout/: redirected to ' + finalUrl);
                 assert(i.hasCheckoutBlock, '/checkout/: missing .wc-block-checkout');

@@ -123,12 +123,28 @@ every required invariant string.
 Gates after Phase 4: 425 tests / 5080 assertions / 1 skip; PHPCS clean;
 PHPStan L6 clean; `git diff --check` clean.
 
-## 8. Known blockers (updated)
+## 8. Repeatable verification commands
+
+- PHPUnit: `php vendor/bin/phpunit --testsuite unit`
+- PHPCS: `php vendor/bin/phpcs --no-colors`
+- PHPStan: `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G`
+- Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires
+  `pip install fonttools brotli`; do not run until the baseline is verified):
+  `tools/subset-iransharp.sh`
+- Lighthouse (repeatable replacement for the stuck PSI web UI):
+  `npx lighthouse https://bamero.ir --preset=emulated --output=json`
+  (requires Chrome; on this host an arm64 Chrome could not be executed,
+  so this command could not be run here).
+
+## 9. Known blockers (updated)
 
 - **Font license:** owner confirmed Iran Sharp is usable on all platforms
   without a license code. `FontLicense.txt` is shipped unmodified next to the
   fonts; the discrepancy with the license file's placeholder is documented here.
   No code was removed or altered to hide it.
-- **PSI web UI stuck loading** — cannot get fresh Lighthouse measurements.
-- **Visual regression tooling** — no screenshot diff tool installed; relying on
-  structural checks unless owner approves a tool.
+- **PSI web UI stuck loading** — Lighthouse CLI command documented in §8;
+  fresh measurements still UNKNOWN here.
+- **Visual regression tooling** — no screenshot diff tool installed; relying
+  on structural checks unless owner approves a tool.
+- **Font subsetting** — repeatable tool `tools/subset-iransharp.sh` exists
+  (see §8) but has not been applied: baseline not verified.

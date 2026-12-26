@@ -131,10 +131,12 @@ PHPStan L6 clean; `git diff --check` clean.
 - Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires
   `pip install fonttools brotli`; do not run until the baseline is verified):
   `tools/subset-iransharp.sh`
-- Lighthouse (repeatable replacement for the stuck PSI web UI):
-  `npx lighthouse https://bamero.ir --preset=emulated --output=json`
-  (requires Chrome; on this host an arm64 Chrome could not be executed,
-  so this command could not be run here).
+- Lighthouse (repeatable replacement for the stuck PSI web UI; requires
+  Chrome on PATH or `--chrome-flags`/CHROME_PATH):
+  desktop: `npx lighthouse https://bamero.ir --preset=desktop --output=json`
+  mobile: `npx lighthouse https://bamero.ir --form-factor=mobile --output=json`
+  (on this host an arm64 Chrome could not be executed, so this command
+  could not be run here).
 
 ## 9. Known blockers (updated)
 
@@ -147,4 +149,6 @@ PHPStan L6 clean; `git diff --check` clean.
 - **Visual regression tooling** — no screenshot diff tool installed; relying
   on structural checks unless owner approves a tool.
 - **Font subsetting** — repeatable tool `tools/subset-iransharp.sh` exists
-  (see §8) but has not been applied: baseline not verified.
+  (see §8); dry-run on the three weights keeps 563/661 glyphs
+  (all Persian, Latin, digits and Arabic diacritics) and reduces each file
+  from ~42.7KB to ~36.9KB (~13%). Not applied: baseline not verified.

@@ -107,6 +107,7 @@ h6 {
 /* --- 2. Base, focus, accessibility helpers ------------------------------ */
 
 html {
+	overflow-x: clip;
 	scroll-behavior: smooth;
 	scroll-padding-top: 5.5rem;
 	-webkit-text-size-adjust: 100%;
@@ -4963,4 +4964,58 @@ button.wc-block-components-button:hover {
 }
 .bamero-contact-icon svg {
 	flex-shrink: 0;
+}
+
+.bamero-footer-map {
+	margin-block-start: 0.75rem;
+}
+
+.bamero-footer-map__link {
+	border-radius: 12px;
+	min-height: 2.75rem;
+}
+
+/* =========================================================================
+   Header fit at 1280-1439px (laptop widths)
+   The desktop header (brand, five navigation links, search, account icon,
+   mini-cart and the product CTA) must not exceed the 1240px content width.
+   Below 1440px the brand kicker is dropped and the remaining items tighten
+   so the row fits without overflowing past the inline-end edge in RTL.
+   ========================================================================= */
+@media (max-width: 1439px) {
+	.bamero-brand-kicker {
+		display: none;
+	}
+
+	.bamero-header-inner {
+		gap: 0.5rem 0.65rem;
+	}
+
+	.bamero-primary-nav .wp-block-navigation__container {
+		gap: 0;
+	}
+
+	.bamero-primary-nav .wp-block-navigation-item__content {
+		font-size: 0.875rem;
+		padding-inline: 0.45rem;
+	}
+
+	.bamero-product-search {
+		min-width: 7.5rem;
+	}
+}
+
+/* WooCommerce Blocks parks the hidden "address line 2" input far outside the
+   inline-start edge, which inflates the document's scrollable width (and
+   full-page captures) by ~19,000px in RTL. Keep the input in the accessibility
+   tree but clip it in place at the inline-start edge instead. */
+.wc-block-components-address-form__address_2-hidden-input {
+	block-size: 1px;
+	clip-path: inset(50%);
+	inline-size: 1px;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
 }

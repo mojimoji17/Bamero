@@ -107,8 +107,10 @@ jobs:
         run: |
           A=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product A" --post_content="Sample A" --porcelain)
           B=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product B" --post_content="Sample B" --porcelain)
-          echo "PRODUCT_SLUG_A=$A" >> "$GITHUB_ENV"
-          echo "PRODUCT_SLUG_B=$B" >> "$GITHUB_ENV"
+          SLUG_A=$(wp post get "$A" --field=post_name --path=/tmp/wp/wordpress)
+          SLUG_B=$(wp post get "$B" --field=post_name --path=/tmp/wp/wordpress)
+          echo "PRODUCT_SLUG_A=$SLUG_A" >> "$GITHUB_ENV"
+          echo "PRODUCT_SLUG_B=$SLUG_B" >> "$GITHUB_ENV"
       - name: Start PHP dev server
         run: |
           setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &

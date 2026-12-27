@@ -197,8 +197,13 @@ performance remain **UNKNOWN**.
   callback rate-limiter approximation, reverse-proxy trust, deployment
   hardening, DAST/SAST) are unchanged and remain open/UNKNOWN as listed in §5.
 
-### 9.3 UI/UX real-theme verification status (T-047)
+### 9.3 UI/UX real-theme verification status (T-047, confirmed on main in T-048)
 
+- **Confirmed on exact `main` after squash merge:** `031aeab61e2a89ed2feb2dfdda6c7616ffe35437`
+  with `UIUX Verify` run `52104129238` and CI push run `52104102545` (both
+  success; 21 unique screenshots, zero overflow/runtime errors, add-to-cart
+  desktop/mobile, Lighthouse home desktop 100/100/100/100 and mobile
+  84/100/100/100). Details in `docs/TEST-EVIDENCE.md` T-048.
 - **PASS (automated, temp WP 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 runtime with
   real `bamero` theme):** 21 unique screenshots, 21/21 routes `themeBamero=true`,
   zero horizontal-overflow offenders at 1280px and 390px, zero page/console/HTTP

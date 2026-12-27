@@ -42,7 +42,13 @@ repository does not hold.
   (ADR-002, `AGENTS.md` §2). Gateway id `bamero_zibal`; the customer return and the
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
-- **Theme:** block theme + RTL child theme (ADR-003), Vazirmatn bundled locally.
+- **Theme:** block theme + RTL child theme (ADR-003), IranSharp subset bundled
+  locally (3 weights, 563 glyphs each, 558 required glyphs retained and verified
+  by `tools/verify-iransharp-subset.py`) as the primary font with the five
+  locally bundled Vazir weights as fallback. The `IranSharp-FontLicense.txt`
+  shipped next to the fonts still carries a placeholder license code; the owner
+  confirmed the font is usable without a code, and resolving that text remains
+  an owner action.
 - **Customer authentication:** `bamero-auth` plugin (ADR-005), merged to main
   (PR #102, #103) but not deployed, using native WordPress auth/session APIs and
   Melipayamak SMS OTP; deterministic unit tests use stubs only. Live provider
@@ -437,7 +443,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-046).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-047).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

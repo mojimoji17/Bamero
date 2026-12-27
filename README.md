@@ -17,7 +17,8 @@ See `docs/RUNBOOK.md` §3 for the deploy procedure.
 WordPress admin panel at the URL above (user: `bamero_admin`).
 
 CI: 7 GitHub Actions jobs — lint, phpcs, phpstan(L6), phpunit,
-composer-audit, zibal-smoke, coderabbit — [all green on main](https://github.com/mojimoji17/Bamero/actions).
+js-ux-tests, zibal-smoke, composer-audit — [all green on main](https://github.com/mojimoji17/Bamero/actions).
+(CodeRabbit review is a GitHub App check, not a CI job. The manual `UIUX Verify` workflow runs the real-theme Playwright/Lighthouse check on demand.)
 
 ## Auth Policy (OWNER-APPROVED SMS-ONLY DECISION — see ADR-005)
 - Decision: customer login and registration use SMS OTP through Melipayamak only; TOTP and alternate OTP channels are excluded.

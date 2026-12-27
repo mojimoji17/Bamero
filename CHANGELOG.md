@@ -299,6 +299,15 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #120 — recorded T-050 exact-main UI/UX verification after PR #119
+  switched the theme to licensed Vazir-only.** Docs-only follow-up: appended
+  T-050 to `docs/TEST-EVIDENCE.md` for `UIUX Verify` run `52110142352`
+  (`main` at `c8c0bb6`: both jobs success, 21 unique valid screenshots,
+  Lighthouse desktop 100/100/100/100, mobile 84/100/100/100) and push CI run
+  `52110089131` (all 7 jobs success); updated `docs/RELEASE-GATES.md`,
+  `docs/UIUX-AUDIT.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md` and
+  `docs/RUNBOOK.md` evidence pointers/counts. Remaining browser-log fetch
+  timeout and human/manual verification UNKNOWNs are stated in T-050.
 - **PR #119 — Vazir is the sole bundled Persian font after the IranSharp
   removal, and repository hygiene docs match the hardened GitHub settings.**
   `theme.json` drops the IranSharp family preset and body typography now

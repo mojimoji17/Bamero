@@ -93,27 +93,71 @@ jobs:
           cp -r wp-content/plugins/bamero-auth /tmp/wp/wordpress/wp-content/plugins/
           cp -r wp-content/plugins/bamero-commerce /tmp/wp/wordpress/wp-content/plugins/
           cp -r wp-content/plugins/bamero-zibal /tmp/wp/wordpress/wp-content/plugins/
-      - name: wp core config + install
+      - name: Install WordPress
         run: |
-          wp core config --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
-          wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
+          wp config create --dbname=bamero_test --dbuser=bamero --dbpass=bamero --dbhost=127.0.0.1 --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --skip-check
+          # Keep the single-machine test environment deterministic: no loopback cron requests against the test server.
+          wp config set DISABLE_WP_CRON true --raw --path=/tmp/wp/wordpress
+          wp core install --path=/tmp/wp/wordpress --url=http://127.0.0.1:8888 --title="Bamero Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email --locale=fa_IR
+          wp language core install fa_IR --activate --path=/tmp/wp/wordpress
+          wp language plugin install woocommerce fa_IR --path=/tmp/wp/wordpress || echo "WooCommerce fa_IR language pack unavailable"
+          echo "WordPress version: $(wp core version --path=/tmp/wp/wordpress)"
+          echo "PHP version: $(php -r 'echo PHP_VERSION;')"
           wp rewrite structure '/%postname%/' --path=/tmp/wp/wordpress --hard
           wp rewrite flush --path=/tmp/wp/wordpress
-      - name: Activate WooCommerce and the bamero theme
+      - name: Activate the bamero theme
+        run: |
+          wp theme activate bamero --path=/tmp/wp/wordpress --debug
+          ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
+          echo "Active theme: $ACTIVE"
+          if [ "$ACTIVE" != "bamero" ]; then
+            echo "::error::Expected active theme bamero, got $ACTIVE"
+            wp theme list --path=/tmp/wp/wordpress
+            exit 1
+          fi
+      - name: Activate WooCommerce and configure storefront
         run: |
           wp plugin activate woocommerce --path=/tmp/wp/wordpress
-          wp theme activate bamero --path=/tmp/wp/wordpress
+          echo "WooCommerce version: $(wp eval 'echo WC_VERSION;' --path=/tmp/wp/wordpress)"
+          # Disable WooCommerce coming-soon mode so storefront pages render the real UI.
+          wp option update woocommerce_coming_soon no --path=/tmp/wp/wordpress
+          wp option update woocommerce_store_pages_only no --path=/tmp/wp/wordpress
+          wp option update woocommerce_private_link no --path=/tmp/wp/wordpress
+          wp option update woocommerce_currency IRR --path=/tmp/wp/wordpress
+          # Keep the four WooCommerce page slugs deterministic even when the site language is fa_IR.
+          for pair in woocommerce_cart_page_id:cart woocommerce_checkout_page_id:checkout woocommerce_myaccount_page_id:my-account woocommerce_shop_page_id:shop; do
+            opt="${pair%%:*}"; slug="${pair##*:}"
+            pid=$(wp option get "$opt" --path=/tmp/wp/wordpress 2>/dev/null || true)
+            if [ -n "$pid" ] && [ "$pid" != "0" ]; then
+              wp post update "$pid" --post_name="$slug" --path=/tmp/wp/wordpress
+            fi
+          done
+          wp rewrite flush --hard --path=/tmp/wp/wordpress
+          wp post list --post_type=page --fields=ID,post_title,post_name --path=/tmp/wp/wordpress
+          ACTIVE=$(wp option get stylesheet --path=/tmp/wp/wordpress)
+          echo "Active theme after WooCommerce activation: $ACTIVE"
+          test "$ACTIVE" = "bamero"
       - name: Create two sample products
         run: |
-          A=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product A" --post_content="Sample A" --porcelain)
-          B=$(wp post create --path=/tmp/wp/wordpress --post_type=product --post_status=publish --post_title="Sample Product B" --post_content="Sample B" --porcelain)
+          A=$(wp eval 'wp_set_current_user(1); $p = new WC_Product_Simple(); $p->set_name("Sample Product A"); $p->set_sku("SAMPLE-A"); $p->set_regular_price("150000"); $p->set_description("Sample product A for UI verification."); $p->set_status("publish"); $p->set_stock_status("instock"); echo $p->save();' --path=/tmp/wp/wordpress)
+          B=$(wp eval 'wp_set_current_user(1); $p = new WC_Product_Simple(); $p->set_name("Sample Product B"); $p->set_sku("SAMPLE-B"); $p->set_regular_price("250000"); $p->set_description("Sample product B for UI verification."); $p->set_status("publish"); $p->set_stock_status("instock"); echo $p->save();' --path=/tmp/wp/wordpress)
+          test -n "$A"
+          test -n "$B"
           SLUG_A=$(wp post get "$A" --field=post_name --path=/tmp/wp/wordpress)
           SLUG_B=$(wp post get "$B" --field=post_name --path=/tmp/wp/wordpress)
-          echo "PRODUCT_SLUG_A=$SLUG_A" >> "$GITHUB_ENV"
-          echo "PRODUCT_SLUG_B=$SLUG_B" >> "$GITHUB_ENV"
+          # Seed deterministic content routes so page, single-post and category templates get live coverage.
+          wp eval 'wp_set_current_user(1); $cat=(int) wp_create_category("QA Category", 0); $emptycat=(int) wp_create_category("QA Empty", 0); $page=wp_insert_post(["post_type"=>"page","post_status"=>"publish","post_title"=>"QA Page","post_name"=>"qa-page","post_content"=>"QA page content for theme verification."]); $post=wp_insert_post(["post_type"=>"post","post_status"=>"publish","post_title"=>"QA Post","post_name"=>"qa-post","post_content"=>"QA post content for theme verification.","post_category"=>[$cat]]); echo $page . " " . $post . " " . $cat . " " . $emptycat;' --path=/tmp/wp/wordpress
+          {
+            echo "PRODUCT_ID_A=$A"
+            echo "PRODUCT_ID_B=$B"
+            echo "PRODUCT_SLUG_A=$SLUG_A"
+            echo "PRODUCT_SLUG_B=$SLUG_B"
+          } >> "$GITHUB_ENV"
+          wp rewrite flush --hard --path=/tmp/wp/wordpress
+          wp post list --post_type=product,page,post --fields=ID,post_type,post_title,post_name --path=/tmp/wp/wordpress
       - name: Start PHP dev server
         run: |
-          setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
+          PHP_CLI_SERVER_WORKERS=8 setsid nohup php -S 127.0.0.1:8888 -t /tmp/wp/wordpress > /tmp/php-server.log 2>&1 &
           sleep 2
           curl -s -o /dev/null -w "%{http_code}" "$WP_URL/"
       - name: Install Playwright and Lighthouse
@@ -132,30 +176,345 @@ jobs:
         run: |
           cat > /tmp/e2e-tools/shots.js <<'EOF'
           const { chromium } = require('playwright');
-          const pages = ['/', '/shop/', `/product/${process.env.PRODUCT_SLUG_A}/`, '/cart/', '/checkout/', '/my-account/'];
+          const crypto = require('crypto');
+          const BASE = 'http://127.0.0.1:8888';
+          const PRODUCT_SLUG_A = process.env.PRODUCT_SLUG_A;
+          const PRODUCT_ID_A = process.env.PRODUCT_ID_A;
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const failures = [];
+          const hashes = new Map();
+          const pageErrors = [];
+          const consoleErrors = [];
+          const httpErrors = [];
+
+          function assert(cond, msg) {
+            if (!cond) {
+              failures.push(msg);
+              console.log('ASSERT-FAIL: ' + msg);
+            }
+          }
+
+          async function settle(page) {
+            await page.evaluate(() => document.fonts && document.fonts.ready);
+            await sleep(1200);
+          }
+
+          async function navigate(page, url) {
+            let lastErr;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                return await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+              } catch (e) {
+                lastErr = e;
+                console.log('retry ' + attempt + ' ' + url + ': ' + e.message);
+                await sleep(1500);
+              }
+            }
+            throw lastErr;
+          }
+
+          async function inspect(page) {
+            return page.evaluate(() => {
+              const vw = window.innerWidth;
+              const main = document.querySelector('main') || document.body;
+              const text = (main.innerText || '').replace(/\\s+/g, ' ').trim();
+              const rectOf = (el) => {
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) };
+              };
+              const parkedSel = '.wc-block-components-drawer, .wc-block-mini-cart__drawer, .wc-block-mini-cart__drawer-overlay, .wp-block-woocommerce-mini-cart-contents, .wc-block-components-address-form__address_2-hidden-input, .screen-reader-text, [hidden], .wc-block-product-filters__overlay, .wp-block-navigation__responsive-container:not(.is-menu-open), #wpadminbar';
+              const offenders = [];
+              const parked = [];
+              for (const el of document.querySelectorAll('body *')) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                const cs = getComputedStyle(el);
+                if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+                const overL = Math.round(Math.max(0, -r.left));
+                const overR = Math.round(Math.max(0, r.right - vw));
+                if (overL <= 2 && overR <= 2) continue;
+                const cls = (typeof el.className === 'string' ? el.className : el.getAttribute('class') || '');
+                const rec = {
+                  tag: el.tagName.toLowerCase(),
+                  cls: cls.slice(0, 90),
+                  left: Math.round(r.left),
+                  right: Math.round(r.right),
+                  width: Math.round(r.width),
+                  overL, overR,
+                  pos: cs.position,
+                  inParked: !!el.closest(parkedSel),
+                };
+                if (rec.inParked) parked.push(rec); else offenders.push(rec);
+              }
+              const score = (o) => Math.max(o.overL, o.overR);
+              offenders.sort((a, b) => score(b) - score(a));
+              parked.sort((a, b) => score(b) - score(a));
+              const x0 = window.scrollX;
+              window.scrollTo(500, 0);
+              const xr = window.scrollX;
+              window.scrollTo(-500, 0);
+              const xl = window.scrollX;
+              window.scrollTo(x0, 0);
+              return {
+                title: document.title,
+                h1: [...document.querySelectorAll('h1')].map((e) => e.innerText.trim()).join(' | '),
+                bodyClass: document.body.className,
+                mainLen: text.length,
+                mainText: text.slice(0, 400),
+                cards: document.querySelectorAll('.bamero-product-card').length,
+                comingSoon: /Great things are on the horizon|Our store is in the works/i.test(document.body.innerText),
+                themeBamero: document.body.classList.contains('wp-theme-bamero'),
+                hasHome: !!document.querySelector('.bamero-homepage'),
+                hasShop: !!document.querySelector('.bamero-shop-page'),
+                hasPdp: !!document.querySelector('.bamero-pdp'),
+                hasCartBlock: !!document.querySelector('.wc-block-cart'),
+                hasCheckoutBlock: !!document.querySelector('.wc-block-checkout'),
+                hasAccountNav: !!document.querySelector('.woocommerce-MyAccount-navigation'),
+                hasLoginForm: !!document.querySelector('form.woocommerce-form-login, #loginform'),
+                is404: document.body.classList.contains('error404'),
+                isSearch: document.body.classList.contains('search'),
+                isPage: document.body.classList.contains('page'),
+                isSinglePost: document.body.classList.contains('single-post'),
+                isCategory: document.body.classList.contains('category'),
+                overflow: {
+                  innerWidth: vw,
+                  scrollWidth: document.documentElement.scrollWidth,
+                  bodyWidth: document.body.scrollWidth,
+                  canScrollX: xr !== 0 || xl !== 0,
+                  scrollX: x0,
+                  body: rectOf(document.body),
+                  siteBlocks: rectOf(document.querySelector('.wp-site-blocks')),
+                  header: rectOf(document.querySelector('.bamero-site-header')),
+                  headerInner: rectOf(document.querySelector('.bamero-header-inner')),
+                  main: rectOf(main),
+                  offenderCount: offenders.length,
+                  offenders: offenders.slice(0, 8),
+                  parkedCount: parked.length,
+                  parked: parked.slice(0, 3),
+                },
+              };
+            });
+          }
+
+          async function checkShot(page, resp, route, checks, expectedStatus) {
+            const info = await inspect(page);
+            const wantStatus = expectedStatus || 200;
+            assert(resp && resp.status() === wantStatus, route + ': HTTP status ' + (resp ? resp.status() : 'none') + ' (expected ' + wantStatus + ')');
+            assert(info.themeBamero, route + ': active theme is not bamero (' + info.bodyClass + ')');
+            assert(!info.comingSoon, route + ': rendered WooCommerce coming-soon page');
+            assert(info.mainLen > 40, route + ': main content too short (' + info.mainLen + ')');
+            assert(!info.overflow.canScrollX, route + ': page scrolls horizontally');
+            assert(info.overflow.offenderCount === 0, route + ': ' + info.overflow.offenderCount + ' visible element(s) overflow the viewport (scrollWidth ' + info.overflow.scrollWidth + '): ' + JSON.stringify(info.overflow.offenders));
+            if (checks) checks(info, page.url());
+            return info;
+          }
+
+          async function shoot(page, route, name) {
+            const file = `/tmp/e2e-tools/shots_${name}.png`;
+            const buf = await page.screenshot({ path: file, fullPage: true });
+            const hash = crypto.createHash('md5').update(buf).digest('hex');
+            const dims = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+            console.log('shot-dim: ' + name + ' ' + dims.width + 'x' + dims.height);
+            if (dims.width > 1281) failures.push(`screenshot ${name} is ${dims.width}px wide (expected <= 1281)`);
+            if (hashes.has(hash)) {
+              failures.push(`duplicate screenshot: ${name} identical to ${hashes.get(hash)} (${hash})`);
+              console.log('ASSERT-FAIL: duplicate screenshot ' + name + ' == ' + hashes.get(hash));
+            } else {
+              hashes.set(hash, name);
+            }
+            return hash;
+          }
+
+          async function capture(page, route, name, checks, waitForText, expectedStatus) {
+            const resp = await navigate(page, BASE + route);
+            if (waitForText) {
+              try {
+                await page.waitForFunction((t) => document.body.innerText.includes(t), waitForText, { timeout: 15000 });
+              } catch (e) {
+                console.log('waitForText timeout ' + name + ': ' + waitForText);
+              }
+            }
+            await settle(page);
+            const info = await checkShot(page, resp, route, checks, expectedStatus);
+            const hash = await shoot(page, route, name);
+            console.log('shot: ' + JSON.stringify({ name, route, status: resp ? resp.status() : null, finalUrl: page.url(), hash, ...info }));
+          }
+
           (async () => {
             const browser = await chromium.launch();
-            const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-            for (const p of pages) {
-              try {
-                await page.goto('http://127.0.0.1:8888' + p, { waitUntil: 'networkidle', timeout: 30000 });
-                await sleep(1500);
-                const title = await page.title();
-                await page.screenshot({ path: `/tmp/e2e-tools/shots${p.replace(/[^a-z]/gi, '_')}.png`, fullPage: false });
-                console.log('shot: ' + p + ' | title: ' + title);
-              } catch (e) { console.log('shot-failed: ' + p + ' ' + e.message); }
+            const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+            const page = await context.newPage();
+            page.on('pageerror', (e) => { const d = e.stack || e.message; pageErrors.push(e.message); console.log('pageerror: ' + d); });
+            page.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push(m.text()); console.log('console-error: ' + m.text()); } });
+            page.on('response', (r) => { if (r.status() >= 400) { httpErrors.push(r.status() + ' ' + r.url()); console.log('http-error: ' + r.status() + ' ' + r.url()); } });
+
+            try {
+              await capture(page, '/', 'home', (i) => {
+                assert(i.hasHome, '/: missing .bamero-homepage');
+                assert(i.h1.includes('رنگ'), '/: H1 missing brand headline (' + i.h1 + ')');
+              });
+              await capture(page, '/?s=Sample&post_type=product', 'search', (i) => {
+                assert(i.isSearch, 'search: body missing .search class');
+                assert(i.cards >= 2, 'search: expected >= 2 product cards, got ' + i.cards);
+              }, 'Sample Product A');
+              const ceBefore404 = consoleErrors.length;
+              const heBefore404 = httpErrors.length;
+              await capture(page, '/missing-page-qa-404/', '404', (i) => {
+                assert(i.is404, '404: body missing .error404 class');
+              }, undefined, 404);
+              // The intentional 404 navigation logs one HTTP and one console error; do not count it as unexpected.
+              consoleErrors.length = ceBefore404;
+              httpErrors.length = heBefore404;
+              await capture(page, '/qa-page/', 'page', (i) => {
+                assert(i.isPage, '/qa-page/: body missing .page class');
+                assert(i.mainText.includes('QA page content'), '/qa-page/: page content missing');
+              }, 'QA page content');
+              await capture(page, '/qa-post/', 'post', (i) => {
+                assert(i.isSinglePost, '/qa-post/: body missing .single-post class');
+                assert(i.mainText.includes('QA post content'), '/qa-post/: post content missing');
+              }, 'QA post content');
+              await capture(page, '/category/qa-category/', 'category', (i) => {
+                assert(i.isCategory, '/category/qa-category/: body missing .category class');
+                assert(i.mainText.includes('QA Post'), '/category/qa-category/: seeded post missing from archive');
+              }, 'QA Post');
+              await capture(page, '/category/qa-empty/', 'category-empty', (i) => {
+                assert(i.isCategory, '/category/qa-empty/: body missing .category class');
+                assert(i.mainText.includes('موردی یافت نشد.'), '/category/qa-empty/: no-results pattern missing');
+              }, 'موردی یافت نشد.');
+              await capture(page, '/?s=QA', 'search-general', (i) => {
+                assert(i.isSearch, '/?s=QA: body missing .search class');
+                assert(i.mainText.includes('QA Post'), '/?s=QA: seeded post missing from search results');
+              }, 'QA Post');
+              await capture(page, '/?s=zzzz-no-such-term-qa', 'search-empty', (i) => {
+                assert(i.isSearch, '/?s=empty: body missing .search class');
+                assert(i.mainText.includes('نتیجه‌ای یافت نشد.'), '/?s=empty: no-search-results pattern missing');
+              }, 'نتیجه‌ای یافت نشد.');
+              await capture(page, '/shop/', 'shop', (i) => {
+                assert(i.hasShop, '/shop/: missing .bamero-shop-page');
+                assert(i.cards >= 2, '/shop/: expected >= 2 product cards, got ' + i.cards);
+              });
+              await capture(page, `/product/${PRODUCT_SLUG_A}/`, 'product', (i) => {
+                assert(i.hasPdp, '/product/: missing .bamero-pdp');
+                assert(i.h1.includes('Sample Product A'), '/product/: H1 mismatch (' + i.h1 + ')');
+              });
+
+              // Add a product through the real product-page button so cart and checkout render their interfaces.
+              await Promise.all([
+                page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                page.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
+              ]);
+              await sleep(1200);
+              const afterAdd = await page.evaluate(async () => {
+                const res = await fetch('/wp-json/wc/store/v1/cart', { credentials: 'same-origin' });
+                const json = await res.json();
+                return {
+                  url: location.href,
+                  addedNotice: !!document.querySelector('.woocommerce-message, .wc-block-components-notice-banner'),
+                  cartApiStatus: res.status,
+                  cartItems: Array.isArray(json.items) ? json.items.map((it) => it.name) : [],
+                };
+              });
+              console.log('add-to-cart: ' + JSON.stringify(afterAdd));
+              assert(afterAdd.addedNotice, 'add-to-cart: confirmation notice missing');
+              assert(afterAdd.cartItems.length === 1, 'add-to-cart: cart API expected 1 item, got ' + JSON.stringify(afterAdd.cartItems));
+
+              await capture(page, '/cart/', 'cart', (i) => {
+                assert(i.hasCartBlock, '/cart/: missing .wc-block-cart');
+                assert(i.mainText.includes('Sample Product A'), '/cart/: product missing from cart');
+              }, 'Sample Product A');
+              await capture(page, '/checkout/', 'checkout', (i, finalUrl) => {
+                assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), '/checkout/: redirected to ' + finalUrl);
+                assert(i.hasCheckoutBlock, '/checkout/: missing .wc-block-checkout');
+              });
+              await capture(page, '/my-account/', 'my-account', (i) => {
+                assert(i.hasLoginForm, '/my-account/: login form missing');
+              });
+
+              // Logged-in account dashboard.
+              await navigate(page, BASE + '/wp-login.php');
+              await page.fill('#user_login', 'admin');
+              await page.fill('#user_pass', 'admin');
+              await Promise.all([
+                page.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                page.click('#wp-submit'),
+              ]);
+              await capture(page, '/my-account/', 'my-account-dashboard', (i) => {
+                assert(i.hasAccountNav, 'my-account-dashboard: account navigation missing');
+              });
+
+              // Mobile viewport checks (shared cart + logged-in session).
+              const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+              const mp = await mobileCtx.newPage();
+              mp.on('pageerror', (e) => { pageErrors.push('mobile ' + e.message); console.log('pageerror: ' + e.message); });
+              mp.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push('mobile ' + m.text()); console.log('console-error: ' + m.text()); } });
+              mp.on('response', (r) => { if (r.status() >= 400) { httpErrors.push('mobile ' + r.status() + ' ' + r.url()); console.log('http-error: ' + r.status() + ' ' + r.url()); } });
+              await capture(mp, '/', 'home-mobile', (i) => {
+                assert(i.hasHome, 'mobile /: missing .bamero-homepage');
+              });
+              await capture(mp, '/shop/', 'shop-mobile', (i) => {
+                assert(i.hasShop, 'mobile /shop/: missing .bamero-shop-page');
+                assert(i.cards >= 2, 'mobile /shop/: expected >= 2 product cards, got ' + i.cards);
+              }, 'Sample Product A');
+              await capture(mp, `/product/${PRODUCT_SLUG_A}/`, 'product-mobile', (i) => {
+                assert(i.hasPdp, 'mobile /product/: missing .bamero-pdp');
+              });
+              // Add to cart through the mobile product page button (real mobile shopper flow).
+              await Promise.all([
+                mp.waitForNavigation({ waitUntil: 'networkidle', timeout: 30000 }),
+                mp.click('.bamero-pdp button.single_add_to_cart_button, .bamero-pdp .single_add_to_cart_button'),
+              ]);
+              await sleep(1200);
+              const mobileAdd = await mp.evaluate(async () => {
+                const res = await fetch('/wp-json/wc/store/v1/cart', { credentials: 'same-origin' });
+                const json = await res.json();
+                return { url: location.href, status: res.status, items: Array.isArray(json.items) ? json.items.map((it) => it.name) : [] };
+              });
+              console.log('add-to-cart-mobile: ' + JSON.stringify(mobileAdd));
+              assert(mobileAdd.items.length === 1, 'add-to-cart-mobile: cart API expected 1 item, got ' + JSON.stringify(mobileAdd.items));
+              await capture(mp, '/cart/', 'cart-mobile', (i) => {
+                assert(i.hasCartBlock, 'mobile /cart/: missing .wc-block-cart');
+                assert(i.mainText.includes('Sample Product A'), 'mobile /cart/: product missing from cart');
+              }, 'Sample Product A');
+              await capture(mp, '/checkout/', 'checkout-mobile', (i, finalUrl) => {
+                assert(finalUrl.replace(/\/$/, '').endsWith('/checkout'), 'mobile /checkout/: redirected to ' + finalUrl);
+                assert(i.hasCheckoutBlock, 'mobile /checkout/: missing .wc-block-checkout');
+              }, 'Sample Product A');
+              await capture(mp, '/my-account/', 'my-account-mobile', (i) => {
+                assert(i.hasLoginForm, 'mobile my-account: guest login form missing');
+              });
+              await mobileCtx.close();
+            } catch (e) {
+              failures.push('fatal: ' + e.message);
+              console.log('shot-failed: ' + e.message);
             }
+
+            if (hashes.size !== 21) failures.push('expected 21 unique screenshots, got ' + hashes.size);
+            for (const e of pageErrors) failures.push('pageerror: ' + e);
+            console.log('runtime-errors: ' + JSON.stringify({ pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, httpErrors: httpErrors.length }));
             await browser.close();
+            if (failures.length) {
+              console.log('SCREENSHOT-TEST-FAILED: ' + failures.length + ' assertion(s)');
+              process.exitCode = 1;
+            } else {
+              console.log('SCREENSHOT-TEST-PASSED: ' + hashes.size + ' unique screenshots');
+            }
           })();
           EOF
       - name: Run Playwright screenshots
         run: |
           cd /tmp/e2e-tools
-          PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} node shots.js
+          set +e
+          PRODUCT_SLUG_A=${{ env.PRODUCT_SLUG_A }} PRODUCT_ID_A=${{ env.PRODUCT_ID_A }} node shots.js
+          RC=$?
+          set -e
+          echo "--- php server log tail ---"
+          tail -40 /tmp/php-server.log || true
           mkdir -p /tmp/e2e-artifacts/screenshots
-          cp /tmp/e2e-tools/shots*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
+          cp /tmp/e2e-tools/shots_*.png /tmp/e2e-artifacts/screenshots/ 2>/dev/null || true
+          exit $RC
       - name: Run Lighthouse (desktop)
+        if: always()
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |
@@ -166,6 +525,7 @@ jobs:
           cat /tmp/e2e-artifacts/lighthouse-desktop.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-desktop.json
       - name: Run Lighthouse (mobile)
+        if: always()
         env:
           CHROME_PATH: ${{ env.CHROME_PATH }}
         run: |
@@ -175,13 +535,27 @@ jobs:
           echo "--- lighthouse mobile log ---"
           cat /tmp/e2e-artifacts/lighthouse-mobile.log | tail -20
           test -s /tmp/e2e-artifacts/lighthouse-mobile.json
+      - name: Summarize Lighthouse scores
+        if: always()
+        run: |
+          node -e "
+          for (const f of ['desktop', 'mobile']) {
+            const p = '/tmp/e2e-artifacts/lighthouse-' + f + '.json';
+            if (!require('fs').existsSync(p)) { console.log(f + ': report missing'); continue; }
+            const r = require(p);
+            const s = (k) => r.categories[k] ? Math.round(r.categories[k].score * 100) : 'n/a';
+            console.log(f + ': performance=' + s('performance') + ' accessibility=' + s('accessibility') + ' best-practices=' + s('best-practices') + ' seo=' + s('seo'));
+          }
+          "
       - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: uiux-e2e-screenshots
           path: /tmp/e2e-artifacts/screenshots/
           if-no-files-found: warn
       - name: Upload Lighthouse reports
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: uiux-e2e-lighthouse

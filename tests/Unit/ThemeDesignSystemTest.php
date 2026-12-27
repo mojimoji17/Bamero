@@ -369,6 +369,10 @@ final class ThemeDesignSystemTest extends TestCase {
 				"Footer must not link to $unknown_path until that customer-facing page demonstrably exists."
 			);
 		}
+
+		$this->assertStringContainsString( 'aria-label="تماس تلفنی: ۰۹۱۳ ۴۲۹ ۲۳۲۹"', $footer, 'The phone link accessible name must contain its visible phone number (WCAG 2.5.3).' );
+		$this->assertStringNotContainsString( '<iframe', $footer, 'The footer must not embed the third-party Google Maps iframe (third-party cookies).' );
+		$this->assertStringNotContainsString( 'output=embed', $footer, 'The footer must link to the map instead of embedding it.' );
 	}
 
 	public function test_visual_polish_layer_preserves_rtl_and_reduced_motion_preferences(): void {

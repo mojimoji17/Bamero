@@ -269,20 +269,28 @@ function bamero_persian_digits( int $number ): string {
  * @return string Block HTML with Persian digits.
  */
 function bamero_persianize_result_count( string $block_content ): string {
-	return strtr(
-		$block_content,
-		array(
-			'0' => '۰',
-			'1' => '۱',
-			'2' => '۲',
-			'3' => '۳',
-			'4' => '۴',
-			'5' => '۵',
-			'6' => '۶',
-			'7' => '۷',
-			'8' => '۸',
-			'9' => '۹',
-		)
+	$digits = array(
+		'0' => '۰',
+		'1' => '۱',
+		'2' => '۲',
+		'3' => '۳',
+		'4' => '۴',
+		'5' => '۵',
+		'6' => '۶',
+		'7' => '۷',
+		'8' => '۸',
+		'9' => '۹',
+	);
+
+	// Convert digits in text only. Never touch tags or attributes: the block
+	// wrapper carries the Interactivity API JSON context (with \uXXXX escapes)
+	// and numeric router-region ids, which break client hydration if altered.
+	return (string) preg_replace_callback(
+		'/<[^>]*>(*SKIP)(*F)|&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);(*SKIP)(*F)|[0-9]/',
+		static function ( array $matches ) use ( $digits ): string {
+			return $digits[ $matches[0] ];
+		},
+		$block_content
 	);
 }
 add_filter( 'render_block_woocommerce/product-results-count', 'bamero_persianize_result_count' );
@@ -525,6 +533,24 @@ function bamero_preload_fonts(): void {
 	}
 }
 add_action( 'wp_head', 'bamero_preload_fonts', 1 );
+
+/**
+ * Print a local favicon fallback when the site has no Site Icon configured.
+ *
+ * Prevents the browser's automatic /favicon.ico request from 404ing and
+ * keeps third-party icon services out of the critical path.
+ */
+function bamero_favicon_fallback(): void {
+	if ( function_exists( 'has_site_icon' ) && has_site_icon() ) {
+		return;
+	}
+
+	printf(
+		'<link rel="icon" type="image/png" href="%s">' . "\n",
+		esc_url( get_template_directory_uri() . '/assets/logo/favicon.png' )
+	);
+}
+add_action( 'wp_head', 'bamero_favicon_fallback', 2 );
 
 /**
  * Remove the public users REST routes for unauthenticated requests.

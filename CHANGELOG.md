@@ -280,6 +280,21 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #117 — real-theme UI/UX verification expanded to 21 unique screenshots
+  and made reproducible in CI.** `.github/workflows/uiux-verify.yml` now drives
+  a real WordPress 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 temp runtime with the
+  `bamero` theme active (not a fallback), covering 15 desktop routes at 1280px
+  (home, product search with results, general search with results, empty search,
+  404, page, post, category with results, empty category, shop, product, cart,
+  checkout, logged-out my-account, logged-in my-account dashboard) and 6 mobile
+  routes at 390px (home, shop, product, cart, checkout, my-account), with real
+  add-to-cart via the product-page button on desktop and mobile and Store API
+  assertions. The test server runs with `PHP_CLI_SERVER_WORKERS=8` and
+  `DISABLE_WP_CRON=true` after a single-worker server hung on the expanded route
+  set; WP/WC/PHP versions are logged explicitly; Lighthouse runs even when the
+  screenshot step fails and always uploads artifacts. Run `51977394369` on
+  `9499df9`: 21 screenshots, zero overflow offenders, zero runtime errors,
+  Lighthouse desktop 100/100/100/100 and mobile 84/100/100/100. Evidence: T-047.
 - **PR #38 — README's "no `microtime` anywhere" claim was false, and RUNBOOK
   quoted a P95 sentence README had already corrected.** Re-reading `README.md`
   (Rule 1) found an absolute claim that a single `grep` falsifies:
@@ -529,6 +544,18 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Fixed
 
+- **PR #117 — UI/UX audit defects fixed in the `bamero` theme.** Desktop header
+  overflow at 1280–1439px (fit header layout, trim duplicate links/CTA, clip
+  root overflow); checkout hidden `address_2` input inflating layout width
+  (clip in place); `bamero_persianize_result_count()` corrupting Interactivity
+  API `data-wp-context` JSON (now text-only); footer phone `aria-label` not
+  matching its visible text; third-party Google Maps iframe (and its cookies)
+  replaced with a local map link card; local `favicon.png` fallback stops the
+  automatic `/favicon.ico` 404 when no Site Icon is set; unused logo masters
+  removed (`bamero-logo.svg` 3,287,507 bytes, `bamero-logo-master.png`
+  1,232,608 bytes); empty-state patterns `no-results.php` and
+  `no-search-results.php` enriched with shop guidance and POT regenerated
+  (18 strings) without lowering the `mainLen > 40` guard. Evidence: T-047.
 - **L-05 — `SECURITY.md` described controls this plugin does not implement
   (PR #15).** It claimed a Zibal "Access Token stored server-side only" that
   the code does not use, and listed four WordPress controls as "Enforced" when

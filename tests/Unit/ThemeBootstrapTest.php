@@ -546,6 +546,14 @@ final class ThemeBootstrapTest extends TestCase {
 
 		$this->assertStringContainsString( 'نمایش همه ۱۲ نتیجه', $rendered, 'Digits inside the results count must be Persian.' );
 		$this->assertStringNotContainsString( '12', $rendered, 'No Latin numerals may remain in the results count.' );
+
+		$wrapper = '<div class="wc-block-product-results-count" data-wp-interactive="woocommerce/product-results-count" data-wp-router-region="wc-product-results-count-0" data-wp-context="{&quot;announcement&quot;:&quot;\u0646\u0645\u0627\u06cc\u0634 2 &quot;}"><p class="woocommerce-result-count">نمایش همه 2 نتیجه&nbsp;1</p></div>';
+		$wrapped = (string) $filter( $wrapper );
+
+		$this->assertStringContainsString( 'data-wp-router-region="wc-product-results-count-0"', $wrapped, 'The router-region id must keep its Latin digits.' );
+		$this->assertStringContainsString( '\u0646\u0645\u0627\u06cc\u0634 2 ', $wrapped, 'The JSON context must keep its escape sequences and digits intact.' );
+		$this->assertStringContainsString( 'نمایش همه ۲ نتیجه&nbsp;۱', $wrapped, 'Text digits must still become Persian.' );
+		$this->assertStringNotContainsString( '\u۰', $wrapped, 'Escape sequences must never be corrupted.' );
 	}
 
 	/**
@@ -636,12 +644,18 @@ final class ThemeBootstrapTest extends TestCase {
 				'wp-content/themes/bamero/patterns/no-results.php',
 				array(
 					array( 'esc_html__', 'موردی یافت نشد.', 'bamero' ),
+					array( 'esc_html__', 'عبارت دیگری را جستجو کنید یا از', 'bamero' ),
+					array( 'esc_html__', 'فهرست محصولات بامرو', 'bamero' ),
+					array( 'esc_html__', 'بازدید کنید.', 'bamero' ),
 				),
 			),
 			'no search results' => array(
 				'wp-content/themes/bamero/patterns/no-search-results.php',
 				array(
 					array( 'esc_html__', 'نتیجه‌ای یافت نشد.', 'bamero' ),
+					array( 'esc_html__', 'واژه‌های کمتری امتحان کنید یا از', 'bamero' ),
+					array( 'esc_html__', 'فهرست محصولات بامرو', 'bamero' ),
+					array( 'esc_html__', 'بازدید کنید.', 'bamero' ),
 				),
 			),
 		);
@@ -728,6 +742,7 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( 'search_term_string', $output );
 		$this->assertStringContainsString( 'property="og:image"', $output );
 		$this->assertStringContainsString( 'assets/logo/og-image.png', $output );
+		$this->assertStringContainsString( '<link rel="icon" type="image/png" href="' . WpStubs::$template_directory_uri . '/assets/logo/favicon.png">', $output );
 	}
 
 	public function test_seo_head_uses_product_og_type_on_product_views(): void {

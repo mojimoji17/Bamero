@@ -7,6 +7,8 @@ Scope: tracked repository source, theme templates, plugin code, CI configuration
 
 > This is a source/configuration audit, not a penetration test, legal certification, or proof of production security. Runtime-dependent controls remain UNKNOWN until a controlled staging environment is available and the relevant evidence is captured.
 
+> **Addendum (2026-12-26, after PR #117 / real-theme run `51977394369`):** several statements below were true at the 2026-12-14 baseline but are now superseded. See **§9 Addendum** at the end of this document for the corrected font, SEO, branch-protection, theme-content and UI/UX verification status. The original 2026-12-14 findings are preserved as history.
+
 ## 1. Standards baseline
 
 | Area | Reference baseline | How it applies to Bamero |
@@ -43,7 +45,7 @@ The inspected Git tree contains 132 entries and the following storefront templat
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Vazirmatn variable font, a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests but is not deployed; live provider/staging verification remains `UNKNOWN`.
+The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; now IranSharp subset primary with Vazir fallback — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests but is not deployed; live provider/staging verification remains `UNKNOWN`.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 
@@ -90,7 +92,7 @@ The following are not to be silently changed because they touch owner decisions,
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |
 | Reverse proxy/CDN | Trusted proxy topology is unknown | Document the actual proxy chain and trusted proxy IPs before using forwarded client IP headers | UNKNOWN |
-| Main branch protections (H-03) | Repository documentation says required checks/reviews are not configured. Direct branch-protection API inspection was denied by the current GitHub integration; no claim of current state is made from that failed read | Repository owner must configure required CI checks, required approving review, stale approval dismissal, conversation resolution, and restricted force-push/deletion on main | OWNER ACTION |
+| Main branch protections (H-03) | 2026-12-14: repository documentation said required checks/reviews were not configured; direct API inspection was denied then. **Superseded 2026-12-26 — see §9:** API inspection now confirms the 6 required checks, strict enforcement, linear history and conversation resolution; required approving reviews is still 0 | Owner decision needed for required approving reviews and remaining repo settings listed in §9 | PARTIAL — OWNER ACTION |
 | Historical review bypass (H-04) | Release record documents a payment-code merge through a differently titled PR with zero reviews | Preserve the incident record; enforce review rules going forward. Historical commits cannot be retroactively made reviewed | HISTORICAL / PROCESS |
 | Deployment hardening | `DISALLOW_FILE_EDIT`, PHP execution blocking in uploads, verified backup/restore, Zibal merchant IP restriction are not verifiable from repository source | Verify in the real host/runtime with evidence and restore drill | UNKNOWN |
 | Staging integration | No verified staging WordPress + WooCommerce runtime is available for this audit | Provision a controlled environment with representative plugins, HPOS and Checkout Blocks | BLOCKS runtime acceptance |
@@ -134,7 +136,82 @@ Every new check must fail on a real violation. Do not weaken existing tests or a
 
 - No production site, database, payment configuration, authentication flow, or infrastructure setting was changed by this audit.
 - PR #57 is merged and its six CI checks passed. This confirms repository checks, not a live-site visual or accessibility pass.
-- A source scan found no project-owned SEO meta description, canonical, Open Graph, or JSON-LD implementation under `wp-content/`; WordPress/WooCommerce core or a site plugin may add these at runtime, so the live page output is UNKNOWN.
+- ~~A source scan found no project-owned SEO meta description, canonical, Open Graph, or JSON-LD implementation under `wp-content/`~~ **Superseded 2026-12-26 (see §9):** the `bamero` theme now implements escaped meta description, Open Graph and JSON-LD in `functions.php` behind `bamero_seo_head` / `bamero_meta_description` (merged earlier in PR #74; verified again in PR #117). Live rendered output on the production host remains `UNKNOWN`.
 - GEO: Google Search Central currently says there is no special markup required for generative search; clear useful product content and ordinary search accessibility remain the practical baseline. Source reference: https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
 - SEO still needs live checks for unique titles/descriptions, indexability, canonical URLs, sitemap, robots directives, product structured data, and Search Console. Reference: https://developers.google.com/search/docs/fundamentals/seo-starter-guide
 - Current repository checks pass. Live deployment readiness, actual SEO/GEO output, staging checkout, auth delivery, host hardening and restore remain unverified because no staging URL or host access is configured here.
+
+## 9. Addendum — 2026-12-26 source/configuration re-audit after PR #117
+
+Scope: repository source, CI configuration, `docs/TEST-EVIDENCE.md` T-047 and
+the `UIUX Verify` run `51977394369` on PR #117 head `9499df9`. No production
+access, credentials or host setting was touched; production security and
+performance remain **UNKNOWN**.
+
+### 9.1 Corrections to statements above
+
+- **Font (§2):** the theme no longer bundles a Vazirmatn variable font.
+  **IranSharp** is the primary family (3 locally bundled woff2 weights:
+  Light/Regular/Bold; each subset to 563 glyphs, 558 required glyphs verified
+  present by `tools/verify-iransharp-subset.py`) and **Vazir** (5 weights)
+  remains as fallback in `theme.json`. `IranSharp-FontLicense.txt` still carries
+  a placeholder license code — an owner action, not hidden.
+- **SEO (§8):** project-owned SEO exists in `wp-content/themes/bamero/functions.php`
+  (`bamero_seo_head`, `bamero_meta_description`; meta description, Open Graph,
+  JSON-LD encoded with `wp_json_encode` / escaped at output). Live production
+  metadata, canonical URLs, sitemap and Search Console state remain `UNKNOWN`.
+- **Theme inventory (§2 baseline counts):** now 14 templates, 2 parts
+  (`header.html`, `footer.html`), 3 patterns (`404.php`, `no-results.php`,
+  `no-search-results.php`), `style.css` 5,021 lines, `functions.php` 750 lines,
+  18 POT strings. The "132 entries" count was the 2026-12-14 baseline.
+- **Branch protection H-03 (§5):** GitHub API inspection on 2026-12-26 confirms
+  `main` requires the 6 exact contexts `PHP syntax (php -l)`,
+  `PHP_CodeSniffer (WordPress security sniffs)`, `PHPStan (level 6)`,
+  `PHPUnit (unit + coverage)`, `Zibal sandbox smoke (request -> verify -> inquiry)`
+  and `Composer dependency audit (composer audit)`, with `enforce_admins: true`,
+  strict required status checks, linear history, conversation resolution, and
+  force-push / deletion disabled. **Remaining owner decisions:** required
+  approving reviews
+  is `0`; `allow_merge_commit` and `allow_rebase_merge` are true (squash is not
+  the only allowed method); `delete_branch_on_merge` is false; Dependabot
+  security updates are disabled; secret scanning and push protection are
+  enabled but non-provider patterns and validity checks are disabled;
+  vulnerability-alerts API returned 404 (status UNKNOWN).
+- **Repository exposure:** the public `README.md` includes the production IP/URL
+  and the WordPress admin username. This was reported, not edited, because it
+  is an owner decision.
+
+### 9.2 Security-relevant changes in PR #117
+
+- Removed the third-party Google Maps iframe from `footer.html` (external
+  content and cookies) and replaced it with a local link card.
+- Added a local `favicon.png` and `bamero_favicon_fallback()` to prevent an
+  automatic `/favicon.ico` 404 when no Site Icon is configured.
+- Fixed `bamero_persianize_result_count()` so it no longer alters HTML
+  attributes (Interactivity API `data-wp-context` JSON) and only filters text.
+- No new runtime dependency, outbound service, secret or production config was
+  introduced. Workflows remain pinned to action SHAs with least privilege and
+  manual dispatch only for `uiux-verify.yml` / `package-theme.yml`; no
+  production/deploy workflow exists.
+- Prior security gaps (M-06 reconciliation wiring, M-07 latency measurement,
+  callback rate-limiter approximation, reverse-proxy trust, deployment
+  hardening, DAST/SAST) are unchanged and remain open/UNKNOWN as listed in §5.
+
+### 9.3 UI/UX real-theme verification status (T-047)
+
+- **PASS (automated, temp WP 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 runtime with
+  real `bamero` theme):** 21 unique screenshots, 21/21 routes `themeBamero=true`,
+  zero horizontal-overflow offenders at 1280px and 390px, zero page/console/HTTP
+  errors, real add-to-cart on desktop and mobile reflected in Store API and
+  cart/checkout, Lighthouse home desktop 100/100/100/100 and mobile 84/100/100/100.
+- **Fixed UI defects:** desktop header overflow 1280–1439px, checkout hidden
+  `address_2` width, result-count JSON corruption, footer phone accessible
+  name, external map iframe, favicon 404 fallback, unused logo masters removed,
+  empty-state patterns enriched (thresholds unchanged).
+- **UNKNOWN / owner actions:** human visual inspection of the 21 screenshots;
+  manual keyboard/screen-reader/touch/zoom and full viewport matrix; checkout
+  with a payment method, order confirmation, real Zibal and Melipayamak/OTP
+  flows; production/staging hosting and SEO output; real catalogue unit-price /
+  coverage data; `IranSharp-FontLicense.txt` placeholder; open repository
+  settings and README exposure above. Automated Lighthouse 100 accessibility is
+  not a WCAG 2.2 AA certification. No production deployment occurred.

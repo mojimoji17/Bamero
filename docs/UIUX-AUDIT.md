@@ -1,162 +1,199 @@
-# Bamero Theme — UI/UX Audit (2026-12-26)
+# Bamero Theme — UI/UX Audit and Redesign Record
 
-Branch: `feat/uiux-redesign` (based on `main` @ `c20cb22`).
-Scope: WordPress block theme `wp-content/themes/bamero` (child of the default
-parent). No production changes; no merge/push without owner approval.
+Last updated: 2026-12-26
+Branch: `diag/screenshot-dom` (PR #117, `fix(theme): real-theme UI/UX audit
+fixes and live verification evidence`; tested head `9499df9`)
+Scope: `wp-content/themes/bamero` + the `UIUX Verify` workflow
+(`.github/workflows/uiux-verify.yml`) and its tests. No production deployment,
+database, payment or authentication change was made.
+
+Evidence companion: `docs/TEST-EVIDENCE.md` **T-047** (real-theme run
+`51977394369`), `docs/RELEASE-GATES.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
 
-- **Theme:** block theme + RTL child theme. Templates (16 HTML), parts
-  (`header.html`, `footer.html`), patterns (404, no-results,
-  no-search-results), `theme.json` v2, single `style.css` (4633 lines),
-  `functions.php` (724 lines), `inc/ThemeMetadata.php`.
-- **Design tokens** already centralized in `style.css` §1 (radii, borders,
-  shadows, spacing 0.25–2rem, CTA gold, focus ring, easing) and `theme.json`
-  (color palette 8 slugs, font sizes clamp, spacing scale 6 steps, layout
-  contentSize 1240px / wideSize 1360px).
-- **Font:** Vazir (5 weights, woff2) declared in `theme.json` as
-  `system-rtl`. `style.css` falls back to `Vazir, Tahoma, system-ui, …`.
-  Async font preload of Vazir-Bold was reverted (PR #96) because it exposed
-  CLS 0.118; font subsetting is on HOLD.
-- **Icons:** inline SVG in `footer.html` for phone/WhatsApp/Instagram/map
-  (all `fill="currentColor"`).
-- **JS:** `assets/js/bamero-commerce-ux.js` (commerce UX).
-- **Pages:** front-page, shop/archive, product-search, single-product,
-  cart, checkout, my-account, order-confirmation, blog/archive/search/single,
-  404, page.
+- **Theme:** native WordPress block theme + RTL child theme.
+  - Templates: **14** (`404`, `archive`, `archive-product`, `front-page`,
+    `index`, `order-confirmation`, `page`, `page-cart`, `page-checkout`,
+    `page-my-account`, `product-search-results`, `search`, `single`,
+    `single-product`).
+  - Parts: **2** (`header.html`, `footer.html`).
+  - Patterns: **3** (`404.php`, `no-results.php`, `no-search-results.php`).
+  - Styles: single `style.css` (**5,021 lines**), `theme.json` v2 design tokens.
+  - Logic: `functions.php` (**750 lines**), `inc/ThemeMetadata.php`.
+  - JS: `assets/js/bamero-commerce-ux.js` (storefront UX).
+  - Translation: `languages/bamero.pot` (**18 strings** after the empty-state
+    enrichment; regenerated with `php bin/make-pot.php`).
+- **Fonts:** **IranSharp** is the primary family, bundled locally in 3 weights
+  (300/400/700). Each weight was subset with `tools/subset-iransharp.sh` to 563
+  glyphs and `python3 tools/verify-iransharp-subset.py` reports PASS for all
+  three (563 glyphs, 558 required, `missing=0`). Five locally bundled **Vazir**
+  weights (100/300/400/500/700) remain as fallback. An async preload of
+  Vazir-Bold was reverted earlier (PR #96) because it produced CLS 0.118.
+- **Design tokens:** centralized in `style.css` §1 (`:root` radii, borders,
+  shadows, spacing, CTA gold, focus ring, easing, plus OKLCH mirror tokens and
+  `color-mix(in oklch, …)` derivatives) and `theme.json` (8 color slugs, fluid
+  font sizes, spacing scale, `contentSize` 1240px / `wideSize` 1360px).
+- **Icons:** inline SVG in `footer.html` for phone/WhatsApp/Instagram/map.
+  Footer contact icons use white on the chip background (7.22:1 measured
+  contrast; the previous brand colours were below WCAG 2.2 SC 1.4.11 non-text
+  contrast 3:1 on the `rgb(44,91,127)` chip: Instagram `#E4405F` 1.79:1,
+  Google `#EA4335` 1.84:1, WhatsApp `#25D366` 3.64:1). `.bamero-footer-action`
+  minimum height is 2.75rem (44px) for WCAG 2.5.5 target size. Headings use
+  `text-wrap: balance`; `.bamero-shop-results` uses container queries to reflow
+  the product grid 3 → 2 → 1 columns.
 
-## 2. Documented issues (user requirements)
+## 2. Defects fixed in PR #117
 
-1. **Font Iran Sharp** — installed from the attached ZIP. License status per owner:
-   usable on all platforms without a license code (despite the `FontLicense.txt`
-   placeholder). `FontLicense.txt` is shipped unmodified next to the fonts;
-   `IranSharp-{Regular,Light,Bold}.woff2` copied to `assets/fonts/`. Weights:
-   300/400/700; format woff2 (modern browsers, consistent with the existing
-   Vazir approach). `@font-face` + `theme.json` fontFace added; IranSharp is
-   now the primary font with Vazir as fallback.
-2. **Reversed numbers in footer** — Persian digits (U+06F0–U+06F9) are
-   Arabic-Number (AN) class; in an RTL run they render right-to-left unless
-   isolated. Phone/address numbers appear reversed. Fix: isolate number runs
-   with `direction: ltr` (via `<bdi>`/a class + CSS).
-3. **Buttons** — refine hierarchy, proportions, states (already partially
-   polished; review for consistency across WooCommerce legacy + block buttons).
-4. **Brand icons** — phone/WhatsApp/Instagram/map should use recognizable brand
-   styling (brand colors) where appropriate, not only `currentColor`.
-5. **Header actions** — move repeated operational links (cart, account, search,
-   CTA) into accessible header zones (already present; review placement).
-6. **Footer operational links → buttons** — convert cart/checkout/account/
-   tracking CTAs to buttons while keeping navigation links as links.
-7. **Unify all store/product/category/cart/checkout/account pages** — layout,
-   density, spacing, hierarchy, mobile + desktop.
-8. **RTL, spacing, typography, color consistency** across all surfaces.
+All found by auditing the live test workflow's DOM/HTTP/overflow output and
+then re-verified on the exact PR head (`9499df9`):
 
-## 3. Architecture
+| # | Defect (observed) | Fix | Evidence |
+|---|---|---|---|
+| 1 | Desktop header horizontally overflowed at 1280–1439px (`scrollWidth > viewport`) | Fit header layout at `max-width: 1439px`, remove duplicated header links/extra CTA, add `overflow-x: clip` on root | 1280px routes: `scrollWidth=1280`, `offenderCount=0` |
+| 2 | Checkout hidden `address_2` input inflated page layout width | Clip `.wc-block-components-address-form__address_2-hidden-input` in place instead of letting it contribute width | `/checkout/` desktop + mobile `offenderCount=0` |
+| 3 | `bamero_persianize_result_count()` Persianized digits inside HTML attributes, corrupting Interactivity API `data-wp-context` JSON escapes | Make it a text-only filter (attributes untouched) | Shop/search/product routes render with zero page/console errors; unit tests updated |
+| 4 | Footer phone link `aria-label` did not contain its visible phone number (WCAG 2.5.3 label-in-name risk) | `aria-label` now `تماس تلفنی: ۰۹۱۳ ۴۲۹ ۲۳۲۹`, matching visible text | `footer.html` + unit guards |
+| 5 | Third-party Google Maps iframe in footer loaded external content/cookies | Removed the iframe and replaced it with a local map link card | Footer DOM + external-request reduction; both viewports clean |
+| 6 | Browser automatic `/favicon.ico` request 404'd when no Site Icon was set | Added local `assets/logo/favicon.png` (128×128) and `bamero_favicon_fallback()` hooked to `wp_head` when no site icon exists | `functions.php`; HTTP errors 0 in E2E |
+| 7 | Large unused logo masters shipped in the theme | Deleted `assets/logo/bamero-logo.svg` (3,287,507 bytes) and `assets/logo/bamero-logo-master.png` (1,232,608 bytes); kept `og-image.png` and new `favicon.png` | Git tree; no 404s |
+| 8 | `/category/qa-empty/` empty-state `main` was too thin (guard `mainLen > 40` failed at 31) | Enriched `patterns/no-results.php` and `patterns/no-search-results.php` with shop-guidance links and regenerated POT (18 strings); threshold was **not** lowered | `mainLen`: empty category 97, empty search 138; `ThemeBootstrapTest` updated |
+| 9 | Verification workflow hung on the expanded route set with PHP's single-worker built-in server, logged an empty WooCommerce version, and skipped Lighthouse when screenshots failed | `PHP_CLI_SERVER_WORKERS=8`, `DISABLE_WP_CRON=true`, explicit WP/WC/PHP version logs, `if: always()` on both Lighthouse steps, 21-route coverage | Run `51977394369` green; T-047 |
 
-- Block theme: templates are HTML with block markup; styling via `theme.json`
-  + `style.css`. No build step (no npm/webpack in theme). CSS is a single
-  file with 13 numbered sections.
-- `functions.php` registers scripts/styles, checkout lock (conditional on auth
-  configured), SEO, performance tweaks, contact info.
-- Design tokens live in `:root` in `style.css` §1 and `theme.json` palette.
-- No component library; styles are class-based overrides.
+## 3. Page coverage matrix (real theme, run `51977394369`)
 
-## 4. Change plan (phases)
+Runtime: WordPress 7.2, WooCommerce 11.4.1, PHP 8.2.37, MySQL service, temp
+WP install, `bamero` active (`themeBamero=true`), Coming Soon off. All rows had
+zero page/console/HTTP errors, zero overflow offenders and `scrollWidth` equal
+to the viewport width.
 
-- **Phase 0 (this doc + blocker):** audit, baseline metrics, font license
-  blocker reported.
-- **Phase 1 (tokens + footer + buttons + header):** refine `:root` tokens;
-  fix footer number isolation; convert footer operational links to buttons;
-  brand icon colors; header actions consolidation. Commit.
-- **Phase 2 (pages):** unify shop/archive, single-product, cart, checkout,
-  account, 404, blog pages (spacing/hierarchy/responsive). Commit per page
-  group.
-- **Phase 3 (font):** once license code is provided, copy woff2 (Regular,
-  Light, Bold) into `assets/fonts/`, add `@font-face` + `theme.json`
-  fontFace, update `fontFamily` fallback, add license file. Commit.
-- **Phase 4 (verification):** PHPUnit, PHPStan, PHPCS, JS, Composer audit,
-  RTL check, visual regression, mobile/desktop perf. Record before/after.
+| Viewport | Route | HTTP | `mainLen` | Notes |
+|---|---|---:|---:|---|
+| 1280 | `/` | 200 | 1160 | Home |
+| 1280 | `/?s=Sample&post_type=product` | 200 | 382 | Product search with results |
+| 1280 | `/missing-page-qa-404/` | 404 | 116 | 404 pattern (expected status) |
+| 1280 | `/qa-page/` | 200 | 48 | Page template |
+| 1280 | `/qa-post/` | 200 | 79 | Single post |
+| 1280 | `/category/qa-category/` | 200 | 66 | Category with post |
+| 1280 | `/category/qa-empty/` | 200 | 97 | Empty category → `no-results` pattern |
+| 1280 | `/?s=QA` | 200 | 132 | General search with results |
+| 1280 | `/?s=zzzz-no-such-term-qa` | 200 | 138 | Empty search → `no-search-results` pattern |
+| 1280 | `/shop/` | 200 | 348 | Product archive |
+| 1280 | `/product/sample-product-a/` | 200 | 329 | Single product |
+| 1280 | `/cart/` | 200 | 237 | Cart with product added via real button |
+| 1280 | `/checkout/` | 200 | 4021 | Checkout with product in cart |
+| 1280 | `/my-account/` | 200 | 130 | Logged-out account |
+| 1280 | `/my-account/` | 200 | 277 | Logged-in admin dashboard |
+| 390 | `/` | 200 | 1160 | Home mobile |
+| 390 | `/shop/` | 200 | 309 | Shop mobile |
+| 390 | `/product/sample-product-a/` | 200 | 329 | Product mobile |
+| 390 | `/cart/` | 200 | 196 | Cart mobile (product present) |
+| 390 | `/checkout/` | 200 | 4049 | Checkout mobile (product present) |
+| 390 | `/my-account/` | 200 | 130 | Account mobile |
 
-## 5. Baseline metrics (before redesign)
+Add-to-cart flow (real click on the product page's
+`.single_add_to_cart_button`): desktop `addedNotice=true`,
+`cartApiStatus=200`, `cartItems=["Sample Product A"]`; mobile `status=200`,
+`items=["Sample Product A"]`. Screenshots: 21 unique PNG files
+(`shots_*.png`), desktop 1280px wide, mobile 390px wide.
 
-- PHPUnit: 425 tests / 5014 assertions / 1 documented skip.
-- PHPCS: 0 errors/warnings.
-- PHPStan L6: `[OK] No errors`.
-- Composer audit: no advisories.
-- JS tests: 6/6 pass.
-- Lighthouse mobile (last measured, #93 + WebP): 98 — FCP 1.4s, LCP 1.4s,
-  TBT 0ms, CLS 0, SI 3.7s. (PSI web UI currently stuck loading; re-measure
-  after changes.)
+## 4. Real-theme verification evidence
 
-## 6. Constraints honored
+- **Workflow run:** https://github.com/mojimoji17/Bamero/actions/runs/51977394369
+  (commit `9499df958cf63757d99d595f190109dbc5f6c557`).
+- **Artifacts:** `uiux-e2e-screenshots` (ID `17923476812`, 3,601,585 bytes,
+  21 PNGs) and `uiux-e2e-lighthouse` (ID `17923147882`, 296,964 bytes; desktop
+  + mobile JSON and logs). Artifacts are subject to GitHub retention; they are
+  uploaded, not committed to the repository.
+- **Lighthouse (home page on the temp runtime, real `bamero` theme):**
 
-- Preserve WooCommerce/checkout/payment/auth/security behavior (no backend
-  changes in this branch unless needed for a11y/RTL).
-- No tests/guards weakened.
-- No unnecessary dependencies; Iran Sharp only if license code provided.
-- RTL, browser compatibility, accessibility preserved.
-- No production deploy/push/merge without owner approval.
+  | Form factor | Perf | A11y | Best practices | SEO | FCP | LCP | TBT | CLS | Speed Index |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Desktop | 100 | 100 | 100 | 100 | 0.7s | 0.7s | 0ms | 0.001 | 0.7s |
+  | Mobile | 84 | 100 | 100 | 100 | 3.5s | 3.5s | 0ms | 0 | 3.5s |
 
-## 7. Phase 4 — Modern design system hardening (2026-12-26)
+  Agentic Browsing category scored 100 on both. Total byte weight was 913 KiB;
+  unused CSS ≈ 246 KiB (desktop) / 244 KiB (mobile); unused JS ≈ 53 KiB;
+  render-blocking ≈ 370ms desktop / 2,130ms mobile; server response 80ms.
+  **Caveat:** measured against PHP's built-in test server with no page cache,
+  CDN or object cache, on one route only. It is repeatable CI evidence, not a
+  production performance claim and not directly comparable to earlier
+  production PSI numbers.
+- **CI on the same PR head:** run
+  https://github.com/mojimoji17/Bamero/actions/runs/51977399705 — all 7 jobs
+  green (PHP syntax, PHPCS, PHPStan L6, PHPUnit + coverage, JS storefront UX
+  tests, Zibal sandbox smoke, Composer dependency audit).
+- **Local gates on `9499df9`:** PHPUnit `Tests: 425, Assertions: 5094,
+  Skipped: 1` (documented skip in `CheckoutLockTest` when
+  `MelipayamakProvider` is loaded); PHPCS exit 0; PHPStan `[OK] No errors`;
+  `php -l` on 90 PHP files exit 0; `node --test
+  tests/js/bamero-commerce-ux.test.mjs` 6 pass / 0 fail;
+  `tools/verify-iransharp-subset.py` PASS; `php bin/make-pot.php` writes 18
+  strings; `git diff --check` exit 0.
 
-Invariant-guarded tests were preserved (no test weakened). The visual design
-was modernized with evidence from MDN/W3C (webfetch-verified) while keeping
-every required invariant string.
+## 5. CSS debt (documented, deliberately not blindly refactored)
 
-- **Contact icons** now use `color: #fff` on the chip background. The previous
-  brand colours (#E4405F, #EA4335, #25D366) measured below the WCAG 2.2
-  SC 1.4.11 non-text contrast of 3:1 against the chip color
-  (rgb(44,91,127)): E4405F 1.79:1, EA4335 1.84:1, WhatsApp 3.64:1. White
-  measures 7.22:1.
-- **`.bamero-footer-action`** min-height raised from 2.5rem (40px) to
-  2.75rem (44px) for WCAG 2.5.5 target size.
-- **Headings** get `text-wrap: balance` (MDN text-wrap) for balanced Persian
-  line breaking.
-- **Container queries** added for `.bamero-shop-results` (container-type:
-  inline-size) so the product grid reflows 3 -> 2 -> 1 columns by container
-  width (<900px, <460px), in addition to the existing media queries.
-- **OKLCh mirror tokens** (`--bamero-primary-oklch`,
-  `--bamero-contrast-oklch`, `--bamero-accent-oklch`,
-  `--bamero-surface-oklch`) added; derived shades use
-  `color-mix(in oklch, ...)` instead of hardcoded rgba (footer-action
-  hover backgrounds).
+`style.css` is 5,021 lines. A structural pass measured 658 rules across 631
+unique selectors; 169 selectors are declared more than once, including 6 exact
+duplicate selector+body pairs:
 
-Gates after Phase 4: 425 tests / 5080 assertions / 1 skip; PHPCS clean;
-PHPStan L6 clean; `git diff --check` clean.
+- `.bamero-guide .wp-block-button.is-style-outline .wp-block-button__link`
+- two `.bamero-shop-results .wc-block-product-template` grid rules
+- `.bamero-brand-kicker`
+- `.bamero-product-card .wp-block-woocommerce-product-button`
+- `.bamero-hero-actions .wp-block-button`
 
-## 8. Repeatable verification commands
+There are 23 `@media` blocks across 15 distinct queries; `max-width: 781px`
+appears 4 times and `min-width: 1024px` 3 times. This is real maintenance debt
+for a future dedicated CSS cleanup PR with screenshot comparison; it was left
+intact here to avoid visual regressions in an audit whose verification is
+structural + screenshots rather than pixel-diff. Recommendations: consolidate
+breakpoints, delete the exact duplicate rules, and add visual regression
+tooling before larger refactors.
 
-- Independent verification workflow (branch, lint, phpcs, phpstan, phpunit,
-  temp WP+WC env, Playwright, Lighthouse): `bash tools/uiux-verify.sh`
-- Cloud Runner workflow (manual dispatch only; no automatic push/PR/merge/
-  deploy; builds a temp WP+WooCommerce env with a scratch MySQL service,
-  runs Playwright screenshots and Lighthouse, uploads artifacts):
-  `.github/workflows/uiux-verify.yml` (`workflow_dispatch` only)
-- PHPCS: `php vendor/bin/phpcs --no-colors`
-- PHPStan: `php vendor/bin/phpstan analyse --no-progress --memory-limit=1G`
-- Font subsetting (repeatable tool, `tools/subset-iransharp.sh`; requires
-  `pip install fonttools brotli`): `tools/subset-iransharp.sh`
-  (applied 2026-12-26; dry-run verified 563/661 glyphs retained)
-- IranSharp subset verification: `python3 tools/verify-iransharp-subset.py`
-  (PASS: all 558 required glyphs retained in each weight)
-- Lighthouse (repeatable replacement for the stuck PSI web UI; requires
-  Chrome on PATH or `--chrome-flags`/CHROME_PATH):
-  desktop: `npx lighthouse https://bamero.ir --preset=desktop --output=json`
-  mobile: `npx lighthouse https://bamero.ir --form-factor=mobile --output=json`
-  (on this host an arm64 Chrome could not be executed, so this command
-  could not be run here).
+## 6. Repeatable verification commands
 
-## 9. Known blockers (updated)
+- Manual real-theme workflow (temp WordPress + WooCommerce + MySQL, Playwright,
+  Lighthouse, artifacts; `workflow_dispatch` only):
+  `.github/workflows/uiux-verify.yml`
+  - Trigger: `gh workflow run uiux-verify.yml --ref <branch-or-main>`
+  - Screenshots artifact: `uiux-e2e-screenshots`; Lighthouse: `uiux-e2e-lighthouse`.
+- Local independent runner (no cloud): `bash tools/uiux-verify.sh` (requires
+  local PHP/WP/Chrome/tooling; this phone environment lacks WP-CLI/MySQL/Chrome,
+  so the cloud workflow is the executable path).
+- Unit/static: `php vendor/bin/phpunit --testsuite unit`;
+  `php vendor/bin/phpcs -q`; `php vendor/bin/phpstan analyse --no-progress
+  --memory-limit=1G`; `node --test tests/js/bamero-commerce-ux.test.mjs`;
+  `git diff --check`.
+- POT: `php bin/make-pot.php`; font subset check:
+  `python3 tools/verify-iransharp-subset.py`.
 
-- **Font license:** owner confirmed Iran Sharp is usable on all platforms
-  without a license code. `FontLicense.txt` is shipped unmodified next to the
-  fonts; the discrepancy with the license file's placeholder is documented here.
-  No code was removed or altered to hide it.
-- **PSI web UI stuck loading** — Lighthouse CLI command documented in §8;
-  fresh measurements still UNKNOWN here.
-- **Visual regression tooling** — no screenshot diff tool installed; relying
-  on structural checks unless owner approves a tool.
-- **Font subsetting** — applied via the repeatable tool
-  `tools/subset-iransharp.sh` (see §8). Each weight now ships 563/661
-  glyphs (all 233 Persian, all 134 Arabic diacritics, 191 Latin,
-  10 digits) and shrank from ~42.7KB to ~36.9KB (~13%). Original ZIP
-  untouched.
+## 7. Known limitations, UNKNOWNs and owner actions
+
+- **Visual pixel review is UNKNOWN:** the agent produced and structurally
+  checked 21 screenshots but cannot view images; the owner should inspect the
+  artifacts and approve the visual design.
+- **Manual accessibility/device checks are UNKNOWN:** keyboard-only traversal,
+  screen-reader sampling, 200% zoom, physical touch targets and the full
+  viewport matrix (360, 768, 1024, 1440, 1920) were not executed; automated
+  Lighthouse a11y 100 is not a WCAG 2.2 AA conformance certificate.
+- **Commerce paths not executed end-to-end:** checkout loaded with a product,
+  but no payment method was configured and no order was placed; order
+  confirmation, real Zibal checkout/callback/inquiry, Melipayamak SMS OTP,
+  account registration/login, and real customer data remain UNKNOWN.
+- **Data-dependent features:** unit-price/coverage fields remain disabled for
+  real products until the owner supplies real package/coverage/source data
+  (`docs/RELEASE-GATES.md`).
+- **Production/staging host performance and SEO output are UNKNOWN:**
+  measured only on the temp CI runtime; production hosting, caching, HTTP/TLS,
+  redirects and live metadata need staging verification.
+- **Font license file:** `IranSharp-FontLicense.txt` still contains a
+  placeholder code; owner confirmed the font is usable without it, but the
+  shipped text should be resolved or annotated by the owner.
+- **Open repository/process items (owner):** branch protection allows 0
+  required approving reviews, merge commits/rebase merges are allowed and
+  delete-branch-on-merge is off, Dependabot security updates and some secret
+  scanning options are disabled, and the public README exposes the production
+  IP/URL and admin username — each needs an explicit owner decision before
+  changing.
+- **CSS debt** described in §5 remains for a dedicated follow-up.

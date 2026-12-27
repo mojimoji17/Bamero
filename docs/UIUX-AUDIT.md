@@ -3,13 +3,17 @@
 Last updated: 2026-12-27
 Status: PR #117 squash-merged to `main` as `031aeab`
 (`fix(theme): real-theme UI/UX audit fixes and live verification evidence
-(#117)`); exact-main verification is recorded in `docs/TEST-EVIDENCE.md`
-**T-048** (UIUX run `52104129238`, CI push run `52104102545`), and the PR-head
-code run in **T-047** (UIUX run `51977394369`, CI run `51977399705`). No
-production deployment, database, payment or authentication change was made.
+(#117)`); PR #119 merged as `c8c0bb6` removed the proprietary IranSharp font
+and switched the theme to licensed Vazir-only. Exact-main verification after
+PR #119 is recorded in `docs/TEST-EVIDENCE.md` **T-050** (UIUX run
+`52110142352`, CI push run `52110089131`); repository hardening evidence is
+**T-049**, and earlier real-theme runs are **T-048** (UIUX run `52104129238`,
+CI push run `52104102545`) and **T-047** (UIUX run `51977394369`, CI run
+`51977399705`). No production deployment, database, payment or authentication
+change was made.
 
-Evidence companion: `docs/TEST-EVIDENCE.md` **T-048**, `docs/RELEASE-GATES.md`,
-`docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
+Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**,
+`docs/RELEASE-GATES.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
 
@@ -35,9 +39,10 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-048**, `docs/RELEASE-GATES.md`,
   redistribution non-compliant) and its `tools/subset-iransharp.sh` /
   `tools/verify-iransharp-subset.py` helpers; a guard rejects any non-Vazir
   face or placeholder licence text. Earlier screenshots (T-047/T-048) were
-  captured while IranSharp was primary; post-change evidence is recorded
-  separately in `docs/TEST-EVIDENCE.md`. An async preload of Vazir-Bold was
-  reverted earlier (PR #96) because it produced CLS 0.118.
+  captured while IranSharp was primary; T-050 re-verified the Vazir-only theme
+  on exact `main` after PR #119 merged (21 unique valid PNGs + Lighthouse).
+  An async preload of Vazir-Bold was reverted earlier (PR #96) because it
+  produced CLS 0.118.
 - **Design tokens:** centralized in `style.css` §1 (`:root` radii, borders,
   shadows, spacing, CTA gold, focus ring, easing, plus OKLCH mirror tokens and
   `color-mix(in oklch, …)` derivatives) and `theme.json` (8 color slugs, fluid
@@ -212,12 +217,12 @@ tooling before larger refactors.
   vulnerability alerts are enabled; `main` allows squash merges only, deletes
   branches on merge, and requires all seven CI contexts with strict checks,
   linear history, conversation resolution, admins enforced, and force-push /
-  deletion blocked. Required approving reviews is still 0 at the time of PR
-  #119; the checklist's final step sets it to 1 after the hardening PRs merge,
-  which then requires a second reviewer for every future merge. Secret
-  scanning and push protection are enabled; non-provider (generic) patterns
-  and validity checks remain disabled — the REST PATCH returns 200 without
-  changing state and the repository UI shows no controls for them, matching
-  GitHub's paid Secret Protection requirements. The owner must enable them on
-  an eligible plan/UI or record a compensating decision.
+  deletion blocked. Required approving reviews is still 0 at PR #120 time; the
+  checklist's final step sets it to 1 after the hardening PRs merge, which
+  then requires a second reviewer for every future merge. Secret scanning and
+  push protection are enabled; non-provider (generic) patterns and validity
+  checks remain disabled — the REST PATCH returns 200 without changing state
+  and the repository UI shows no controls for them, matching GitHub's paid
+  Secret Protection requirements. The owner must enable them on an eligible
+  plan/UI or record a compensating decision.
 - **CSS debt** described in §5 remains for a dedicated follow-up.

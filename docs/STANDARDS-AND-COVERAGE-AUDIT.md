@@ -92,7 +92,7 @@ The following are not to be silently changed because they touch owner decisions,
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |
 | Reverse proxy/CDN | Trusted proxy topology is unknown | Document the actual proxy chain and trusted proxy IPs before using forwarded client IP headers | UNKNOWN |
-| Main branch protections (H-03) | 2026-12-27 API inspection confirms all 7 required contexts (including `JavaScript storefront UX tests (node --test)`), strict enforcement, linear history, conversation resolution, admins enforced, force-push/deletion blocked; squash is the only merge method and merged branches are deleted. Required approving reviews is 0 at the time of PR #119; the final checklist step sets 1 after the hardening PRs merge | Apply required approving reviews = 1 after the hardening PRs merge; from then on a second reviewer is required because GitHub forbids self-approval. Owner must also decide on Secret Protection plan features below | PARTIAL — FINAL STEP PENDING |
+| Main branch protections (H-03) | 2026-12-27 API inspection confirms all 7 required contexts (including `JavaScript storefront UX tests (node --test)`), strict enforcement, linear history, conversation resolution, admins enforced, force-push/deletion blocked; squash is the only merge method and merged branches are deleted. Required approving reviews is 0 before the final checklist step after PR #120 | Apply required approving reviews = 1 after the hardening PRs merge; from then on a second reviewer is required because GitHub forbids self-approval. Owner must also decide on Secret Protection plan features below | PARTIAL — FINAL STEP PENDING |
 | Historical review bypass (H-04) | Release record documents a payment-code merge through a differently titled PR with zero reviews | Preserve the incident record; enforce review rules going forward. Historical commits cannot be retroactively made reviewed | HISTORICAL / PROCESS |
 | Deployment hardening | `DISALLOW_FILE_EDIT`, PHP execution blocking in uploads, verified backup/restore, Zibal merchant IP restriction are not verifiable from repository source | Verify in the real host/runtime with evidence and restore drill | UNKNOWN |
 | Staging integration | No verified staging WordPress + WooCommerce runtime is available for this audit | Provision a controlled environment with representative plugins, HPOS and Checkout Blocks | BLOCKS runtime acceptance |
@@ -178,10 +178,10 @@ performance remain **UNKNOWN**.
   only (`allow_squash_merge=true`, `allow_merge_commit=false`,
   `allow_rebase_merge=false`) and `delete_branch_on_merge=true`. Dependabot
   security updates are enabled, `vulnerability-alerts` returns HTTP 204, and
-  secret scanning plus push protection remain enabled. **Still pending at PR
-  #119 time:** required approving reviews is `0`; the final checklist step
-  sets it to `1` after the hardening PRs merge (then GitHub forbids
-  self-approval, so a second reviewer is required). **Blocked/owner action:**
+  secret scanning plus push protection remain enabled. **Still pending before
+  the final checklist step after PR #120:** required approving reviews is
+  `0`; the final step sets it to `1` after the hardening PRs merge (then
+  GitHub forbids self-approval, so a second reviewer is required). **Blocked/owner action:**
   `secret_scanning_non_provider_patterns` and
   `secret_scanning_validity_checks` remain `disabled` — REST PATCH accepts the
   request with 200 but does not change either value, scan-history returns 404
@@ -211,18 +211,29 @@ performance remain **UNKNOWN**.
   callback rate-limiter approximation, reverse-proxy trust, deployment
   hardening, DAST/SAST) are unchanged and remain open/UNKNOWN as listed in §5.
 
-### 9.3 UI/UX real-theme verification status (T-047, confirmed on main in T-048)
+### 9.3 UI/UX real-theme verification status (T-047, confirmed on main in T-048 and T-050)
 
-- **Confirmed on exact `main` after squash merge:** `031aeab61e2a89ed2feb2dfdda6c7616ffe35437`
-  with `UIUX Verify` run `52104129238` and CI push run `52104102545` (both
-  success; 21 unique screenshots, zero overflow/runtime errors, add-to-cart
-  desktop/mobile, Lighthouse home desktop 100/100/100/100 and mobile
-  84/100/100/100). Details in `docs/TEST-EVIDENCE.md` T-048.
-- **PASS (automated, temp WP 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 runtime with
-  real `bamero` theme):** 21 unique screenshots, 21/21 routes `themeBamero=true`,
-  zero horizontal-overflow offenders at 1280px and 390px, zero page/console/HTTP
-  errors, real add-to-cart on desktop and mobile reflected in Store API and
-  cart/checkout, Lighthouse home desktop 100/100/100/100 and mobile 84/100/100/100.
+- **Confirmed on exact `main` after PR #119 switched fonts (T-050):**
+  `c8c0bb6b67e93e81b64c3e70a7d5d3f2a40aeff1` with `UIUX Verify` run
+  `52110142352` (both jobs success; artifact has 21 unique valid PNGs at
+  1280px/390px; Lighthouse desktop 100/100/100/100 and mobile 84/100/100/100,
+  Agentic Browsing 100) and push CI run `52110089131` (all 7 jobs success).
+  Details in `docs/TEST-EVIDENCE.md` T-050; repository hardening is **T-049**.
+- **Confirmed on exact `main` after PR #117 (T-048):**
+  `031aeab61e2a89ed2feb2dfdda6c7616ffe35437` with `UIUX Verify` run
+  `52104129238` and CI push run `52104102545` (both success; 21 unique
+  screenshots, zero overflow/runtime errors, add-to-cart desktop/mobile,
+  Lighthouse home desktop 100/100/100/100 and mobile 84/100/100/100). Details
+  in `docs/TEST-EVIDENCE.md` T-048.
+- **PASS (automated, temp WP 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 runtime in
+  T-048 with real `bamero` theme):** 21 unique screenshots, 21/21 routes
+  `themeBamero=true`, zero horizontal-overflow offenders at 1280px and 390px,
+  zero page/console/HTTP errors, real add-to-cart on desktop and mobile
+  reflected in Store API and cart/checkout, Lighthouse home desktop
+  100/100/100/100 and mobile 84/100/100/100. T-050 confirms the same workflow
+  remains green after the Vazir-only switch; its full textual Playwright log
+  was not re-read because GitHub log download timed out (artifact and job
+  success observed).
 - **Fixed UI defects:** desktop header overflow 1280–1439px, checkout hidden
   `address_2` width, result-count JSON corruption, footer phone accessible
   name, external map iframe, favicon 404 fallback, unused logo masters removed,

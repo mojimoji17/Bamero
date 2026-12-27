@@ -1,14 +1,15 @@
 # Bamero Theme — UI/UX Audit and Redesign Record
 
-Last updated: 2026-12-26
-Branch: `diag/screenshot-dom` (PR #117, `fix(theme): real-theme UI/UX audit
-fixes and live verification evidence`; tested head `9499df9`)
-Scope: `wp-content/themes/bamero` + the `UIUX Verify` workflow
-(`.github/workflows/uiux-verify.yml`) and its tests. No production deployment,
-database, payment or authentication change was made.
+Last updated: 2026-12-27
+Status: PR #117 squash-merged to `main` as `031aeab`
+(`fix(theme): real-theme UI/UX audit fixes and live verification evidence
+(#117)`); exact-main verification is recorded in `docs/TEST-EVIDENCE.md`
+**T-048** (UIUX run `52104129238`, CI push run `52104102545`), and the PR-head
+code run in **T-047** (UIUX run `51977394369`, CI run `51977399705`). No
+production deployment, database, payment or authentication change was made.
 
-Evidence companion: `docs/TEST-EVIDENCE.md` **T-047** (real-theme run
-`51977394369`), `docs/RELEASE-GATES.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
+Evidence companion: `docs/TEST-EVIDENCE.md` **T-048**, `docs/RELEASE-GATES.md`,
+`docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
 
@@ -100,8 +101,16 @@ Add-to-cart flow (real click on the product page's
 ## 4. Real-theme verification evidence
 
 - **Workflow run:** https://github.com/mojimoji17/Bamero/actions/runs/51977394369
-  (commit `9499df958cf63757d99d595f190109dbc5f6c557`).
-- **Artifacts:** `uiux-e2e-screenshots` (ID `17923476812`, 3,601,585 bytes,
+  (commit `9499df958cf63757d99d595f190109dbc5f6c557`, PR #117 head).
+  Post-merge exact-main run: https://github.com/mojimoji17/Bamero/actions/runs/52104129238
+  on `main` at `031aeab61e2a89ed2feb2dfdda6c7616ffe35437` (T-048) — same green
+  assertions (21 screenshots, zero overflow, zero runtime errors, add-to-cart
+  desktop/mobile, desktop Lighthouse 100/100/100/100, mobile 84/100/100/100;
+  mobile TBT 10ms, render-blocking ≈ 2,050ms; minor content-dependent values
+  such as checkout `mainLen` 3836 differ from T-047). Artifacts from that run:
+  `uiux-e2e-screenshots` (ID `17974445640`, 3,587,956 bytes) and
+  `uiux-e2e-lighthouse` (ID `17973029916`, 311,990 bytes).
+- **Artifacts (T-047):** `uiux-e2e-screenshots` (ID `17923476812`, 3,601,585 bytes,
   21 PNGs) and `uiux-e2e-lighthouse` (ID `17923147882`, 296,964 bytes; desktop
   + mobile JSON and logs). Artifacts are subject to GitHub retention; they are
   uploaded, not committed to the repository.
@@ -122,7 +131,8 @@ Add-to-cart flow (real click on the product page's
 - **CI on the same PR head:** run
   https://github.com/mojimoji17/Bamero/actions/runs/51977399705 — all 7 jobs
   green (PHP syntax, PHPCS, PHPStan L6, PHPUnit + coverage, JS storefront UX
-  tests, Zibal sandbox smoke, Composer dependency audit).
+  tests, Zibal sandbox smoke, Composer dependency audit). Post-merge CI on
+  `main` (`031aeab`): run `52104102545` succeeded.
 - **Local gates on `9499df9`:** PHPUnit `Tests: 425, Assertions: 5094,
   Skipped: 1` (documented skip in `CheckoutLockTest` when
   `MelipayamakProvider` is loaded); PHPCS exit 0; PHPStan `[OK] No errors`;

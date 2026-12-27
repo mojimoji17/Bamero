@@ -4,9 +4,10 @@
  *
  * The owner supplied `vazir-font-v16.1.0.zip` and asked for that typeface to
  * be loaded on the storefront. Earlier revisions declared `Vazirmatn` (a
- * later fork) and this suite guarded that family; the guards now target the
- * font that actually ships — `Vazir` — so the declaration and the asset stay
- * tied together and the licence travels with the redistributed files.
+ * later fork) or bundled a proprietary `IranSharp` subset whose licence file
+ * carried an unresolved placeholder code. `IranSharp` was removed for licence
+ * compliance, so the guards now target the only bundled family — `Vazir` —
+ * and keep the declaration, the assets and the shipped licence tied together.
  *
  * There is no staging WordPress runtime yet (UNKNOWN), so what can be proven
  * statically is proven here: the files exist, they are structurally intact,
@@ -32,9 +33,6 @@ final class ThemeFontBundleTest extends TestCase {
 
 	/** The only weights shipped in vazir-font-v16.1.0. */
 	private const VAZIR_WEIGHTS = array( '100', '300', '400', '500', '700' );
-
-	/** The weights shipped for IranSharp (Regular/Light/Bold). */
-	private const IRANSHARP_WEIGHTS = array( '300', '400', '700' );
 
 	private static string $root = '';
 
@@ -206,51 +204,33 @@ final class ThemeFontBundleTest extends TestCase {
 		$faces = self::font_faces();
 
 		$declared = array(
-			'Vazir'     => array(),
-			'IranSharp' => array(),
+			'Vazir' => array(),
 		);
 
 		foreach ( $faces as $face ) {
 			$family = (string) ( $face['fontFamily'] ?? '' );
-			$this->assertContains( $family, array( 'Vazir', 'IranSharp' ), 'Bundled faces must belong to Vazir or IranSharp.' );
+			$this->assertSame( 'Vazir', $family, 'The only bundled font family may be the licensed Vazir.' );
 			$this->assertSame( 'normal', $face['fontStyle'] ?? null, 'Persian type has no italic; all faces must be normal.' );
 			$this->assertSame( 'swap', $face['fontDisplay'] ?? null, 'Every face must use font-display: swap so Persian text paints immediately.' );
 
 			$weight = (string) ( $face['fontWeight'] ?? '' );
 
-			if ( 'Vazir' === $family ) {
-				$allowed = self::VAZIR_WEIGHTS;
-				$label   = 'vazir-font-v16.1.0';
-			} else {
-				$allowed = self::IRANSHARP_WEIGHTS;
-				$label   = 'IranSharp';
-			}
-
 			$this->assertContains(
 				$weight,
-				$allowed,
-				"Declared weight $weight is not shipped by $label; browsers would synthesize it."
+				self::VAZIR_WEIGHTS,
+				"Declared weight $weight is not shipped by vazir-font-v16.1.0; browsers would synthesize it."
 			);
-			$this->assertNotContains( $weight, $declared[ $family ], "Weight $weight is declared twice for $family." );
-			$declared[ $family ][] = $weight;
+			$this->assertNotContains( $weight, $declared['Vazir'], "Weight $weight is declared twice for Vazir." );
+			$declared['Vazir'][] = $weight;
 
-			if ( 'Vazir' === $family ) {
-				$expected_file = match ( $weight ) {
-					'100'   => 'file:./assets/fonts/Vazir-Thin.woff2',
-					'300'   => 'file:./assets/fonts/Vazir-Light.woff2',
-					'400'   => 'file:./assets/fonts/Vazir.woff2',
-					'500'   => 'file:./assets/fonts/Vazir-Medium.woff2',
-					'700'   => 'file:./assets/fonts/Vazir-Bold.woff2',
-					default => throw new \LogicException( "Unhandled Vazir weight: $weight" ),
-				};
-			} else {
-				$expected_file = match ( $weight ) {
-					'300'   => 'file:./assets/fonts/IranSharp-Light.woff2',
-					'400'   => 'file:./assets/fonts/IranSharp-Regular.woff2',
-					'700'   => 'file:./assets/fonts/IranSharp-Bold.woff2',
-					default => throw new \LogicException( "Unhandled IranSharp weight: $weight" ),
-				};
-			}
+			$expected_file = match ( $weight ) {
+				'100'   => 'file:./assets/fonts/Vazir-Thin.woff2',
+				'300'   => 'file:./assets/fonts/Vazir-Light.woff2',
+				'400'   => 'file:./assets/fonts/Vazir.woff2',
+				'500'   => 'file:./assets/fonts/Vazir-Medium.woff2',
+				'700'   => 'file:./assets/fonts/Vazir-Bold.woff2',
+				default => throw new \LogicException( "Unhandled Vazir weight: $weight" ),
+			};
 
 			$this->assertSame(
 				array( $expected_file ),
@@ -261,9 +241,6 @@ final class ThemeFontBundleTest extends TestCase {
 
 		sort( $declared['Vazir'] );
 		$this->assertSame( self::VAZIR_WEIGHTS, $declared['Vazir'], 'All five Vazir weights must be declared.' );
-
-		sort( $declared['IranSharp'] );
-		$this->assertSame( self::IRANSHARP_WEIGHTS, $declared['IranSharp'], 'All three IranSharp weights must be declared.' );
 	}
 
 	/**
@@ -297,6 +274,33 @@ final class ThemeFontBundleTest extends TestCase {
 			$text,
 			'Vazir-LICENSE.txt must retain the Bitstream Vera notice.'
 		);
+	}
+
+	/**
+	 * The removed IranSharp font shipped a proprietary licence text with the
+	 * code still written as `(.....)`. Redistributing fonts under an unresolved
+	 * licence placeholder is a compliance defect, so no font licence file may
+	 * carry that placeholder and no IranSharp asset may return silently.
+	 */
+	public function test_font_assets_do_not_reintroduce_placeholder_licence(): void {
+		$iran_sharp = glob( self::path( self::FONT_DIR . '/IranSharp*' ) );
+		$this->assertSame( array(), $iran_sharp, 'IranSharp was removed for its unresolved licence placeholder; do not re-add it.' );
+
+		$font_files = glob( self::path( self::FONT_DIR . '/*' ) );
+		$this->assertIsArray( $font_files, 'Font directory could not be listed.' );
+
+		foreach ( $font_files as $file ) {
+			if ( ! preg_match( '/(license|licence)/i', basename( $file ) ) ) {
+				continue;
+			}
+
+			$text = (string) file_get_contents( $file );
+			$this->assertDoesNotMatchRegularExpression(
+				'/\(\.{3,}\)/',
+				$text,
+				basename( $file ) . ' still contains a placeholder licence code.'
+			);
+		}
 	}
 
 	/**

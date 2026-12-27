@@ -45,7 +45,7 @@ The inspected Git tree contains 132 entries and the following storefront templat
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; now IranSharp subset primary with Vazir fallback — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests but is not deployed; live provider/staging verification remains `UNKNOWN`.
+The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; 2026-12-26 IranSharp subset primary with Vazir fallback; 2026-12-27 IranSharp removed, Vazir is the sole licensed family — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests but is not deployed; live provider/staging verification remains `UNKNOWN`.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 
@@ -92,12 +92,12 @@ The following are not to be silently changed because they touch owner decisions,
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |
 | Reverse proxy/CDN | Trusted proxy topology is unknown | Document the actual proxy chain and trusted proxy IPs before using forwarded client IP headers | UNKNOWN |
-| Main branch protections (H-03) | 2026-12-14: repository documentation said required checks/reviews were not configured; direct API inspection was denied then. **Superseded 2026-12-26 — see §9:** API inspection now confirms the 6 required checks, strict enforcement, linear history and conversation resolution; required approving reviews is still 0 | Owner decision needed for required approving reviews and remaining repo settings listed in §9 | PARTIAL — OWNER ACTION |
+| Main branch protections (H-03) | 2026-12-27 API inspection confirms all 7 required contexts (including `JavaScript storefront UX tests (node --test)`), strict enforcement, linear history, conversation resolution, admins enforced, force-push/deletion blocked; squash is the only merge method and merged branches are deleted. Required approving reviews is 0 at the time of PR #119; the final checklist step sets 1 after the hardening PRs merge | Apply required approving reviews = 1 after the hardening PRs merge; from then on a second reviewer is required because GitHub forbids self-approval. Owner must also decide on Secret Protection plan features below | PARTIAL — FINAL STEP PENDING |
 | Historical review bypass (H-04) | Release record documents a payment-code merge through a differently titled PR with zero reviews | Preserve the incident record; enforce review rules going forward. Historical commits cannot be retroactively made reviewed | HISTORICAL / PROCESS |
 | Deployment hardening | `DISALLOW_FILE_EDIT`, PHP execution blocking in uploads, verified backup/restore, Zibal merchant IP restriction are not verifiable from repository source | Verify in the real host/runtime with evidence and restore drill | UNKNOWN |
 | Staging integration | No verified staging WordPress + WooCommerce runtime is available for this audit | Provision a controlled environment with representative plugins, HPOS and Checkout Blocks | BLOCKS runtime acceptance |
 | Security automation | Current CI includes PHPCS, PHPStan and Composer audit; no dedicated CodeQL/SAST or authenticated DAST workflow was found in the inspected workflow tree | Add a scanner only after workflow permissions, supported PHP analysis, alert triage, and false-positive handling are defined | OPEN |
-| Secrets / supply chain | Composer audit is present; no claim is made that repository secret scanning or all GitHub repository security settings are enabled | Verify GitHub secret scanning/push protection and Dependabot alert settings at repository level | UNKNOWN |
+| Secrets / supply chain | 2026-12-27: Dependabot security updates enabled and vulnerability-alerts endpoint returns HTTP 204 (Dependabot alerts API 200); secret scanning and push protection enabled. Generic non-provider patterns and validity checks remain disabled: REST PATCH returns 200 without changing state, scan-history returns 404 "Advanced Security is disabled", and the repository settings page exposes no controls for them | Enable generic patterns and validity checks on a GitHub plan/UI that offers Secret Protection, or record a compensating owner decision; verify future API state | PARTIAL — OWNER ACTION |
 
 ## 6. Accessibility and UI/UX verification still required
 
@@ -150,12 +150,15 @@ performance remain **UNKNOWN**.
 
 ### 9.1 Corrections to statements above
 
-- **Font (§2):** the theme no longer bundles a Vazirmatn variable font.
-  **IranSharp** is the primary family (3 locally bundled woff2 weights:
-  Light/Regular/Bold; each subset to 563 glyphs, 558 required glyphs verified
-  present by `tools/verify-iransharp-subset.py`) and **Vazir** (5 weights)
-  remains as fallback in `theme.json`. `IranSharp-FontLicense.txt` still carries
-  a placeholder license code — an owner action, not hidden.
+- **Font (§2, superseded 2026-12-27):** the 2026-12-26 note above recorded
+  **IranSharp** as primary with **Vazir** as fallback. IranSharp was removed
+  because its `IranSharp-FontLicense.txt` still carried a placeholder licence
+  code (not a compliant redistribution basis). The theme now bundles **Vazir
+  only** (five woff2 weights: 100/300/400/500/700, `Vazir-LICENSE.txt` ships
+  beside them); `style.css` and `theme.json` request the Vazir stack, and
+  `tests/Unit/ThemeFontBundleTest.php` + `ThemeDesignSystemTest.php` guard the
+  face map, structural woff2 integrity, licence text and absence of a
+  placeholder or non-Vazir family.
 - **SEO (§8):** project-owned SEO exists in `wp-content/themes/bamero/functions.php`
   (`bamero_seo_head`, `bamero_meta_description`; meta description, Open Graph,
   JSON-LD encoded with `wp_json_encode` / escaped at output). Live production
@@ -164,22 +167,33 @@ performance remain **UNKNOWN**.
   (`header.html`, `footer.html`), 3 patterns (`404.php`, `no-results.php`,
   `no-search-results.php`), `style.css` 5,021 lines, `functions.php` 750 lines,
   18 POT strings. The "132 entries" count was the 2026-12-14 baseline.
-- **Branch protection H-03 (§5):** GitHub API inspection on 2026-12-26 confirms
-  `main` requires the 6 exact contexts `PHP syntax (php -l)`,
+- **Branch protection H-03 (§5), updated 2026-12-27:** GitHub API inspection
+  confirms `main` requires all **7** contexts (`PHP syntax (php -l)`,
   `PHP_CodeSniffer (WordPress security sniffs)`, `PHPStan (level 6)`,
-  `PHPUnit (unit + coverage)`, `Zibal sandbox smoke (request -> verify -> inquiry)`
-  and `Composer dependency audit (composer audit)`, with `enforce_admins: true`,
-  strict required status checks, linear history, conversation resolution, and
-  force-push / deletion disabled. **Remaining owner decisions:** required
-  approving reviews
-  is `0`; `allow_merge_commit` and `allow_rebase_merge` are true (squash is not
-  the only allowed method); `delete_branch_on_merge` is false; Dependabot
-  security updates are disabled; secret scanning and push protection are
-  enabled but non-provider patterns and validity checks are disabled;
-  vulnerability-alerts API returned 404 (status UNKNOWN).
-- **Repository exposure:** the public `README.md` includes the production IP/URL
-  and the WordPress admin username. This was reported, not edited, because it
-  is an owner decision.
+  `PHPUnit (unit + coverage)`, `Zibal sandbox smoke (request -> verify -> inquiry)`,
+  `Composer dependency audit (composer audit)` and
+  `JavaScript storefront UX tests (node --test)`), with `enforce_admins: true`,
+  strict required checks, linear history, conversation resolution, and
+  force-push / deletion disabled. Repository settings now allow squash merges
+  only (`allow_squash_merge=true`, `allow_merge_commit=false`,
+  `allow_rebase_merge=false`) and `delete_branch_on_merge=true`. Dependabot
+  security updates are enabled, `vulnerability-alerts` returns HTTP 204, and
+  secret scanning plus push protection remain enabled. **Still pending at PR
+  #119 time:** required approving reviews is `0`; the final checklist step
+  sets it to `1` after the hardening PRs merge (then GitHub forbids
+  self-approval, so a second reviewer is required). **Blocked/owner action:**
+  `secret_scanning_non_provider_patterns` and
+  `secret_scanning_validity_checks` remain `disabled` — REST PATCH accepts the
+  request with 200 but does not change either value, scan-history returns 404
+  "Advanced Security is disabled on this repository", and the repository
+  settings UI exposes only secret scanning and push protection (no generic
+  patterns/validity controls), consistent with GitHub Secret Protection plan
+  gating. Enabling them needs an eligible paid plan or owner-approved
+  compensating decision.
+- **Repository exposure (resolved in PR #119):** the public `README.md` no
+  longer contains the production IP/URL, deploy commit/date, server details or
+  WordPress admin username. It points to `<your-site-url>` in
+  `docs/RUNBOOK.md` §3; server access remains recorded on the server only.
 
 ### 9.2 Security-relevant changes in PR #117
 
@@ -217,6 +231,9 @@ performance remain **UNKNOWN**.
   manual keyboard/screen-reader/touch/zoom and full viewport matrix; checkout
   with a payment method, order confirmation, real Zibal and Melipayamak/OTP
   flows; production/staging hosting and SEO output; real catalogue unit-price /
-  coverage data; `IranSharp-FontLicense.txt` placeholder; open repository
-  settings and README exposure above. Automated Lighthouse 100 accessibility is
-  not a WCAG 2.2 AA certification. No production deployment occurred.
+  coverage data. Repository hardening is tracked above: generic secret-scanning
+  patterns and validity checks remain disabled without an eligible Secret
+  Protection plan; required approving reviews = 1 is applied after the
+  hardening PRs merge (see the 2026-12-27 addendum in §9). Automated Lighthouse
+  100 accessibility is not a WCAG 2.2 AA certification. No production
+  deployment occurred.

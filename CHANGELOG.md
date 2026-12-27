@@ -18,6 +18,25 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Security
 
+- **PR #119 — repository security/licensing hardening and README exposure
+  removed.** `README.md` no longer publishes the production IP/URL, server
+  stack/commit/date or WordPress admin username; it points to
+  `<your-site-url>` in `docs/RUNBOOK.md` §3 instead. Repository settings were
+  hardened via the GitHub API: vulnerability alerts now return HTTP 204 (the
+  Dependabot alerts endpoint returns 200), Dependabot security updates and
+  secret scanning/push protection are enabled, `main` allows squash merges
+  only (`allow_merge_commit=false`, `allow_rebase_merge=false`),
+  `delete_branch_on_merge=true`, and branch protection requires all seven CI
+  contexts including `JavaScript storefront UX tests (node --test)` with
+  strict checks, linear history, conversation resolution, admins enforced and
+  force-push/deletion blocked. The proprietary IranSharp font and its
+  placeholder licence were removed; the only bundled family is licensed
+  Vazir with `Vazir-LICENSE.txt`, and automated guards reject non-Vazir faces
+  and placeholder licence text. Generic non-provider secret-scanning patterns
+  and validity checks could not be enabled (API PATCH returns 200 without
+  changing state; settings UI shows no controls; owner/plan action remains).
+  Required approving reviews is still 0 at PR time and is set to 1 after the
+  hardening PRs merge. Evidence: T-049.
 - **M-02, sanitization half — `merchant` option sanitised (PR #19).**
   The constructor read it with `trim()` alone; it now passes
   `sanitize_text_field()`, as `AGENTS.md` §7 requires of every input. It is
@@ -280,6 +299,18 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #119 — Vazir is the sole bundled Persian font after the IranSharp
+  removal, and repository hygiene docs match the hardened GitHub settings.**
+  `theme.json` drops the IranSharp family preset and body typography now
+  references `var(--wp--preset--font-family--system-rtl)`; `style.css` requests
+  `Vazir, Tahoma, system-ui, -apple-system, sans-serif`. Font guards in
+  `ThemeFontBundleTest` and `ThemeDesignSystemTest` enforce the single Vazir
+  family, all five real weights, structural woff2/HTML integrity, the shipped
+  Vazir licence text, and absence of any placeholder licence or IranSharp
+  asset. `docs/RUNBOOK.md`, `docs/UIUX-AUDIT.md`,
+  `docs/STANDARDS-AND-COVERAGE-AUDIT.md`, `SECURITY.md` and
+  `docs/RELEASE-GATES.md` updated with the hardening evidence and remaining
+  owner actions. No production, payment, auth, database or deployment change.
 - **PR #118 — exact-main UI/UX verification recorded as T-048 after PR #117
   merged.** Docs-only follow-up: post-merge manual `UIUX Verify` run
   `52104129238` on `main` at `031aeab` passed with 21 unique screenshots, zero
@@ -583,6 +614,13 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Removed
 
+- **PR #119 — removed the proprietary IranSharp font bundle and its tooling
+  because `IranSharp-FontLicense.txt` carried an unresolved licence placeholder
+  `(.....)`.** Deleted `IranSharp-Light/Regular/Bold.woff2`,
+  `IranSharp-FontLicense.txt`, `tools/subset-iransharp.sh` and
+  `tools/verify-iransharp-subset.py`; redistributing the font had no valid
+  licence basis, while the bundled Vazir family ships its complete
+  `Vazir-LICENSE.txt`.
 - **C-07 — replaced ad-hoc commands with composer scripts** `lint`, `analyse`,
   `test`, `check` (PR #4).
 - **L-07 — duplicated, permissive test doubles** consolidated (PR #4).

@@ -315,6 +315,12 @@ final class ThemeDesignSystemTest extends TestCase {
 		// loaded, replacing the previously bundled Vazirmatn fork. The stack
 		// must name the family that the bundled @font-face actually registers.
 		$this->assertStringStartsWith( 'Vazir,', $stack, 'The Persian storefront font stack must start with the owner-supplied bundled Vazir.' );
+		$this->assertCount( 1, $families, 'Only the licensed Vazir family may be bundled; the IranSharp font had an unresolved licence placeholder.' );
+		$this->assertStringContainsString(
+			'font-family: Vazir, Tahoma, system-ui, -apple-system, sans-serif;',
+			(string) file_get_contents( self::path( self::THEME . '/style.css' ) ),
+			'style.css must request the same licensed Vazir stack as theme.json.'
+		);
 	}
 
 	/**
@@ -341,6 +347,11 @@ final class ThemeDesignSystemTest extends TestCase {
 			'Vazirmatn',
 			$css,
 			'style.css must not keep the replaced Vazirmatn family in its font stacks.'
+		);
+		$this->assertStringNotContainsString(
+			'IranSharp',
+			$css,
+			'style.css must not keep the removed IranSharp family (placeholder licence) in its font stacks.'
 		);
 	}
 

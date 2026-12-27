@@ -2,19 +2,9 @@
 
 Production e-commerce store. WordPress + WooCommerce + HPOS.
 
-## Live Deployment
+## Deployment
 
-| Item | Detail |
-|---|---|
-| URL | http://176.97.218.185 |
-| Server | Debian 13 · Nginx · PHP 8.4 · MariaDB 11.8 |
-| Commit | `339b584` (main) |
-| Deployed | 2026-12-16 |
-
-SSH access and deploy commands are recorded on the server.
-See `docs/RUNBOOK.md` §3 for the deploy procedure.
-
-WordPress admin panel at the URL above (user: `bamero_admin`).
+This repository does not publish production host addresses, admin usernames or credentials. Replace `<your-site-url>` in `docs/RUNBOOK.md` §3 with the real site address when following the deployment procedure; SSH access, admin accounts and deploy commands are recorded on the server, not in this repository.
 
 CI: 7 GitHub Actions jobs — lint, phpcs, phpstan(L6), phpunit,
 js-ux-tests, zibal-smoke, composer-audit — [all green on main](https://github.com/mojimoji17/Bamero/actions).

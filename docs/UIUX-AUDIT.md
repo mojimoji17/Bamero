@@ -25,12 +25,19 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-048**, `docs/RELEASE-GATES.md`,
   - JS: `assets/js/bamero-commerce-ux.js` (storefront UX).
   - Translation: `languages/bamero.pot` (**18 strings** after the empty-state
     enrichment; regenerated with `php bin/make-pot.php`).
-- **Fonts:** **IranSharp** is the primary family, bundled locally in 3 weights
-  (300/400/700). Each weight was subset with `tools/subset-iransharp.sh` to 563
-  glyphs and `python3 tools/verify-iransharp-subset.py` reports PASS for all
-  three (563 glyphs, 558 required, `missing=0`). Five locally bundled **Vazir**
-  weights (100/300/400/500/700) remain as fallback. An async preload of
-  Vazir-Bold was reverted earlier (PR #96) because it produced CLS 0.118.
+- **Fonts:** only the licensed **Vazir** family is bundled — five locally
+  shipped woff2 weights (100/300/400/500/700) with `Vazir-LICENSE.txt` beside
+  them. `style.css` requests `Vazir, Tahoma, system-ui, -apple-system,
+  sans-serif`, `theme.json` declares the same single family, and
+  `ThemeFontBundleTest` pins every shipped face to its file. The proprietary
+  **IranSharp** subset (3 weights) was removed on 2026-12-27 together with
+  `IranSharp-FontLicense.txt` (its placeholder licence code `(.....)` made
+  redistribution non-compliant) and its `tools/subset-iransharp.sh` /
+  `tools/verify-iransharp-subset.py` helpers; a guard rejects any non-Vazir
+  face or placeholder licence text. Earlier screenshots (T-047/T-048) were
+  captured while IranSharp was primary; post-change evidence is recorded
+  separately in `docs/TEST-EVIDENCE.md`. An async preload of Vazir-Bold was
+  reverted earlier (PR #96) because it produced CLS 0.118.
 - **Design tokens:** centralized in `style.css` §1 (`:root` radii, borders,
   shadows, spacing, CTA gold, focus ring, easing, plus OKLCH mirror tokens and
   `color-mix(in oklch, …)` derivatives) and `theme.json` (8 color slugs, fluid
@@ -175,8 +182,8 @@ tooling before larger refactors.
   `php vendor/bin/phpcs -q`; `php vendor/bin/phpstan analyse --no-progress
   --memory-limit=1G`; `node --test tests/js/bamero-commerce-ux.test.mjs`;
   `git diff --check`.
-- POT: `php bin/make-pot.php`; font subset check:
-  `python3 tools/verify-iransharp-subset.py`.
+- POT: `php bin/make-pot.php`; font guard:
+  `php vendor/bin/phpunit --filter ThemeFontBundleTest`.
 
 ## 7. Known limitations, UNKNOWNs and owner actions
 
@@ -197,13 +204,20 @@ tooling before larger refactors.
 - **Production/staging host performance and SEO output are UNKNOWN:**
   measured only on the temp CI runtime; production hosting, caching, HTTP/TLS,
   redirects and live metadata need staging verification.
-- **Font license file:** `IranSharp-FontLicense.txt` still contains a
-  placeholder code; owner confirmed the font is usable without it, but the
-  shipped text should be resolved or annotated by the owner.
-- **Open repository/process items (owner):** branch protection allows 0
-  required approving reviews, merge commits/rebase merges are allowed and
-  delete-branch-on-merge is off, Dependabot security updates and some secret
-  scanning options are disabled, and the public README exposes the production
-  IP/URL and admin username — each needs an explicit owner decision before
-  changing.
+- **Font license:** resolved on 2026-12-27 by removing the proprietary
+  IranSharp font, its placeholder licence file and its tooling; the only
+  bundled family is Vazir with its `Vazir-LICENSE.txt` and automated guards.
+- **Repository/process hardening (2026-12-27):** the README production
+  IP/URL/admin username were removed; Dependabot security updates and
+  vulnerability alerts are enabled; `main` allows squash merges only, deletes
+  branches on merge, and requires all seven CI contexts with strict checks,
+  linear history, conversation resolution, admins enforced, and force-push /
+  deletion blocked. Required approving reviews is still 0 at the time of PR
+  #119; the checklist's final step sets it to 1 after the hardening PRs merge,
+  which then requires a second reviewer for every future merge. Secret
+  scanning and push protection are enabled; non-provider (generic) patterns
+  and validity checks remain disabled — the REST PATCH returns 200 without
+  changing state and the repository UI shows no controls for them, matching
+  GitHub's paid Secret Protection requirements. The owner must enable them on
+  an eligible plan/UI or record a compensating decision.
 - **CSS debt** described in §5 remains for a dedicated follow-up.

@@ -134,7 +134,13 @@ Do not mint retroactive backlog IDs (the `C-12` mistake).
 
 - **M-06** — Zibal `inquiry()` implemented and tested but never wired; no reconciliation. Owner approval required (`AGENTS.md` §5).
 - **M-07** — 30 s synchronous cURL timeout vs the checkout latency goal; product decision.
-- **H-03** — Required status checks verified configured on `main` (6 contexts, strict, via API 2026-12-14); required approving reviews still 0 (owner-only setting).
+- **H-03** — Required status checks verified configured on `main`: all 7
+  contexts including the JavaScript storefront UX tests, strict checks,
+  squash-only merge and delete-branch-on-merge (API 2026-12-27). Required
+  approving reviews is still 0 at PR #119 time; set to 1 after the hardening
+  PRs merge, after which a second reviewer is required (GitHub forbids
+  self-approval). Secret scanning non-provider patterns and validity checks
+  remain disabled by plan/UI and are an owner action.
 - **H-04** — Historical process gap (PR #3); no code action.
 - **L-11** — `Tested up to: 6.7` cannot be raised honestly without a staging runtime (`UNKNOWN`).
 - **L-12** — Parent `style.css` has no CSS (expected for a block theme; not a defect).

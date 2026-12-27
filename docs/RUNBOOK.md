@@ -42,13 +42,14 @@ repository does not hold.
   (ADR-002, `AGENTS.md` §2). Gateway id `bamero_zibal`; the customer return and the
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
-- **Theme:** block theme + RTL child theme (ADR-003), IranSharp subset bundled
-  locally (3 weights, 563 glyphs each, 558 required glyphs retained and verified
-  by `tools/verify-iransharp-subset.py`) as the primary font with the five
-  locally bundled Vazir weights as fallback. The `IranSharp-FontLicense.txt`
-  shipped next to the fonts still carries a placeholder license code; the owner
-  confirmed the font is usable without a code, and resolving that text remains
-  an owner action.
+- **Theme:** block theme + RTL child theme (ADR-003). One licensed Persian
+  family is bundled locally: **Vazir** (`vazir-font-v16.1.0`, five woff2 weights
+  100/300/400/500/700) with `assets/fonts/Vazir-LICENSE.txt` shipped beside the
+  files and `Vazir, Tahoma, system-ui, -apple-system, sans-serif` requested by
+  `style.css` and `theme.json`. The proprietary **IranSharp** subset and its
+  licence file carrying a placeholder code were removed on 2026-12-27 for
+  licence compliance; `ThemeFontBundleTest` fails if any non-Vazir face or
+  placeholder licence template returns.
 - **Customer authentication:** `bamero-auth` plugin (ADR-005), merged to main
   (PR #102, #103) but not deployed, using native WordPress auth/session APIs and
   Melipayamak SMS OTP; deterministic unit tests use stubs only. Live provider
@@ -160,12 +161,14 @@ CI runs those seven jobs on every push and every pull request:
 | `Zibal sandbox smoke (request → verify → inquiry)` | live sandbox contract, incl. "verify of an unpaid transaction must return 202" and "inquiry `result` is not payment status" |
 | `Composer dependency audit (composer audit)` | every package in `composer.lock` checked against Packagist's security advisories; `composer audit` exits 1 on a finding, so a known-vulnerable dependency fails the run |
 
-> **Do not deploy a commit whose CI run is red — or absent.** Six status checks
-> were required on `main` when verified via API on 2026-12-14 (backlog `H-03`);
-> the JavaScript storefront UX tests job was added later and runs on every push
-> and pull request, but becomes a merge requirement only if branch protection is
-> updated. Before that setting existed, one payment-security PR merged with
-> **zero checks attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
+> **Do not deploy a commit whose CI run is red — or absent.** All seven status
+> checks are required on `main` (verified via API on 2026-12-27, backlog
+> `H-03`), squash is the only allowed merge method, and merged branches are
+> deleted. Required approving reviews was still 0 at that verification; the
+> checklist's final step sets it to 1 after the hardening PRs merge, after
+> which an author cannot self-merge and needs a second reviewer. Before the
+> required checks existed, one payment-security PR
+> merged with **zero checks attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
 
 ---
 
@@ -354,8 +357,12 @@ These are recorded because each one has actually happened in this repository.
    `workflow_dispatch` run is fine for proving a SHA is green, but it reports
    nothing back to the PR, so the PR will show no checks.
 5. **Required checks are configured on `main` (`H-03`, verified via API
-   2026-12-14); required approving reviews are still 0.** A red required check
-   blocks the merge; review discipline still rests on `CONTRIBUTING.md`.
+   2026-12-27: all seven contexts including `JavaScript storefront UX tests
+   (node --test)`, strict checks, squash-only merge, delete branch on merge).
+   Required approving reviews is still 0 at the time of PR #119; the final
+   checklist step sets it to 1 after the hardening PRs merge.** A red required
+   check blocks the merge; once approvals = 1, an author needs another
+   reviewer and cannot self-merge.
 
 ---
 

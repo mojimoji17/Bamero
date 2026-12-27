@@ -280,6 +280,14 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   extended.
 
 ### Changed
+- **PR #118 — exact-main UI/UX verification recorded as T-048 after PR #117
+  merged.** Docs-only follow-up: post-merge manual `UIUX Verify` run
+  `52104129238` on `main` at `031aeab` passed with 21 unique screenshots, zero
+  overflow/runtime errors, add-to-cart on desktop and mobile, and Lighthouse
+  home desktop 100/100/100/100 and mobile 84/100/100/100; push CI run
+  `52104102545` succeeded. `docs/RUNBOOK.md` range and `docs/RELEASE-GATES.md`
+  pointer moved to T-048; `docs/UIUX-AUDIT.md` and
+  `docs/STANDARDS-AND-COVERAGE-AUDIT.md` updated with the merged status.
 - **PR #117 — real-theme UI/UX verification expanded to 21 unique screenshots
   and made reproducible in CI.** `.github/workflows/uiux-verify.yml` now drives
   a real WordPress 7.2 / WooCommerce 11.4.1 / PHP 8.2.37 temp runtime with the

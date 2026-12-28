@@ -1,6 +1,6 @@
 # Bamero Theme — UI/UX Audit and Redesign Record
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 Status: PR #117 squash-merged to `main` as `031aeab`
 (`fix(theme): real-theme UI/UX audit fixes and live verification evidence
 (#117)`); PR #119 merged as `c8c0bb6` removed the proprietary IranSharp font
@@ -27,7 +27,7 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
     `single-product`).
   - Parts: **2** (`header.html`, `footer.html`).
   - Patterns: **3** (`404.php`, `no-results.php`, `no-search-results.php`).
-  - Styles: exactly one project stylesheet, `wp-content/themes/bamero/style.css` (**5,021 lines**), plus `theme.json` v2 design tokens; the former inactive child theme and its stylesheet were removed with the ADR-003 amendment.
+  - Styles: exactly one project stylesheet, `wp-content/themes/bamero/style.css` (**5,070 lines**), plus `theme.json` v2 design tokens; the former inactive child theme and its stylesheet were removed with the ADR-003 amendment. Token contract: §8.
   - Logic: `functions.php` (**750 lines**), `inc/ThemeMetadata.php`.
   - JS: `assets/js/bamero-commerce-ux.js` (storefront UX).
   - Translation: `languages/bamero.pot` (**18 strings** after the empty-state
@@ -273,3 +273,72 @@ tooling before larger refactors.
   pages/products/product_cat sub-sitemaps. Verify Rank Math's rewrite/sitemap
   routing or add a canonical redirect; the core sitemap remains valid.
 - **CSS debt** described in §5 remains for a dedicated follow-up.
+
+## 8. Single CSS/design-system contract (2026-12-28)
+
+The project ships **one theme** (`bamero`) and **one project stylesheet**
+(`wp-content/themes/bamero/style.css`); there is no child theme (ADR-003,
+amended 2026-12-28). `theme.json` is the only source for global palette,
+fluid type scale, spacing presets and the licensed font faces; `style.css`
+consumes those presets and its own semantic tokens.
+
+### 8.1 Token layers
+
+| Layer | Tokens | Source of truth | Use |
+|---|---|---|---|
+| Global presets | `--wp--preset--color--{base,surface,contrast,primary,secondary,accent,success,error}`, `--wp--preset--font-size--*`, `--wp--preset--spacing--*`, `--wp--preset--font-family--system-rtl` | `theme.json` (v2) | Palette, fluid type, spacing, Vazir family |
+| Semantic shell | `--bamero-radius-*`, `--bamero-border*`, `--bamero-shadow-*`, `--bamero-focus-ring`, `--bamero-transition-*`, `--bamero-ease-out`, `--bamero-gutter`, `--bamero-header-height` | single top-level `:root` in `style.css` | Cards, controls, focus, motion |
+| Commerce | `--bamero-cta`, `--bamero-cta-hover`, `--bamero-cta-active`, `--bamero-shadow-cta`, `--bamero-gold-ink`, `--bamero-gold-ornament` | single top-level `:root` in `style.css` | Gold CTA fill (`#C9A227`, 6.15:1 with charcoal), dark gold ink for light-surface text (`#8A5A00`, 5.93:1 on white), decorative ornament only |
+| Surfaces | `--bamero-surface-warm`, `--bamero-surface-warm-strong`, `--bamero-surface-neutral`, `--bamero-card-border` | single top-level `:root` in `style.css` | Card stages and warm/neutral gradient stops |
+| Illustrative only | `--bamero-swatch-1` … `--bamero-swatch-8` | single top-level `:root` in `style.css` | Decorative `.bamero-swatch-grid` paint chips; never UI text, links, controls or status |
+
+Rules enforced by `tests/Unit/ThemeDesignSystemTest.php`:
+
+- every hex colour literal in `style.css` must be inside the single top-level
+  `:root` block (comments stripped); rules reference tokens with `var()`;
+- no hex fallback inside `var(--token, #hex)` and no `var(--bamero-*)`
+  reference to an undefined token;
+- templates, parts and patterns carry **no** `style=` inline attributes and no
+  block-attribute `style` objects (the only allowed object is WooCommerce's
+  product-image `"style":{"dimensions":{"aspectRatio":"1"}}`, which renders a
+  wrapper class, not an inline style);
+- the 24%/76% shop columns, 54% product-gallery column, spacing presets on the
+  404/single templates and the eight inline swatch colours were replaced by
+  classes and tokens (`.bamero-shop-layout`, `.bamero-pdp`, `.bamero-page-spacing`,
+  `.bamero-post-terms`, `.bamero-post-navigation`, `.bamero-swatch-grid
+  span:nth-child(n)`).
+
+### 8.2 Dec-2026 baseline referenced
+
+- **WCAG 2.2 AA** (W3C): all 2.2 new success criteria are part of the target,
+  including 2.4.11 Focus Not Obscured, 2.5.7 Dragging Movements, 2.5.8 Target
+  Size (Minimum), 3.3.7 Redundant Entry and 3.3.8 Accessible Authentication;
+  text pairs stay ≥ 4.5:1, control boundaries ≥ 3:1, focus outline uses
+  primary `#245B8A` (7.15:1 on white).
+  <https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/>
+- **Core Web Vitals** (web.dev): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 at the
+  75th percentile of field data; lab/Lighthouse numbers are diagnostics, not a
+  field pass. <https://web.dev/articles/vitals>
+- **Baseline 2026** (web.dev): target the Baseline 2026 browser set for modern
+  CSS (Grid, container queries, `:focus-visible`, logical properties,
+  `text-wrap: balance/pretty`, `color-mix()`); no IE/legacy-engine fallbacks.
+  <https://web.dev/baseline> and <https://web.dev/baseline/2026>
+- **Typography:** Vazir v16.1.0 (licensed, bundled, five static weights
+  100/300/400/500/700) remains the single family until the owner decides on
+  the proposed Vazirmatn migration (D4, still open). Vazirmatn reference:
+  <https://github.com/rastikerdar/vazirmatn>
+- **Marketplace benchmarks:** Torob <https://torob.com/> and Basalam
+  <https://basalam.com/> were inspected for RTL/A11y conventions only; no
+  paint/coating specialist benchmark could be fetched (search unavailable), so
+  specialist competitor claims remain UNKNOWN.
+
+### 8.3 Still open CSS debt
+
+This pass removed raw hex colours outside the token block, undefined-token
+fallbacks, duplicate `:root` palette blocks, one exact duplicate hover rule and
+all inline markup styles. It deliberately did **not** rewrite the full cascade
+(duplicate selector blocks across the 0.7/0.8 layers, 23 `@media` blocks,
+`!important` count, rgba literals and the appended layer order): that requires
+the owner-approved visual baseline and pixel/screenshot comparison first
+(§7). Until then the stylesheet stays one file with one token source rather
+than a speculative rewrite.

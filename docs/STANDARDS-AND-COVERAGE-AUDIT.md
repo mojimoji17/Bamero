@@ -45,7 +45,7 @@ The inspected Git tree contains 132 entries and the following storefront templat
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; 2026-12-26 IranSharp subset primary with Vazir fallback; 2026-12-27 IranSharp removed, Vazir is the sole licensed family — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests but is not deployed; live provider/staging verification remains `UNKNOWN`.
+The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; 2026-12-26 IranSharp subset primary with Vazir fallback; 2026-12-27 IranSharp removed, Vazir is the sole licensed family — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests and is active on production, but OTP delivery is unverified because no Melipayamak sender/credentials are configured; live provider/staging verification remains `UNKNOWN`.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 
@@ -87,14 +87,14 @@ The following are not to be silently changed because they touch owner decisions,
 
 | ID / area | Current evidence | Required action | Status |
 |---|---|---|---|
-| ADR-005 authentication | SMS-only through Melipayamak is approved; `bamero-auth` is merged to main (PR #102, #103) with deterministic stub-based tests but is not deployed | Verify the phone OTP flow on a staging WordPress/WooCommerce runtime. Provider account, sender/pattern, credentials, browser/device checks and owner UAT are still needed | PENDING STAGING / OWNER APPROVAL |
+| ADR-005 authentication | SMS-only through Melipayamak is approved; `bamero-auth` is merged to main (PR #102, #103) with deterministic stub-based tests and is active on production. No Melipayamak sender/credentials are configured, so OTP delivery is unverified | Verify the phone OTP flow on a staging WordPress/WooCommerce runtime. Provider account, sender/pattern, credentials, browser/device checks and owner UAT are still needed | DEPLOYED / OTP UNVERIFIED — OWNER ACTION |
 | M-06 payment reconciliation | Inquiry code exists but no scheduled reconciliation job is wired | Requires an approved payment-state transition policy, duplicate/concurrency handling, HPOS runtime tests, operational alerting, and owner approval because it changes payment/order behavior | BLOCKED: owner approval |
 | M-07 payment latency | cURL timeout is 30 seconds; checkout P95 target is below 3 seconds but not instrumented | Measure real staging latency first; decide timeout/retry/async strategy with Zibal behavior and customer messaging. Do not arbitrarily lower timeout or retry payment requests | OPEN: measurement/product decision |
 | Callback rate limiter | WordPress transient counter is approximate under concurrency | If exact enforcement is required, design an atomic shared-store limiter compatible with the deployment cache/database; test parallel requests. Do not trust arbitrary X-Forwarded-For values | OPEN: infrastructure/runtime decision |
 | Reverse proxy/CDN | Trusted proxy topology is unknown | Document the actual proxy chain and trusted proxy IPs before using forwarded client IP headers | UNKNOWN |
-| Main branch protections (H-03) | 2026-12-27 API inspection confirms all 7 required contexts (including `JavaScript storefront UX tests (node --test)`), strict enforcement, linear history, conversation resolution, admins enforced, force-push/deletion blocked; squash is the only merge method and merged branches are deleted. Required approving reviews is 0 before the final checklist step after PR #120 | Apply required approving reviews = 1 after the hardening PRs merge; from then on a second reviewer is required because GitHub forbids self-approval. Owner must also decide on Secret Protection plan features below | PARTIAL — FINAL STEP PENDING |
+| Main branch protections (H-03) | 2026-12-27 API inspection confirms all 7 required contexts (including `JavaScript storefront UX tests (node --test)`), strict enforcement, linear history, conversation resolution, admins enforced, force-push/deletion blocked; squash is the only merge method and merged branches are deleted. Required approving reviews = 1 is now applied (`dismiss_stale_reviews: true`, `enforce_admins: true`) | Because the sole collaborator is `mojimoji17` and GitHub forbids self-approval, further PRs by the current account need owner/second-reviewer approval; the gate is not weakened. Owner must also decide on Secret Protection plan features below | APPLIED — SOLO-ACCOUNT MERGE LOCK |
 | Historical review bypass (H-04) | Release record documents a payment-code merge through a differently titled PR with zero reviews | Preserve the incident record; enforce review rules going forward. Historical commits cannot be retroactively made reviewed | HISTORICAL / PROCESS |
-| Deployment hardening | `DISALLOW_FILE_EDIT`, PHP execution blocking in uploads, verified backup/restore, Zibal merchant IP restriction are not verifiable from repository source | Verify in the real host/runtime with evidence and restore drill | UNKNOWN |
+| Deployment hardening | `DISALLOW_FILE_EDIT=true`, uploads PHP execution blocked by nginx, valid TLS/HSTS/HTTP2 and live 200s were verified on the production host (T-051). Backup→restore drill and Zibal merchant IP restriction are still unverified | Verify the restore drill and Zibal IP restriction; re-run after infrastructure changes | PARTIAL — RUNTIME HARDENING VERIFIED, DRILL/PENDING |
 | Staging integration | No verified staging WordPress + WooCommerce runtime is available for this audit | Provision a controlled environment with representative plugins, HPOS and Checkout Blocks | BLOCKS runtime acceptance |
 | Security automation | Current CI includes PHPCS, PHPStan and Composer audit; no dedicated CodeQL/SAST or authenticated DAST workflow was found in the inspected workflow tree | Add a scanner only after workflow permissions, supported PHP analysis, alert triage, and false-positive handling are defined | OPEN |
 | Secrets / supply chain | 2026-12-27: Dependabot security updates enabled and vulnerability-alerts endpoint returns HTTP 204 (Dependabot alerts API 200); secret scanning and push protection enabled. Generic non-provider patterns and validity checks remain disabled: REST PATCH returns 200 without changing state, scan-history returns 404 "Advanced Security is disabled", and the repository settings page exposes no controls for them | Enable generic patterns and validity checks on a GitHub plan/UI that offers Secret Protection, or record a compensating owner decision; verify future API state | PARTIAL — OWNER ACTION |
@@ -145,8 +145,11 @@ Every new check must fail on a real violation. Do not weaken existing tests or a
 
 Scope: repository source, CI configuration, `docs/TEST-EVIDENCE.md` T-047 and
 the `UIUX Verify` run `51977394369` on PR #117 head `9499df9`. No production
-access, credentials or host setting was touched; production security and
-performance remain **UNKNOWN**.
+access, credentials or host setting was touched during this
+2026-12-26 addendum; at that time production security and performance remained
+**UNKNOWN**. T-051 (2026-12-27) later deployed exact `main` `75fe0a8` and
+verified live storefront/runtime/security basics; OTP, payment, backup/restore
+and full SEO/tuning remain open as recorded below.
 
 ### 9.1 Corrections to statements above
 
@@ -178,10 +181,10 @@ performance remain **UNKNOWN**.
   only (`allow_squash_merge=true`, `allow_merge_commit=false`,
   `allow_rebase_merge=false`) and `delete_branch_on_merge=true`. Dependabot
   security updates are enabled, `vulnerability-alerts` returns HTTP 204, and
-  secret scanning plus push protection remain enabled. **Still pending before
-  the final checklist step after PR #120:** required approving reviews is
-  `0`; the final step sets it to `1` after the hardening PRs merge (then
-  GitHub forbids self-approval, so a second reviewer is required). **Blocked/owner action:**
+  secret scanning plus push protection remain enabled. Required approving reviews
+  is `1` (applied 2026-12-27); because the sole collaborator is `mojimoji17`
+  and GitHub forbids self-approval, further PRs by the current account need
+  owner/second-reviewer approval. **Blocked/owner action:**
   `secret_scanning_non_provider_patterns` and
   `secret_scanning_validity_checks` remain `disabled` — REST PATCH accepts the
   request with 200 but does not change either value, scan-history returns 404
@@ -211,7 +214,7 @@ performance remain **UNKNOWN**.
   callback rate-limiter approximation, reverse-proxy trust, deployment
   hardening, DAST/SAST) are unchanged and remain open/UNKNOWN as listed in §5.
 
-### 9.3 UI/UX real-theme verification status (T-047, confirmed on main in T-048 and T-050)
+### 9.3 UI/UX real-theme verification status (T-047, confirmed on main in T-048/T-050, and deployed in T-051)
 
 - **Confirmed on exact `main` after PR #119 switched fonts (T-050):**
   `c8c0bb6b67e93e81b64c3e70a7d5d3f2a40aeff1` with `UIUX Verify` run
@@ -219,6 +222,22 @@ performance remain **UNKNOWN**.
   1280px/390px; Lighthouse desktop 100/100/100/100 and mobile 84/100/100/100,
   Agentic Browsing 100) and push CI run `52110089131` (all 7 jobs success).
   Details in `docs/TEST-EVIDENCE.md` T-050; repository hardening is **T-049**.
+- **Deployed to production and live-verified (T-051):** exact `main` `75fe0a8`
+  was deployed to `/var/www/bamero` with theme/plugin hashes matching the repo,
+  PHP 8.4 FPM reloaded, and live checks returned HTTP 200 for `/`, `/shop/`,
+  `/cart/`, `/my-account/`, `/product-category/paint-coating/`,
+  `/selection-guide/`, `/about-bamero/`; `/checkout/` redirected to `/cart/`
+  with an empty cart. A Chromium matrix at 320/390/768/1280/1920px recorded
+  zero console errors/page exceptions, zero document-level horizontal overflow,
+  lazy images loading after scroll, Vazir fonts loaded, and one serious axe
+  `aria-hidden-focus` violation on `.wc-block-mini-cart__drawer` (empty cart).
+  Cart add/remove via the Store API left order count at 0; checkout with an
+  item was rendered but not submitted. `/wp-sitemap.xml` returned 200 with
+  pages/products/product_cat sub-sitemaps, while `/sitemap_index.xml` returned
+  404 despite Rank Math's sitemap module being on. `/shop/` repeated at ~5.1s
+  after a ~15.3s first load; `/home` ~2.5–4.7s. Cold CDP metrics for `/` at
+  320px: TTFB 29ms, LCP 744ms, load 853ms, 286KB. No production Lighthouse
+  run (not installed), no order/payment/SMS, and no backup/restore drill.
 - **Confirmed on exact `main` after PR #117 (T-048):**
   `031aeab61e2a89ed2feb2dfdda6c7616ffe35437` with `UIUX Verify` run
   `52104129238` and CI push run `52104102545` (both success; 21 unique
@@ -239,12 +258,16 @@ performance remain **UNKNOWN**.
   name, external map iframe, favicon 404 fallback, unused logo masters removed,
   empty-state patterns enriched (thresholds unchanged).
 - **UNKNOWN / owner actions:** human visual inspection of the 21 screenshots;
-  manual keyboard/screen-reader/touch/zoom and full viewport matrix; checkout
-  with a payment method, order confirmation, real Zibal and Melipayamak/OTP
-  flows; production/staging hosting and SEO output; real catalogue unit-price /
-  coverage data. Repository hardening is tracked above: generic secret-scanning
-  patterns and validity checks remain disabled without an eligible Secret
-  Protection plan; required approving reviews = 1 is applied after the
-  hardening PRs merge (see the 2026-12-27 addendum in §9). Automated Lighthouse
-  100 accessibility is not a WCAG 2.2 AA certification. No production
-  deployment occurred.
+  manual keyboard/screen-reader/touch/200% zoom and assistive-tech checks;
+  checkout with a payment method, order confirmation, real Zibal and
+  Melipayamak/OTP flows; backup/restore drill; production Lighthouse and full
+  caching/tuning; Search Console; real catalogue unit-price / coverage data;
+  the open `aria-hidden-focus` mini-cart finding and the `/sitemap_index.xml`
+  404 routing finding. Repository hardening is tracked above: generic
+  secret-scanning patterns and validity checks remain disabled without an
+  eligible Secret Protection plan; required approving reviews = 1 is applied
+  (see the 2026-12-27 addendum in §9), and the sole collaborator/owner must
+  review future PRs because GitHub forbids self-approval. Automated Lighthouse
+  100 accessibility is not a WCAG 2.2 AA certification. Production deployment
+  occurred on 2026-12-27 at `75fe0a8` with the T-051 evidence above; no order,
+  payment or SMS was placed, and the database was not changed.

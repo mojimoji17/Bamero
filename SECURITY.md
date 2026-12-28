@@ -1,10 +1,10 @@
 # Security Policy
 
-## Authentication: OWNER-APPROVED SMS-ONLY DECISION; CANDIDATE IMPLEMENTED, STAGING VERIFICATION PENDING
+## Authentication: OWNER-APPROVED SMS-ONLY DECISION; CANDIDATE IMPLEMENTED, PRODUCTION DEPLOYED, OTP VERIFICATION PENDING
 
 **Decision:** Customer authentication uses only one-time passwords delivered by **Melipayamak (ملی پیامک)** through the candidate `wp-content/plugins/bamero-auth/` plugin and native WordPress authentication/session APIs. TOTP, authenticator apps, email OTP, passkeys, and alternate OTP channels are excluded.
 
-This is an owner-approved product decision plus repository implementation covered by deterministic stub-based unit tests. It is **not** a claim of production readiness or live-provider verification. The provider API response details, sender line, credentials, delivery receipts, staging account, and provider-specific rate limits remain UNKNOWN until verified from Melipayamak's official documentation and an authorized staging account.
+This is an owner-approved product decision plus repository implementation covered by deterministic stub-based unit tests. It is **not** a claim of live-provider verification or OTP readiness. The production storefront/deployment was verified on 2026-12-27 (T-051), and `bamero-auth` is active, but no Melipayamak sender/credentials are configured, so OTP delivery remains unverified. The provider API response details, sender line, credentials, delivery receipts, staging account, and provider-specific rate limits remain UNKNOWN until verified from Melipayamak's official documentation and an authorized staging account.
 
 ### Candidate implementation in this repository
 
@@ -15,7 +15,7 @@ This is an owner-approved product decision plus repository implementation covere
 - `MelipayamakProvider` sends server-side HTTPS requests to Melipayamak's documented REST `SendOtp` endpoint using server constants `BAMERO_MELIPAYAMAK_USERNAME`, `BAMERO_MELIPAYAMAK_PASSWORD` and `BAMERO_MELIPAYAMAK_SENDER`. It fails closed when configuration is absent, the endpoint is not HTTPS, the request errors/times out (10 s), the response is non-2xx/malformed, or `RetStatus` is not explicitly `1`.
 - Audit records are written through WooCommerce's logger with masked phone numbers and secret/OTP/phone key redaction; OTPs and provider credentials are never logged. Deterministic unit tests cover OTP hashing/expiry/replay/attempts/cooldowns, rate limits, provider failures, enumeration resistance, account ambiguity, privilege isolation, session/logout calls, nonces and hook wiring with stubs only; no live SMS was sent.
 
-**Still UNKNOWN / not verified:** live Melipayamak delivery, actual response/result semantics beyond the documented fields, sender line and credentials, provider-specific limits, real WordPress/WooCommerce runtime behavior, browser rendering/assistive-tech behavior, and an executed staging or production acceptance pass. Production release approval is not granted by this document.
+**Still UNKNOWN / not verified:** live Melipayamak delivery, actual response/result semantics beyond the documented fields, sender line and credentials, provider-specific limits, real OTP/auth flow, real Zibal payment/callback/inquiry, and an executed staging or production acceptance pass for those flows. T-051 verified the production storefront runtime, read-only pages, cart add/remove without orders, and basic deployment hardening; browser rendering/assistive-tech and full acceptance remain open. Production release approval is not granted by this document.
 
 ### Mandatory implementation controls
 - Verify phone ownership before account creation/linking and before changing a phone number.
@@ -194,11 +194,11 @@ file does not read as more complete than it is:
   performance target.
 - **H-03** — `main` has seven required status checks (verified via API,
   2026-12-27), squash-only merges and delete-branch-on-merge; required
-  approving reviews is still 0 at the time of PR #119 and the final checklist
-  step sets it to 1 after the hardening PRs merge. CODEOWNERS becomes
-  meaningful for review routing once approvals are required (GitHub forbids
-  self-approval). Generic secret-scanning patterns and validity checks remain
-  disabled pending an eligible plan/owner decision.
+  approving reviews is now 1 (applied 2026-12-27). Because the sole
+  collaborator is `mojimoji17` and GitHub forbids self-approval, further PRs
+  by the current account need owner/second-reviewer approval. Generic
+  secret-scanning patterns and validity checks remain disabled pending an
+  eligible plan/owner decision.
 - **H-04** — Gate 3 payment code reached `main` inside PR #3, titled
   "Gate 2: RTL Block Theme" (squash `afeac68`, **0 reviews**). A review-bypass
   process gap, listed here because this section claims to mirror the backlog's
@@ -236,7 +236,7 @@ checklist in `README.md`:
   `BAMERO_MELIPAYAMAK_SENDER` supplied as server-side secrets/constants (the
   auth provider fails closed when any is absent)
 
-**Status: UNKNOWN until a staging environment exists.**
+**Status: PARTIAL — `DISALLOW_FILE_EDIT=true`, uploads PHP execution blocked, valid TLS/HSTS/HTTP2 and live 200s were verified on production (T-051). Database restore drill and Melipayamak credentials/sender remain unverified; no staging environment exists for the OTP/payment flows. The auth provider fails closed while those secrets are absent.**
 
 ## Secrets
 

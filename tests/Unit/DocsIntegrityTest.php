@@ -277,7 +277,8 @@ final class DocsIntegrityTest extends TestCase {
 	}
 
 	/**
-	 * The coverage calculator's JavaScript tests must run in CI.
+	 * The coverage calculator's and the a11y drawer fix's JavaScript tests must
+	 * run in CI.
 	 *
 	 * They existed only as a manual command, so a broken calculator could merge
 	 * with every CI job green. Derive the expected test path from the workflow
@@ -318,7 +319,13 @@ final class DocsIntegrityTest extends TestCase {
 			$command,
 			'The js-ux-tests job must run `node --test tests/js/bamero-commerce-ux.test.mjs`.'
 		);
+		$this->assertStringContainsString(
+			'tests/js/bamero-a11y.test.mjs',
+			$command,
+			'The js-ux-tests job must run tests/js/bamero-a11y.test.mjs in its node --test command: the mini-cart drawer keyboard fix must not regress silently.'
+		);
 		$this->assertFileExists( self::$root . '/tests/js/bamero-commerce-ux.test.mjs' );
+		$this->assertFileExists( self::$root . '/tests/js/bamero-a11y.test.mjs' );
 	}
 
 	/**

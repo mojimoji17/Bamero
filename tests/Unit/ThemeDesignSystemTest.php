@@ -572,4 +572,86 @@ final class ThemeDesignSystemTest extends TestCase {
 			'Contact icon text must not resolve to the bright CTA fill colour.'
 		);
 	}
+
+	/**
+	 * Axe live results (T-051 / deploy verify): every page rendered two
+	 * nested <header> landmarks and two nested <footer> landmarks because the
+	 * template-part wrapper already renders <header>/<footer> and the part
+	 * files added a second one inside. That produced
+	 * landmark-banner-is-top-level, landmark-contentinfo-is-top-level,
+	 * landmark-no-duplicate-banner/contentinfo and landmark-unique.
+	 *
+	 * The landmark must come from the template-part wrapper only; the part
+	 * root is a neutral <div> group and every template declares the wrapper
+	 * tagName explicitly.
+	 */
+	public function test_site_parts_do_not_nest_banner_or_contentinfo_landmarks(): void {
+		$header = (string) file_get_contents( self::path( self::THEME . '/parts/header.html' ) );
+		$footer = (string) file_get_contents( self::path( self::THEME . '/parts/footer.html' ) );
+
+		$this->assertStringStartsWith(
+			'<!-- wp:group {"className":"bamero-site-header","layout":{"type":"constrained"}} -->',
+			ltrim( $header ),
+			'parts/header.html must start with a neutral group; the template-part wrapper supplies the <header> landmark.'
+		);
+		$this->assertStringNotContainsString( '<header', $header, 'parts/header.html must not render its own <header> inside the template-part <header>.' );
+		$this->assertStringNotContainsString( '</header>', $header );
+		$this->assertStringNotContainsString( '"tagName":"header"', $header );
+
+		$this->assertStringStartsWith(
+			'<!-- wp:group {"className":"bamero-site-footer","layout":{"type":"constrained"}} -->',
+			ltrim( $footer ),
+			'parts/footer.html must start with a neutral group; the template-part wrapper supplies the <footer> landmark.'
+		);
+		$this->assertStringNotContainsString( '<footer', $footer, 'parts/footer.html must not render its own <footer> inside the template-part <footer>.' );
+		$this->assertStringNotContainsString( '</footer>', $footer );
+		$this->assertStringNotContainsString( '"tagName":"footer"', $footer );
+
+		$templates = (array) glob( self::path( self::THEME . '/templates/*.html' ) );
+		$this->assertNotEmpty( $templates );
+
+		foreach ( $templates as $template ) {
+			$html     = (string) file_get_contents( $template );
+			$relative = basename( $template );
+
+			$this->assertSame(
+				1,
+				substr_count( $html, '{"slug":"header","tagName":"header"}' ),
+				"$relative must declare exactly one explicit header template-part wrapper."
+			);
+			$this->assertSame(
+				1,
+				substr_count( $html, '{"slug":"footer","tagName":"footer"}' ),
+				"$relative must declare exactly one explicit footer template-part wrapper."
+			);
+			$this->assertStringNotContainsString( '<header', $html, "$relative must not add another raw <header> landmark." );
+			$this->assertStringNotContainsString( '<footer', $html, "$relative must not add another raw <footer> landmark." );
+		}
+	}
+
+	/**
+	 * Axe live result on /shop/ (T-051 deploy verify): at 390px the sidebar's
+	 * h2 is display:none, so the visible heading order jumped h1 → h3 for the
+	 * product cards (heading-order:1). Shop and product-search catalogues now
+	 * render a screen-reader-only h2 "محصولات" before the toolbar/collection so
+	 * the sequence is h1 → h2 → h3 on every viewport while the visible layout
+	 * stays unchanged.
+	 */
+	public function test_catalogue_templates_render_an_h2_results_heading_before_h3_product_titles(): void {
+		foreach ( array( 'archive-product.html', 'product-search-results.html' ) as $template ) {
+			$html = (string) file_get_contents( self::path( self::THEME . '/templates/' . $template ) );
+
+			$heading     = '<h2 class="wp-block-heading screen-reader-text">محصولات</h2>';
+			$heading_pos = strpos( $html, $heading );
+			$results_pos = strpos( $html, 'bamero-shop-results' );
+			$title_pos   = strpos( $html, 'wp:post-title {"level":3' );
+
+			$this->assertNotFalse( $heading_pos, "$template must contain the screen-reader-only h2 results heading." );
+			$this->assertNotFalse( $results_pos );
+			$this->assertNotFalse( $title_pos );
+			$this->assertGreaterThan( $results_pos, $heading_pos, "$template's results heading must be inside the .bamero-shop-results column." );
+			$this->assertLessThan( $title_pos, $heading_pos, "$template's results heading must come before the level-3 product titles." );
+			$this->assertStringContainsString( '<!-- wp:heading {"level":2,"className":"screen-reader-text"} -->', $html );
+		}
+	}
 }

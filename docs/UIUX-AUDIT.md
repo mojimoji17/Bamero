@@ -342,3 +342,36 @@ all inline markup styles. It deliberately did **not** rewrite the full cascade
 the owner-approved visual baseline and pixel/screenshot comparison first
 (§7). Until then the stylesheet stays one file with one token source rather
 than a speculative rewrite.
+
+### 8.4 Landmark and heading-order fixes (2026-12-28)
+
+Axe on the live deployment (T-051 evidence and a read-only Chromium 156 CDP
+re-check of `https://bamero.ir/` and `https://bamero.ir/shop/` on 2026-12-28)
+reported:
+
+- `landmark-banner-is-top-level:1`, `landmark-contentinfo-is-top-level:1`,
+  `landmark-no-duplicate-banner:1`, `landmark-no-duplicate-contentinfo:1` and
+  `landmark-unique:2` on every page: the template-part wrapper rendered
+  `<header class="wp-block-template-part">` / `<footer …>` and the part files
+  added a second `<header class="bamero-site-header">` / `<footer …>` inside
+  it (confirmed in the rendered DOM: two nested banner landmarks and two
+  nested contentinfo landmarks).
+- `heading-order:1` on `/shop/` at 390px: the sidebar's `h2` is
+  `display:none` below 1024px, so the visible sequence jumped from the `h1`
+  page title straight to `h3` product-card titles.
+
+Fixes in this change:
+
+- `parts/header.html` and `parts/footer.html` now use neutral `div` groups;
+  the landmark is supplied once by the template-part wrapper, and every
+  template declares `"tagName":"header"` / `"tagName":"footer"` explicitly.
+- `archive-product.html` and `product-search-results.html` render an
+  `h2.screen-reader-text` «محصولات» inside `.bamero-shop-results` before the
+  toolbar/product collection, so the heading sequence is `h1 → h2 → h3` on
+  mobile, tablet and desktop without changing the visible layout.
+- `ThemeDesignSystemTest` guards the part root groups, explicit template-part
+  tag names and the results heading position.
+
+Live axe re-verification after deployment is still UNKNOWN until this change
+is deployed with separate owner authorization; no production files were
+changed by this work.

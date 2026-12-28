@@ -397,8 +397,8 @@ final class ThemeStructureTest extends TestCase {
 		foreach ( array( 'page-cart.html', 'page-checkout.html', 'page-my-account.html' ) as $template ) {
 			$html = (string) file_get_contents( self::path( self::THEME . '/templates/' . $template ) );
 
-			$this->assertStringContainsString( '{"slug":"header"}', $html, "$template must use the site header template part." );
-			$this->assertStringContainsString( '{"slug":"footer"}', $html, "$template must use the site footer template part." );
+			$this->assertStringContainsString( '{"slug":"header","tagName":"header"}', $html, "$template must use the site header template part with an explicit header landmark wrapper." );
+			$this->assertStringContainsString( '{"slug":"footer","tagName":"footer"}', $html, "$template must use the site footer template part with an explicit footer landmark wrapper." );
 			$this->assertStringContainsString( 'bamero-page', $html, "$template must use the .bamero-page shell." );
 			$this->assertStringNotContainsString( 'checkout-header', $html, "$template must not swap the site header for WooCommerce's header, which dropped the footer." );
 		}

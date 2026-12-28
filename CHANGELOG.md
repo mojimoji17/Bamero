@@ -37,6 +37,16 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   single spacing, and the eight swatch colours moved to classes/tokens.
   `ThemeDesignSystemTest` guards the token-only colour rule, defined
   `--bamero-*` references and inline-style ban. No production deployment.
+- **Accessibility: single top-level landmarks and catalogue heading order.**
+  `parts/header.html` and `parts/footer.html` no longer render nested
+  `<header>`/`<footer>` landmarks inside the template-part wrapper; all 14
+  templates declare the wrapper `tagName` explicitly. Shop and product-search
+  templates add a screen-reader-only `h2` «محصولات» before the product
+  collection so the mobile heading sequence is `h1 → h2 → h3` (fixes axe
+  `landmark-banner-is-top-level`, `landmark-contentinfo-is-top-level`,
+  `landmark-no-duplicate-banner/contentinfo`, `landmark-unique` and
+  `heading-order` on `/shop/`). `ThemeDesignSystemTest` guards both fixes.
+  No production deployment.
 
 ### Security
 

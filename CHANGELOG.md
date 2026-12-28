@@ -16,6 +16,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ## [Unreleased]
 
+### Changed
+
+- **Single-theme, single-stylesheet architecture (ADR-003 amendment,
+  2026-12-28).** Bamero is now one WordPress block theme (`bamero`); the
+  unused `bamero-child` theme (`style.css`, `functions.php`, `theme.json`) was
+  removed so the project ships exactly one design system and one project CSS
+  file. The package workflow builds and validates only the parent theme;
+  `ThemeStructureTest` now fails if a child theme or any additional project
+  stylesheet reappears. No production deployment or commerce logic change is
+  included in this change.
+
 ### Security
 
 - **PR #119 — repository security/licensing hardening and README exposure

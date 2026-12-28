@@ -673,6 +673,10 @@ https://api.github.com/search/code?q=repo:woocommerce/woocommerce+page-cart+exte
 
 ## 8. Minimal recommended file set for Bamero
 
+> Note (2026-12-28): ADR-003 was amended to a single `bamero` block theme with
+> no child theme. The tree below preserves the original research recommendation
+> for provenance; the shipped templates now live under `wp-content/themes/bamero/`.
+
 ```
 wp-content/themes/bamero-child/
 ├── templates/

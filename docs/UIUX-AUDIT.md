@@ -20,14 +20,14 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
 
 ## 1. Current state
 
-- **Theme:** native WordPress block theme + RTL child theme.
+- **Theme:** native WordPress block theme `bamero`; no child theme (ADR-003 amended 2026-12-28).
   - Templates: **14** (`404`, `archive`, `archive-product`, `front-page`,
     `index`, `order-confirmation`, `page`, `page-cart`, `page-checkout`,
     `page-my-account`, `product-search-results`, `search`, `single`,
     `single-product`).
   - Parts: **2** (`header.html`, `footer.html`).
   - Patterns: **3** (`404.php`, `no-results.php`, `no-search-results.php`).
-  - Styles: single `style.css` (**5,021 lines**), `theme.json` v2 design tokens.
+  - Styles: exactly one project stylesheet, `wp-content/themes/bamero/style.css` (**5,021 lines**), plus `theme.json` v2 design tokens; the former inactive child theme and its stylesheet were removed with the ADR-003 amendment.
   - Logic: `functions.php` (**750 lines**), `inc/ThemeMetadata.php`.
   - JS: `assets/js/bamero-commerce-ux.js` (storefront UX).
   - Translation: `languages/bamero.pot` (**18 strings** after the empty-state

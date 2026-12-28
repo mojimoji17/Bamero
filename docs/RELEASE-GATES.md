@@ -13,7 +13,7 @@ current revision); security-reporting policy: `SECURITY.md`.
 |---|---|---|---|
 | **ADR-001** | HPOS is authoritative for orders; use WooCommerce CRUD for order mutations; no direct SQL against order storage; declare HPOS compatibility | **ACCEPTED / LOCKED** | `AGENTS.md`, WooCommerce HPOS docs |
 | **ADR-002** | Custom Zibal REST v1 integration; verify outcome uses `result`; inquiry payment state uses `status`; inquiry `result: 100` is not payment success | **ACCEPTED / LOCKED** | `AGENTS.md`, `docs/ZIBAL-RESEARCH.md` |
-| **ADR-003** | WordPress block theme + child theme with RTL requirements | **ACCEPTED / LOCKED** | `AGENTS.md` |
+| **ADR-003** | Single WordPress block theme (`bamero`), no child theme; RTL requirements and one canonical project stylesheet/design system | **ACCEPTED / LOCKED** (owner-approved amendment 2026-12-28; supersedes the parent + child theme decision) | `AGENTS.md` |
 | **ADR-004** | PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11.x | **ACCEPTED / LOCKED** | `AGENTS.md`, `composer.json`, `phpstan.neon`, `phpunit.xml.dist` |
 | **ADR-005** | Customer authentication uses SMS OTP via Melipayamak only; alternate delivery factors excluded; security deviation is explicit | **OWNER-APPROVED; CANDIDATE IMPLEMENTED; STAGING VERIFICATION PENDING** | `docs/ADR-005-AUTHENTICATION.md`, `SECURITY.md` |
 

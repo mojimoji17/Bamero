@@ -219,9 +219,9 @@ final class WpStubs {
 	 * Priority each add_action() registration used, keyed by hook name.
 	 *
 	 * add_action() recorded the hook and the callback but threw the priority
-	 * away, which made "the child stylesheet must enqueue AFTER the parent"
-	 * unassertable - WordPress fires 10 before 20, and that order is the only
-	 * thing making the child's overrides win the CSS cascade.
+	 * away, which made the contract order unassertable - WordPress fires
+	 * priority 10 before 25 and 100, and that order is what makes the
+	 * WooCommerce style cleanup run after WooCommerce enqueues its styles.
 	 *
 	 * @var array<string, list<int>>
 	 */
@@ -233,38 +233,33 @@ final class WpStubs {
 	public static string $template = 'bamero';
 
 	/** Slug of the active (stylesheet) theme - what get_stylesheet() returns. */
-	public static string $stylesheet = 'bamero-child';
+	public static string $stylesheet = 'bamero';
 
 	/**
-	 * Filesystem path of the parent theme directory.
+	 * Filesystem path of the active theme directory.
 	 *
-	 * Deliberately the parent even when the child theme is active, matching
-	 * WordPress: the child's functions.php reaches for
-	 * get_template_directory() . '/inc/ThemeMetadata.php' precisely because
-	 * ThemeMetadata lives in the PARENT. A double that returned the child path
-	 * here would make a wrong-but-passing require look right.
+	 * Bamero is a single block theme (ADR-003, amended 2026-12-28): there is
+	 * no child theme, so the template and stylesheet directories are the same.
 	 */
 	public static string $template_directory = '';
 
-	/** @var string URI of the parent theme directory. */
+	/** @var string URI of the active theme directory. */
 	public static string $template_directory_uri = 'https://store.test/wp-content/themes/bamero';
 
 	/** @var string URI of the active theme's stylesheet - get_stylesheet_uri(). */
-	public static string $stylesheet_uri = 'https://store.test/wp-content/themes/bamero-child/style.css';
+	public static string $stylesheet_uri = 'https://store.test/wp-content/themes/bamero/style.css';
 
 	/**
 	 * Version header per theme slug, served by the WP_Theme double.
 	 *
-	 * The two values are deliberately DIFFERENT. The parent enqueues with
-	 * wp_get_theme( get_template() )->get( 'Version' ) and the child with
-	 * wp_get_theme()->get( 'Version' ); if either call resolved the wrong
-	 * theme the assertions below would see the wrong number.
+	 * A single theme means one entry: wp_get_theme( get_template() )->get( 'Version' )
+	 * must resolve to it. If the call resolved the wrong theme the assertions
+	 * below would see the wrong number.
 	 *
 	 * @var array<string, string>
 	 */
 	public static array $theme_versions = array(
-		'bamero'       => '1.2.3',
-		'bamero-child' => '4.5.6',
+		'bamero' => '1.2.3',
 	);
 
 	/**
@@ -501,13 +496,12 @@ final class WpStubs {
 		self::$filter_callbacks           = array();
 		self::$filter_priorities          = array();
 		self::$template                   = 'bamero';
-		self::$stylesheet                 = 'bamero-child';
+		self::$stylesheet                 = 'bamero';
 		self::$template_directory         = dirname( __DIR__, 2 ) . '/wp-content/themes/bamero';
 		self::$template_directory_uri     = 'https://store.test/wp-content/themes/bamero';
-		self::$stylesheet_uri             = 'https://store.test/wp-content/themes/bamero-child/style.css';
+		self::$stylesheet_uri             = 'https://store.test/wp-content/themes/bamero/style.css';
 		self::$theme_versions             = array(
-			'bamero'       => '1.2.3',
-			'bamero-child' => '4.5.6',
+			'bamero' => '1.2.3',
 		);
 		self::$home                       = 'https://store.test';
 		self::$checkout                   = 'https://store.test/checkout/';
@@ -559,9 +553,9 @@ final class WpStubs {
 	 *
 	 * Calling the callbacks in registration order instead would be close enough
 	 * for today's registrations and silently wrong the moment anything is added
-	 * at a priority between them - the child theme's `wp_enqueue_scripts` at 20
-	 * exists specifically to run AFTER the parent's at 10, and that ordering is
-	 * what makes its overrides win the cascade.
+	 * at a different priority - the legacy WooCommerce style cleanup at 100
+	 * exists specifically to run AFTER WooCommerce enqueues its styles at the
+	 * default priority, and that ordering is what makes the dequeue effective.
 	 *
 	 * @param string $hook Hook name.
 	 * @param mixed  ...$args Arguments passed to each callback.

@@ -19,7 +19,6 @@ use PHPUnit\Framework\TestCase;
 final class ThemeStructureTest extends TestCase {
 
 	private const THEME = 'wp-content/themes/bamero';
-	private const CHILD = 'wp-content/themes/bamero-child';
 
 	private static string $root = '';
 
@@ -278,40 +277,62 @@ final class ThemeStructureTest extends TestCase {
 		}
 	}
 
-	public function test_child_theme_declares_parent_template(): void {
-		$css = (string) file_get_contents( self::path( self::CHILD . '/style.css' ) );
-
-		$this->assertMatchesRegularExpression(
-			'/^\s*Template:\s*bamero\s*$/m',
-			$css,
-			'Child style.css must declare "Template: bamero" or WordPress will not link it to the parent.'
+	/**
+	 * ADR-003 (amended 2026-12-28): Bamero is a single block theme. A child
+	 * theme directory would be a second theme and a second stylesheet, which
+	 * violates the single CSS/design-system requirement.
+	 */
+	public function test_child_theme_directory_is_absent(): void {
+		$this->assertDirectoryDoesNotExist(
+			self::path( 'wp-content/themes/bamero-child' ),
+			'bamero-child must not exist: the project ships one theme and one design system.'
 		);
 	}
 
-	public function test_style_css_headers_are_present_and_text_domains_match_directories(): void {
-		$cases = array(
-			self::THEME => 'bamero',
-			self::CHILD => 'bamero-child',
+	/**
+	 * Exactly one project-authored stylesheet may live under wp-content. CSS
+	 * bundled inside third-party runtime plugins is not tracked in this
+	 * repository; every tracked .css file is project CSS and must be the
+	 * canonical bamero/style.css.
+	 */
+	public function test_single_project_stylesheet_exists_under_wp_content(): void {
+		$css_files = array();
+		$iterator  = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::path( 'wp-content' ), \FilesystemIterator::SKIP_DOTS )
 		);
 
-		foreach ( $cases as $dir => $expected_domain ) {
-			$css = (string) file_get_contents( self::path( $dir . '/style.css' ) );
-
-			foreach ( array( 'Theme Name', 'Version', 'Text Domain', 'Requires PHP', 'Tested up to' ) as $header ) {
-				$this->assertMatchesRegularExpression(
-					'/^\s*' . preg_quote( $header, '/' ) . ':\s*\S+/m',
-					$css,
-					"{$dir}/style.css is missing the \"{$header}\" header."
-				);
+		foreach ( $iterator as $file ) {
+			if ( $file->isFile() && 'css' === strtolower( $file->getExtension() ) ) {
+				$css_files[] = str_replace( '\\', '/', substr( $file->getPathname(), strlen( self::$root ) + 1 ) );
 			}
+		}
 
-			preg_match( '/^\s*Text Domain:\s*(\S+)/m', $css, $m );
-			$this->assertSame(
-				$expected_domain,
-				$m[1] ?? '',
-				"{$dir}/style.css Text Domain must be \"{$expected_domain}\" for translation lookups to work."
+		sort( $css_files );
+
+		$this->assertSame(
+			array( self::THEME . '/style.css' ),
+			$css_files,
+			'wp-content must contain exactly one project CSS file: wp-content/themes/bamero/style.css.'
+		);
+	}
+
+	public function test_style_css_headers_are_present_and_text_domain_matches_directory(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		foreach ( array( 'Theme Name', 'Version', 'Text Domain', 'Requires PHP', 'Tested up to' ) as $header ) {
+			$this->assertMatchesRegularExpression(
+				'/^\s*' . preg_quote( $header, '/' ) . ':\s*\S+/m',
+				$css,
+				self::THEME . "/style.css is missing the \"{$header}\" header."
 			);
 		}
+
+		preg_match( '/^\s*Text Domain:\s*(\S+)/m', $css, $m );
+		$this->assertSame(
+			'bamero',
+			$m[1] ?? '',
+			self::THEME . '/style.css Text Domain must be "bamero" for translation lookups to work.'
+		);
 	}
 
 	public function test_languages_directory_exists_where_load_theme_textdomain_points(): void {
@@ -397,14 +418,12 @@ final class ThemeStructureTest extends TestCase {
 		$this->assertStringNotContainsString( 'href="#"', $header, 'Navigation must not contain dead placeholder links.' );
 	}
 
-	public function test_theme_json_files_parse_and_declare_version(): void {
-		foreach ( array( self::THEME, self::CHILD ) as $dir ) {
-			$json = (string) file_get_contents( self::path( $dir . '/theme.json' ) );
+	public function test_theme_json_parses_and_declares_version(): void {
+		$json = (string) file_get_contents( self::path( self::THEME . '/theme.json' ) );
 
-			$this->assertTrue(
-				ThemeMetadata::validate_theme_json( $json ),
-				"{$dir}/theme.json failed ThemeMetadata::validate_theme_json()."
-			);
-		}
+		$this->assertTrue(
+			ThemeMetadata::validate_theme_json( $json ),
+			self::THEME . '/theme.json failed ThemeMetadata::validate_theme_json().'
+		);
 	}
 }

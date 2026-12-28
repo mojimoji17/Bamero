@@ -48,14 +48,11 @@ final class ThemeMetadataTest extends TestCase {
 		$this->assertSame( array_values( array_unique( $supports ) ), $supports );
 	}
 
-	public function test_repository_theme_json_files_are_valid(): void {
-		$parent_json = file_get_contents( __DIR__ . '/../../wp-content/themes/bamero/theme.json' );
-		$child_json  = file_get_contents( __DIR__ . '/../../wp-content/themes/bamero-child/theme.json' );
+	public function test_repository_theme_json_is_valid(): void {
+		$theme_json = file_get_contents( __DIR__ . '/../../wp-content/themes/bamero/theme.json' );
 
-		$this->assertIsString( $parent_json );
-		$this->assertIsString( $child_json );
-		$this->assertTrue( ThemeMetadata::validate_theme_json( $parent_json ) );
-		$this->assertTrue( ThemeMetadata::validate_theme_json( $child_json ) );
+		$this->assertIsString( $theme_json );
+		$this->assertTrue( ThemeMetadata::validate_theme_json( $theme_json ) );
 	}
 
 	public function test_validate_theme_json_rejects_invalid_payloads(): void {

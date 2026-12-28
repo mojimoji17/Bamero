@@ -18,7 +18,7 @@ Scope: tracked repository source, theme templates, plugin code, CI configuration
 | Accessibility | WCAG 2.2 Level AA | Keyboard operation, focus visibility, contrast, semantics, labels, errors, target size, reflow, zoom, reduced motion |
 | WordPress security | WordPress Common APIs Security Handbook | Validate/sanitize input, escape output at the point of output, capability checks, nonce verification for state-changing requests, use core APIs |
 | WooCommerce data integrity | Official HPOS and extension compatibility guidance | WooCommerce CRUD for orders, HPOS declaration, test Cart/Checkout Blocks and HPOS against supported runtime versions |
-| Theme architecture | WordPress Theme Handbook; block theme + child theme | Keep parent/child separation, native templates/parts/patterns, theme.json design tokens, update-safe customization |
+| Theme architecture | WordPress Theme Handbook; block themes and theme.json | Single `bamero` block theme, no child theme (ADR-003 amended 2026-12-28); native templates/parts/patterns, theme.json design tokens, one canonical project stylesheet |
 | Responsive and internationalized UI | WCAG reflow/zoom plus WordPress RTL/i18n practices | Persian RTL at document and component levels, logical CSS properties, mobile-first layouts, translated UI strings |
 
 Official sources:
@@ -39,13 +39,13 @@ Official sources:
 
 The inspected Git tree contains 132 entries and the following storefront template types:
 
-- Global shell: header, footer, theme.json, parent theme, child theme.
+- Global shell: header, footer, theme.json, single `bamero` theme (no child theme).
 - Storefront: front page, product archive, product search results, single product.
 - Commerce: cart, checkout, account, order confirmation.
 - Content: page, archive, index, search, single.
 - Recovery/empty states: 404, no-results, no-search-results patterns.
 
-The theme is a native WordPress Block Theme with a child theme. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; 2026-12-26 IranSharp subset primary with Vazir fallback; 2026-12-27 IranSharp removed, Vazir is the sole licensed family — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests and is active on production, but OTP delivery is unverified because no Melipayamak sender/credentials are configured; live provider/staging verification remains `UNKNOWN`.
+The theme is a native WordPress Block Theme. A child theme existed in the original architecture but was removed by the owner-approved ADR-003 amendment of 2026-12-28; the single `bamero` theme ships one canonical project `style.css` and `theme.json` remains v2. WooCommerce Cart and Checkout Blocks are used. The existing theme contains Persian copy, a bundled Persian font (2026-12-14 baseline: Vazirmatn; 2026-12-26 IranSharp subset primary with Vazir fallback; 2026-12-27 IranSharp removed, Vazir is the sole licensed family — see §9), a documented brand palette, RTL-oriented styles, and a visual polish layer. The custom Zibal gateway is registered for WooCommerce Blocks. ADR-005 approves SMS OTP through Melipayamak only. The `bamero-auth` plugin is merged to main (PR #102 for P1/P3, PR #103 for P6) with deterministic unit tests and is active on production, but OTP delivery is unverified because no Melipayamak sender/credentials are configured; live provider/staging verification remains `UNKNOWN`.
 
 The tracked templates cover the page types listed above at source level. This does not prove that every route is correctly assigned in the live WordPress database or that every block renders correctly in a real WooCommerce runtime.
 

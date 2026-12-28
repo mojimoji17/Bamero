@@ -1,14 +1,14 @@
 <?php
 /**
- * Runtime tests for the two theme entrypoints and the block patterns.
+ * Runtime tests for the theme entrypoint and the block patterns.
  *
- * wp-content/themes/bamero/functions.php, .../bamero-child/functions.php and
- * patterns/*.php had NO execution coverage: nothing failed if the textdomain
- * load disappeared, a theme support was dropped, the child stylesheet stopped
- * declaring its parent as a dependency, or a pattern echoed an unescaped
- * string. Those are production defects PHPStan cannot see - the files are
- * plain procedural WordPress code with no types to check - and the last one is
- * an AGENTS.md section 7 non-negotiable (output escaped per context).
+ * wp-content/themes/bamero/functions.php and patterns/*.php had NO execution
+ * coverage: nothing failed if the textdomain load disappeared, a theme support
+ * was dropped, the single canonical stylesheet stopped loading, or a pattern
+ * echoed an unescaped string. Those are production defects PHPStan cannot see
+ * - the files are plain procedural WordPress code with no types to check - and
+ * the last one is an AGENTS.md section 7 non-negotiable (output escaped per
+ * context).
  *
  * These tests run against tests/Support/wp-stubs.php, NOT against WordPress.
  * Each assertion names the contract that would otherwise break silently.
@@ -27,16 +27,12 @@ use PHPUnit\Framework\TestCase;
 
 final class ThemeBootstrapTest extends TestCase {
 
-	private const PARENT_FUNCTIONS = 'wp-content/themes/bamero/functions.php';
+	private const THEME_FUNCTIONS = 'wp-content/themes/bamero/functions.php';
 
-	private const CHILD_FUNCTIONS = 'wp-content/themes/bamero-child/functions.php';
-
-	private const PARENT_STYLE = 'bamero-style';
-
-	private const CHILD_STYLE = 'bamero-child-style';
+	private const THEME_STYLE = 'bamero-style';
 
 	/**
-	 * Both entrypoints declare global functions, so they cannot be re-executed
+	 * The entrypoint declares global functions, so it cannot be re-executed
 	 * per test the way bamero-zibal.php (which declares nothing) can: a second
 	 * `require` would fatal with "Cannot redeclare bamero_theme_setup()".
 	 *
@@ -48,12 +44,11 @@ final class ThemeBootstrapTest extends TestCase {
 	public static function setUpBeforeClass(): void {
 		// wp-stubs.php already defines ABSPATH; declaring it here keeps this
 		// test independent of that load order rather than depending on it.
-		// Without it the entrypoints' `defined( 'ABSPATH' ) || exit;` would end
+		// Without it the entrypoint's `defined( 'ABSPATH' ) || exit;` would end
 		// PHPUnit with exit code 0 - the G-01 false green.
 		defined( 'ABSPATH' ) || define( 'ABSPATH', '/tmp/wordpress/' );
 
-		require_once dirname( __DIR__, 2 ) . '/' . self::PARENT_FUNCTIONS;
-		require_once dirname( __DIR__, 2 ) . '/' . self::CHILD_FUNCTIONS;
+		require_once dirname( __DIR__, 2 ) . '/' . self::THEME_FUNCTIONS;
 	}
 
 	/**
@@ -74,17 +69,16 @@ final class ThemeBootstrapTest extends TestCase {
 		WpStubs::$i18n_calls       = array();
 
 		WpStubs::$template               = 'bamero';
-		WpStubs::$stylesheet             = 'bamero-child';
+		WpStubs::$stylesheet             = 'bamero';
 		WpStubs::$template_directory     = dirname( __DIR__, 2 ) . '/wp-content/themes/bamero';
 		WpStubs::$template_directory_uri = 'https://store.test/wp-content/themes/bamero';
-		WpStubs::$stylesheet_uri         = 'https://store.test/wp-content/themes/bamero-child/style.css';
+		WpStubs::$stylesheet_uri         = 'https://store.test/wp-content/themes/bamero/style.css';
 		WpStubs::$theme_versions         = array(
-			'bamero'       => '1.2.3',
-			'bamero-child' => '4.5.6',
+			'bamero' => '1.2.3',
 		);
 	}
 
-	public function test_both_entrypoints_bind_the_hooks_wordpress_will_fire(): void {
+	public function test_theme_entrypoint_binds_the_hooks_wordpress_will_fire(): void {
 		$this->assertContains(
 			'after_setup_theme',
 			WpStubs::$actions,
@@ -94,34 +88,29 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertContains(
 			'wp_enqueue_scripts',
 			WpStubs::$actions,
-			'Both stylesheets must be enqueued from wp_enqueue_scripts; registering on any other hook means the CSS never loads.'
+			'The single canonical stylesheet must be enqueued from wp_enqueue_scripts; registering on any other hook means the CSS never loads.'
 		);
 	}
 
 	/**
-	 * The cascade contract: WordPress fires 10 before 20, so the child's
-	 * overrides win only because it enqueues AFTER the parent. Registering the
-	 * child at 10 (or the parent at 20) keeps every individual assertion in
-	 * this file green while the child theme silently stops overriding
-	 * anything - which is why the two registrations are asserted TOGETHER.
-	 * bamero_defer_jquery is registered in the parent file (before the child
-	 * loads) but fires at priority 25, after both enqueue handlers.
-	 * bamero_enqueue_a11y_fixes is also registered in the parent file, right
-	 * after the parent stylesheet handler at the same priority 10: it only
-	 * registers the accessibility script and must not disturb the
-	 * 10-before-20 style contract asserted here.
+	 * WordPress fires priority 10 before 25 and 100. The single theme
+	 * stylesheet and a11y script load at 10, jQuery is deferred at 25, and the
+	 * legacy WooCommerce style cleanup runs at 100 so it runs after
+	 * WooCommerce enqueues its styles. There is deliberately NO child-theme
+	 * enqueue handler: bamero is the only theme and style.css is the single
+	 * project stylesheet.
 	 */
-	public function test_child_enqueues_after_the_parent_so_its_overrides_win(): void {
+	public function test_theme_enqueues_styles_and_assets_in_contract_order(): void {
 		$this->assertSame(
-			array( 'bamero_enqueue_styles', 'bamero_enqueue_a11y_fixes', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles', 'bamero_child_enqueue_styles' ),
+			array( 'bamero_enqueue_styles', 'bamero_enqueue_a11y_fixes', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles' ),
 			WpStubs::$action_callbacks['wp_enqueue_scripts'] ?? array(),
-			'wp_enqueue_scripts must hold the parent handler, the a11y script handler, the jquery deferral, the legacy-style cleanup, then the child handler, in that registration order.'
+			'wp_enqueue_scripts must hold the theme stylesheet handler, the a11y script handler, the jquery deferral, then the legacy-style cleanup, in that registration order - with no child-theme handler.'
 		);
 
 		$this->assertSame(
-			array( 10, 10, 25, 100, 20 ),
+			array( 10, 10, 25, 100 ),
 			WpStubs::$action_priorities['wp_enqueue_scripts'] ?? array(),
-			'The parent must be priority 10 (stylesheet and a11y script), the child priority 20, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
+			'The theme stylesheet and a11y script must be priority 10, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
 		);
 	}
 
@@ -195,7 +184,7 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertSame(
 			array( array( ThemeMetadata::TEXT_DOMAIN, WpStubs::$template_directory . '/languages' ) ),
 			WpStubs::$textdomain_loads,
-			'The textdomain must be loaded from the parent theme /languages directory, or every Persian string renders in English.'
+			'The textdomain must be loaded from the theme /languages directory, or every Persian string renders in English.'
 		);
 
 		$this->assertSame(
@@ -237,90 +226,55 @@ final class ThemeBootstrapTest extends TestCase {
 	}
 
 	/**
-	 * Input:    wp_enqueue_scripts fired with the parent theme active
+	 * Input:    wp_enqueue_scripts fired with the single theme active
 	 * Action:   read back what wp_enqueue_style() received
-	 * Expected: one entry - bamero-style, parent style.css, no deps, version 1.2.3
+	 * Expected: exactly one entry - bamero-style, theme style.css, no deps, version 1.2.3
 	 * Actual:   see assertions below
 	 */
-	public function test_parent_stylesheet_is_enqueued_with_the_parent_version(): void {
+	public function test_single_theme_stylesheet_is_enqueued_with_the_theme_version(): void {
 		WpStubs::fire_action( 'wp_enqueue_scripts' );
 
 		$this->assertCount(
-			2,
+			1,
 			WpStubs::$enqueued_styles,
-			'wp_enqueue_scripts must enqueue exactly two stylesheets: the parent then the child.'
+			'wp_enqueue_scripts must enqueue exactly one project stylesheet: bamero/style.css. A second stylesheet is a second design system.'
 		);
 
-		$parent = WpStubs::$enqueued_styles[0];
+		$theme = WpStubs::$enqueued_styles[0];
 
-		$this->assertSame( self::PARENT_STYLE, $parent['handle'] );
+		$this->assertSame( self::THEME_STYLE, $theme['handle'] );
 		$this->assertSame(
 			WpStubs::$template_directory_uri . '/style.css',
-			$parent['src'],
-			'The parent stylesheet must resolve against the TEMPLATE directory URI - using the stylesheet URI here would 404 whenever a child theme is active.'
+			$theme['src'],
+			'The canonical stylesheet must resolve against the theme directory URI.'
 		);
-		$this->assertSame( array(), $parent['deps'] );
-		$this->assertSame( '1.2.3', $parent['ver'] );
-		$this->assertSame( 'all', $parent['media'] );
+		$this->assertSame( array(), $theme['deps'] );
+		$this->assertSame( '1.2.3', $theme['ver'] );
+		$this->assertSame( 'all', $theme['media'] );
 	}
 
 	/**
-	 * Input:    wp_enqueue_scripts fired with the child theme active
-	 * Action:   read back what wp_enqueue_style() received for the child
-	 * Expected: bamero-child-style, the child's own style.css, depending on bamero-style, version 4.5.6
-	 * Actual:   see assertions below
-	 */
-	public function test_child_stylesheet_is_enqueued_with_the_parent_as_a_dependency(): void {
-		WpStubs::fire_action( 'wp_enqueue_scripts' );
-
-		$child = WpStubs::$enqueued_styles[1];
-
-		$this->assertSame( self::CHILD_STYLE, $child['handle'] );
-		$this->assertSame(
-			WpStubs::$stylesheet_uri,
-			$child['src'],
-			'The child stylesheet must resolve against the STYLESHEET URI; pointing it at the parent would ship the parent CSS twice.'
-		);
-		$this->assertSame(
-			array( self::PARENT_STYLE ),
-			$child['deps'],
-			'Declaring the parent as a dependency is what guarantees WordPress prints bamero-style before bamero-child-style even when something else re-orders the queue.'
-		);
-		$this->assertSame( '4.5.6', $child['ver'] );
-	}
-
-	/**
-	 * The two version headers are deliberately different (1.2.3 vs 4.5.6), but
-	 * a regression that resolved the WRONG theme would still be caught by the
-	 * assertions above only because those defaults happen to differ. Rewriting
-	 * both headers here proves the value is read live from WP_Theme::get() on
-	 * every call rather than matching a constant by coincidence.
+	 * A regression that resolved the wrong theme could still pass the previous
+	 * assertion if the stub defaults matched by coincidence. Replacing the
+	 * header proves the version is read live from WP_Theme::get().
 	 *
-	 * Input:    version headers replaced, then wp_enqueue_scripts fired
-	 * Action:   read back both enqueued versions
-	 * Expected: 7.7.7 on the parent entry, 8.8.8 on the child entry
+	 * Input:    version header replaced, then wp_enqueue_scripts fired
+	 * Action:   read back the enqueued version
+	 * Expected: 7.7.7 on the single stylesheet entry
 	 * Actual:   see assertions below
 	 */
-	public function test_each_stylesheet_is_versioned_from_its_own_theme_header(): void {
+	public function test_stylesheet_is_versioned_from_the_theme_header(): void {
 		WpStubs::$theme_versions = array(
-			'bamero'       => '7.7.7',
-			'bamero-child' => '8.8.8',
+			'bamero' => '7.7.7',
 		);
 
 		WpStubs::fire_action( 'wp_enqueue_scripts' );
 
-		$this->assertCount( 2, WpStubs::$enqueued_styles );
-
+		$this->assertCount( 1, WpStubs::$enqueued_styles );
 		$this->assertSame(
 			'7.7.7',
 			WpStubs::$enqueued_styles[0]['ver'],
-			'The parent entry must read wp_get_theme( get_template() )->get( "Version" ).'
-		);
-
-		$this->assertSame(
-			'8.8.8',
-			WpStubs::$enqueued_styles[1]['ver'],
-			'The child entry must read wp_get_theme()->get( "Version" ) - the active stylesheet theme, not the template theme.'
+			'The stylesheet entry must read wp_get_theme( get_template() )->get( "Version" ).'
 		);
 	}
 
@@ -351,7 +305,7 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertSame(
 			WpStubs::$template_directory_uri . '/assets/js/bamero-a11y.js',
 			$script[0],
-			'The a11y script must resolve against the TEMPLATE directory URI so it keeps loading when the child theme is the active stylesheet.'
+			'The a11y script must resolve against the theme directory URI so the single active theme always loads it.'
 		);
 		$this->assertSame( array(), $script[1], 'The a11y script must not depend on jQuery or any other handle: it runs before user interaction.' );
 		$this->assertSame( true, $script[3], 'The a11y script must load in the footer, after the server-rendered drawer markup exists.' );

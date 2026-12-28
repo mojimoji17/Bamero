@@ -42,7 +42,9 @@ repository does not hold.
   (ADR-002, `AGENTS.md` §2). Gateway id `bamero_zibal`; the customer return and the
   unauthenticated callback both arrive at **`?wc-api=bamero_zibal`** →
   `ZibalGateway::handle_wc_callback()`.
-- **Theme:** block theme + RTL child theme (ADR-003). One licensed Persian
+- **Theme:** single WordPress block theme `bamero`, no child theme (ADR-003,
+  amended 2026-12-28); exactly one project stylesheet,
+  `wp-content/themes/bamero/style.css`. One licensed Persian
   family is bundled locally: **Vazir** (`vazir-font-v16.1.0`, five woff2 weights
   100/300/400/500/700) with `assets/fonts/Vazir-LICENSE.txt` shipped beside the
   files and `Vazir, Tahoma, system-ui, -apple-system, sans-serif` requested by

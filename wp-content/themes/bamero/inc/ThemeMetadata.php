@@ -18,9 +18,8 @@ namespace Bamero\Theme;
  */
 final class ThemeMetadata {
 
-	public const DEFAULT_VERSION   = '0.1.0';
-	public const TEXT_DOMAIN       = 'bamero';
-	public const CHILD_TEXT_DOMAIN = 'bamero-child';
+	public const DEFAULT_VERSION = '0.1.0';
+	public const TEXT_DOMAIN     = 'bamero';
 
 	/**
 	 * Normalize a raw theme version header value (e.g. from WP_Theme::get('Version'))

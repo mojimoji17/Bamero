@@ -59,7 +59,6 @@ auth.json
 !/wp-content/plugins/bamero-auth/
 /wp-content/themes/*
 !/wp-content/themes/bamero/
-!/wp-content/themes/bamero-child/
 
 # Logs, dumps and archives (backups must never land in git)
 *.log

@@ -23,7 +23,7 @@ examples and recommendations are not release gates.
   never write order data directly to posts or HPOS tables.
 - Payment: the custom Zibal REST v1 integration; do not replace it with a gateway
   plugin without an approved architecture decision.
-- Theme: WordPress block theme + child theme, with the existing RTL requirements.
+- Theme: single WordPress block theme (`bamero`), no child theme, with the existing RTL requirements and one canonical project stylesheet/design system (ADR-003).
 - PHP baseline: >= 8.2, consistent with Composer and CI.
 - Preserve the existing architecture unless the owner approves an ADR change.
 

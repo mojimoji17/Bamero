@@ -456,4 +456,120 @@ final class ThemeDesignSystemTest extends TestCase {
 			'The hooked customer-account block must stay aligned and styled inside the header.'
 		);
 	}
+
+	/**
+	 * Single-design-system contract: storefront markup must not carry inline
+	 * style attributes. Inline flex-basis/colour values bypass theme.json and
+	 * style.css tokens and were the original source of the 16 inline styles
+	 * (24%/76% columns, 54% PDP column, 8 swatch hex colours, spacing presets).
+	 */
+	public function test_templates_parts_and_patterns_have_no_inline_style_attributes(): void {
+		$files = array_merge(
+			(array) glob( self::path( self::THEME . '/templates/*.html' ) ),
+			(array) glob( self::path( self::THEME . '/parts/*.html' ) ),
+			(array) glob( self::path( self::THEME . '/patterns/*.php' ) )
+		);
+
+		$this->assertNotEmpty( $files, 'No templates, parts or patterns were found to inspect.' );
+
+		// The WooCommerce product-image block serializes a fixed aspect ratio
+		// through a `dimensions` attribute; it renders as a wrapper class, not
+		// an inline style, and is the only allowed style object in markup.
+		$allowed_style_object = '"style":{"dimensions":{"aspectRatio":"1"}}';
+
+		foreach ( $files as $file ) {
+			$contents = (string) file_get_contents( $file );
+			$relative = str_replace( self::$root . '/', '', $file );
+
+			$this->assertDoesNotMatchRegularExpression(
+				'/\sstyle\s*=/',
+				$contents,
+				"$relative must not carry an inline style attribute; use a class styled from style.css tokens."
+			);
+			$this->assertDoesNotMatchRegularExpression(
+				'/"style"\s*:/',
+				str_replace( $allowed_style_object, '', $contents ),
+				"$relative must not carry a block-attribute style object; use a class styled from style.css tokens."
+			);
+		}
+	}
+
+	/**
+	 * Every hex colour in the stylesheet must live in the single top-level
+	 * :root token block. A raw #fff or one-off hex inside a rule is how a
+	 * second, undocumented palette appears.
+	 */
+	public function test_stylesheet_hex_colours_live_only_in_the_root_token_block(): void {
+		$raw = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+		$css = (string) preg_replace( '/\/\*.*?\*\//s', '', $raw );
+
+		$this->assertSame(
+			1,
+			preg_match_all( '/^:root\s*\{/m', $css ),
+			'style.css must declare exactly one top-level :root token block (media-query overrides aside).'
+		);
+
+		$this->assertSame(
+			1,
+			preg_match( '/^:root\s*\{[^}]*\}/m', $css, $matches ),
+			'The top-level :root token block must exist.'
+		);
+
+		$outside_tokens = str_replace( $matches[0], '', $css );
+
+		$this->assertDoesNotMatchRegularExpression(
+			'/#[0-9a-fA-F]{3,8}\b/',
+			$outside_tokens,
+			'Hex colour literals belong in the :root token block only; rules must reference a token with var().'
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/\bvar\([^)]*,\s*#[0-9a-fA-F]{3,8}\b/',
+			$css,
+			'Fallback hex colour literals inside var() mask undefined tokens and bypass the palette.'
+		);
+	}
+
+	/**
+	 * A var(--bamero-…) reference to a token nobody declares silently falls
+	 * back to the inherited value. The 0.8.0 layer used an undefined fallback
+	 * token in several places; this guard keeps every custom property
+	 * resolvable from the stylesheet itself.
+	 */
+	public function test_stylesheet_bamero_tokens_are_all_defined(): void {
+		$raw = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+		$css = (string) preg_replace( '/\/\*.*?\*\//s', '', $raw );
+
+		preg_match_all( '/(--bamero-[a-z0-9-]+)\s*:/', $css, $defined_matches );
+		preg_match_all( '/var\(\s*(--bamero-[a-z0-9-]+)/', $css, $used_matches );
+
+		$defined = array_unique( $defined_matches[1] );
+		$used    = array_unique( $used_matches[1] );
+
+		$this->assertNotEmpty( $defined );
+		$this->assertSame(
+			array(),
+			array_values( array_diff( $used, $defined ) ),
+			'Every var(--bamero-*) reference must resolve to a token declared in style.css.'
+		);
+	}
+
+	/**
+	 * The luxury-layer contact icon used `var(--bamero-cta, #8A5A00)`, which
+	 * resolves to the CTA fill (#C9A227, 2.2:1 on white) instead of the dark
+	 * gold ink token and fails WCAG AA for 13px text. It must use gold-ink.
+	 */
+	public function test_contact_icon_text_uses_gold_ink_token(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/\.bamero-contact-icon\s*\{[^}]*color:\s*var\(--bamero-gold-ink\);/s',
+			$css,
+			'Contact icon text must use --bamero-gold-ink (5.93:1 on white), not the CTA fill token.'
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/\.bamero-contact-icon\s*\{[^}]*color:\s*var\(--bamero-cta\b/s',
+			$css,
+			'Contact icon text must not resolve to the bright CTA fill colour.'
+		);
+	}
 }

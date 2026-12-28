@@ -26,6 +26,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
   `ThemeStructureTest` now fails if a child theme or any additional project
   stylesheet reappears. No production deployment or commerce logic change is
   included in this change.
+- **Single token source and zero inline styles in markup.** `style.css` now
+  keeps every hex colour literal inside its single top-level `:root` token
+  block (`--bamero-surface-*`, `--bamero-card-border`, `--bamero-gold-ornament`,
+  `--bamero-swatch-1…8`), replaces 68 legacy `#fff` values and two undefined
+  token fallbacks with tokens, drops the duplicate `:root` palette block and an
+  exact duplicate hover rule, and fixes `.bamero-contact-icon` to use the 5.93:1
+  gold-ink token instead of the low-contrast CTA fill. Templates/parts/patterns
+  no longer contain inline `style` attributes: shop/PDP column widths, 404 and
+  single spacing, and the eight swatch colours moved to classes/tokens.
+  `ThemeDesignSystemTest` guards the token-only colour rule, defined
+  `--bamero-*` references and inline-style ban. No production deployment.
 
 ### Security
 

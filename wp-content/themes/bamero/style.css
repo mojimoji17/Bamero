@@ -59,7 +59,7 @@ Text Domain: bamero
 	--bamero-shadow-raised: 0 0.75rem 2rem rgba(36, 91, 138, 0.11);
 	--bamero-shadow-card: 0 0.15rem 0.45rem rgba(32, 40, 50, 0.04), 0 0.85rem 1.75rem -0.9rem rgba(36, 91, 138, 0.22);
 	--bamero-shadow-hover: 0 0.35rem 0.85rem rgba(32, 40, 50, 0.06), 0 1.35rem 2.4rem -1rem rgba(36, 91, 138, 0.3);
-	--bamero-shadow-primary: 0 0.65rem 1.35rem -0.5rem rgba(36, 91, 138, 0.55);
+	--bamero-shadow-primary: var(--bamero-shadow-cta);
 	--bamero-focus-ring: 0 0 0 3px rgba(36, 91, 138, 0.18);
 	--bamero-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--bamero-transition-fast: 160ms ease;
@@ -83,6 +83,23 @@ Text Domain: bamero
 	--bamero-shadow-cta: 0 0.7rem 1.45rem -0.5rem rgba(201, 162, 39, 0.38);
 	/* Gold ink for text/borders on light surfaces: #8A5A00 on white = 5.93:1. */
 	--bamero-gold-ink: #8A5A00;
+	/* Warm/neutral surface stops used by product and category stages. */
+	--bamero-surface-warm: #FAF9F6;
+	--bamero-surface-warm-strong: #FBF8F0;
+	--bamero-surface-neutral: #F6F7F8;
+	--bamero-card-border: rgba(138, 90, 0, 0.16);
+	/* Decorative gold ornament (hero kicker dot); never used as text. */
+	--bamero-gold-ornament: #B47B18;
+	/* Illustrative paint palette for the decorative hero swatches; never used
+	   for UI text, links, controls or status. */
+	--bamero-swatch-1: #143A52;
+	--bamero-swatch-2: #BA551C;
+	--bamero-swatch-3: #6D7C63;
+	--bamero-swatch-4: #C9A227;
+	--bamero-swatch-5: #7A4A21;
+	--bamero-swatch-6: #31435C;
+	--bamero-swatch-7: #8A3324;
+	--bamero-swatch-8: #2E6F5E;
 	--bamero-gutter: clamp(1rem, 3vw, 2rem);
 	--bamero-header-height: 4.75rem;
 
@@ -316,7 +333,7 @@ textarea:focus-visible {
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	cursor: pointer;
 	display: inline-flex;
 	font-family: inherit;
@@ -331,7 +348,7 @@ textarea:focus-visible {
 
 .woocommerce :where(a.button, button.button, input.button):not(.wp-element-button, .bamero-auth-submit):hover {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-2px);
 }
@@ -341,7 +358,7 @@ textarea:focus-visible {
 	select,
 	textarea
 ) {
-	background-color: #fff;
+	background-color: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	box-sizing: border-box;
@@ -500,7 +517,7 @@ input[type="radio"] {
 }
 
 .bamero-product-search .wp-block-search__inside-wrapper {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid rgba(36, 91, 138, 0.65);
 	border-radius: var(--bamero-radius-pill);
 	display: flex;
@@ -537,7 +554,7 @@ input[type="radio"] {
 	background: var(--wp--preset--color--primary);
 	border: 0;
 	border-radius: 0;
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: inline-flex;
 	flex: 0 0 auto;
 	height: 100%;
@@ -596,7 +613,7 @@ input[type="radio"] {
 }
 
 .bamero-header-inner > .wp-block-woocommerce-customer-account .wc-block-customer-account__link:hover {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border-color: var(--bamero-border-strong);
 	box-shadow: var(--bamero-shadow-soft);
 	transform: translateY(-1px);
@@ -638,7 +655,7 @@ input[type="radio"] {
 }
 
 .wp-block-woocommerce-mini-cart .wc-block-mini-cart__button:hover {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border-color: var(--bamero-border-strong);
 	box-shadow: var(--bamero-shadow-soft);
 	transform: translateY(-1px);
@@ -702,7 +719,7 @@ input[type="radio"] {
 /* Mobile navigation overlay */
 .bamero-primary-nav .wp-block-navigation__responsive-container-open {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: 0.65rem;
 	color: var(--wp--preset--color--contrast);
@@ -718,7 +735,7 @@ input[type="radio"] {
 }
 
 .bamero-primary-nav .wp-block-navigation__responsive-container.is-menu-open {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	color: var(--wp--preset--color--contrast);
 	padding: 1.25rem var(--bamero-gutter) 2rem;
 }
@@ -825,7 +842,7 @@ input[type="radio"] {
 .bamero-hero-kicker {
 	align-items: center;
 	align-self: flex-start;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-pill);
 	box-shadow: var(--bamero-shadow-soft);
@@ -891,7 +908,7 @@ input[type="radio"] {
 
 .bamero-hero-actions .wp-block-button:not(.is-style-outline) .wp-block-button__link {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 .bamero-hero-actions .wp-block-button:not(.is-style-outline) .wp-block-button__link:hover {
@@ -917,7 +934,7 @@ input[type="radio"] {
 }
 
 .bamero-swatch-panel {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-xl);
 	box-shadow:
@@ -941,6 +958,38 @@ input[type="radio"] {
 		0 0.2rem 0.45rem rgba(32, 40, 50, 0.1);
 	display: block;
 	height: 4.5rem;
+}
+
+.bamero-swatch-grid span:nth-child(1) {
+	background: var(--bamero-swatch-1);
+}
+
+.bamero-swatch-grid span:nth-child(2) {
+	background: var(--bamero-swatch-2);
+}
+
+.bamero-swatch-grid span:nth-child(3) {
+	background: var(--bamero-swatch-3);
+}
+
+.bamero-swatch-grid span:nth-child(4) {
+	background: var(--bamero-swatch-4);
+}
+
+.bamero-swatch-grid span:nth-child(5) {
+	background: var(--bamero-swatch-5);
+}
+
+.bamero-swatch-grid span:nth-child(6) {
+	background: var(--bamero-swatch-6);
+}
+
+.bamero-swatch-grid span:nth-child(7) {
+	background: var(--bamero-swatch-7);
+}
+
+.bamero-swatch-grid span:nth-child(8) {
+	background: var(--bamero-swatch-8);
 }
 
 .bamero-swatch-caption {
@@ -1000,7 +1049,7 @@ input[type="radio"] {
 
 .bamero-section-link a {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-pill);
 	box-shadow: var(--bamero-shadow-soft);
@@ -1030,7 +1079,7 @@ input[type="radio"] {
 	background: var(--wp--preset--color--primary);
 	border-color: var(--wp--preset--color--primary);
 	box-shadow: var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	transform: translateY(-1px);
 }
 
@@ -1054,7 +1103,7 @@ input[type="radio"] {
 }
 
 .bamero-category-card {
-	background: linear-gradient(180deg, #fff 0%, rgba(243, 245, 247, 0.55) 100%);
+	background: linear-gradient(180deg, var(--wp--preset--color--base) 0%, rgba(243, 245, 247, 0.55) 100%);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -1122,7 +1171,7 @@ input[type="radio"] {
 
 .bamero-category-card__arrow {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: 50%;
 	box-shadow: var(--bamero-shadow-soft);
@@ -1144,7 +1193,7 @@ input[type="radio"] {
 .bamero-category-card:hover .bamero-category-card__arrow {
 	background: var(--wp--preset--color--primary);
 	border-color: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	transform: translateX(-3px);
 }
 
@@ -1161,7 +1210,7 @@ input[type="radio"] {
 	border-radius: var(--bamero-radius-xl);
 	box-shadow: 0 1.75rem 3rem -1.75rem rgba(36, 91, 138, 0.55);
 	box-sizing: border-box;
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: grid;
 	gap: clamp(1.5rem, 4vw, 3rem);
 	grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -1170,7 +1219,7 @@ input[type="radio"] {
 }
 
 .bamero-guide__title {
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	font-size: var(--wp--preset--font-size--large);
 	font-weight: 700;
 	line-height: 1.5;
@@ -1186,12 +1235,12 @@ input[type="radio"] {
 
 .bamero-guide .wp-block-button.is-style-outline .wp-block-button__link {
 	border-color: rgba(255, 255, 255, 0.6);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 .bamero-guide .wp-block-button.is-style-outline .wp-block-button__link:hover {
-	background: #fff;
-	border-color: #fff;
+	background: var(--wp--preset--color--base);
+	border-color: var(--wp--preset--color--base);
 	color: var(--wp--preset--color--primary);
 }
 
@@ -1219,7 +1268,7 @@ input[type="radio"] {
 
 .bamero-guide__steps li::before {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border-radius: 50%;
 	color: var(--wp--preset--color--primary);
 	content: counter(bamero-step, persian);
@@ -1235,7 +1284,7 @@ input[type="radio"] {
 }
 
 .bamero-guide__steps strong {
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: block;
 	font-size: 0.95rem;
 	font-weight: 700;
@@ -1267,7 +1316,7 @@ input[type="radio"] {
 
 .bamero-trust-item {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-soft);
@@ -1355,7 +1404,7 @@ input[type="radio"] {
 }
 
 .bamero-product-card {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -1383,7 +1432,7 @@ input[type="radio"] {
 
 .bamero-product-card .wp-block-woocommerce-product-image,
 .bamero-product-card .wc-block-components-product-image {
-	background: linear-gradient(180deg, #fff 0%, var(--wp--preset--color--surface) 100%);
+	background: linear-gradient(180deg, var(--wp--preset--color--base) 0%, var(--wp--preset--color--surface) 100%);
 	border-bottom: 1px solid var(--bamero-border);
 	margin: 0;
 	overflow: hidden;
@@ -1479,7 +1528,7 @@ input[type="radio"] {
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		0 0.5rem 1rem -0.5rem rgba(36, 91, 138, 0.5);
 	box-sizing: border-box;
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: inline-flex;
 	flex: 1 1 auto;
 	font-size: 0.875rem;
@@ -1502,7 +1551,7 @@ input[type="radio"] {
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.2),
 		0 0.7rem 1.2rem -0.5rem rgba(36, 91, 138, 0.55);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-1px);
 }
@@ -1622,7 +1671,7 @@ input[type="radio"] {
 
 .wc-block-product-filters__open-overlay {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	box-sizing: border-box;
@@ -1681,7 +1730,7 @@ input[type="radio"] {
 
 @media (min-width: 1024px) {
 	.bamero-pdp-summary {
-		background: #fff;
+		background: var(--wp--preset--color--base);
 		border: 1px solid var(--bamero-border);
 		border-radius: var(--bamero-radius-xl);
 		box-shadow: var(--bamero-shadow-card);
@@ -1705,7 +1754,7 @@ input[type="radio"] {
 }
 
 .bamero-shop-toolbar select.orderby {
-	background-color: #fff;
+	background-color: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	color: var(--wp--preset--color--contrast);
@@ -1739,7 +1788,7 @@ input[type="radio"] {
 .wp-block-query-pagination a,
 .wp-block-query-pagination .page-numbers {
 	align-items: center;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: 0.65rem;
 	color: var(--wp--preset--color--contrast);
@@ -1768,7 +1817,7 @@ input[type="radio"] {
 	background: var(--wp--preset--color--primary);
 	border-color: var(--wp--preset--color--primary);
 	box-shadow: var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 /* --- 8. Single product -------------------------------------------------- */
@@ -1828,7 +1877,7 @@ input[type="radio"] {
 }
 
 .woocommerce-product-gallery .woocommerce-product-gallery__image {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-xl);
 	box-shadow: var(--bamero-shadow-soft);
@@ -1868,7 +1917,7 @@ input[type="radio"] {
 
 .woocommerce-product-gallery .flex-control-thumbs img {
 	aspect-ratio: 1 / 1;
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: 0.65rem;
 	cursor: pointer;
@@ -1991,7 +2040,7 @@ input[type="radio"] {
 }
 
 .single-product table.variations select {
-	background-color: #fff;
+	background-color: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	font-size: 0.9375rem;
@@ -2049,7 +2098,7 @@ input[type="radio"] {
 }
 
 .single-product .quantity input.qty {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	box-sizing: border-box;
@@ -2240,7 +2289,7 @@ input[type="radio"] {
 
 .woocommerce div.product .wp-block-woocommerce-product-details .woocommerce-tabs ul.tabs li.active a,
 .woocommerce div.product .wp-block-woocommerce-product-details .woocommerce-tabs ul.tabs li a:hover {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	box-shadow: 0 0.2rem 0.65rem -0.25rem rgba(36, 91, 138, 0.28);
 	color: var(--wp--preset--color--primary);
 }
@@ -2367,7 +2416,7 @@ input[type="radio"] {
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	cursor: pointer;
 	font-size: 0.875rem;
 	font-weight: 700;
@@ -2381,7 +2430,7 @@ input[type="radio"] {
 
 .woocommerce-Reviews .submit:hover {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-1px);
 }
@@ -2574,7 +2623,7 @@ main > .wp-block-post-title,
 }
 
 .wc-block-cart-item__image img {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: 0.65rem;
 	box-sizing: border-box;
@@ -2592,7 +2641,7 @@ main > .wp-block-post-title,
 
 .wc-block-cart__sidebar,
 .wc-block-checkout__sidebar {
-	background: linear-gradient(180deg, #fff 0%, var(--wp--preset--color--surface) 100%);
+	background: linear-gradient(180deg, var(--wp--preset--color--base) 0%, var(--wp--preset--color--surface) 100%);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -2714,7 +2763,7 @@ main > .wp-block-post-title,
 
 .woocommerce-account .u-columns > .u-column1,
 .woocommerce-account .u-columns > .u-column2 {
-	background: linear-gradient(180deg, #fff 0%, var(--wp--preset--color--surface) 100%);
+	background: linear-gradient(180deg, var(--wp--preset--color--base) 0%, var(--wp--preset--color--surface) 100%);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -2780,7 +2829,7 @@ main > .wp-block-post-title,
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	cursor: pointer;
 	font-size: 0.9375rem;
 	font-weight: 700;
@@ -2795,7 +2844,7 @@ main > .wp-block-post-title,
 .woocommerce-account button.button:hover,
 .woocommerce-account .woocommerce-Button:hover {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-1px);
 }
@@ -2841,7 +2890,7 @@ main > .wp-block-post-title,
 }
 
 .woocommerce-account .woocommerce-MyAccount-navigation ul {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-soft);
@@ -2875,13 +2924,13 @@ main > .wp-block-post-title,
 .woocommerce-account .woocommerce-MyAccount-navigation li.is-active a {
 	background: var(--wp--preset--color--primary);
 	box-shadow: var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	font-weight: 700;
 }
 
 .woocommerce-account .woocommerce-MyAccount-navigation li.is-active a:hover {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 .woocommerce-account .woocommerce-MyAccount-content {
@@ -2923,7 +2972,7 @@ main > .wp-block-post-title,
 
 /* SMS OTP authentication, phone-change and logout panels (ADR-005). */
 .bamero-auth {
-	background: linear-gradient(180deg, #fff 0%, var(--wp--preset--color--surface) 100%);
+	background: linear-gradient(180deg, var(--wp--preset--color--base) 0%, var(--wp--preset--color--surface) 100%);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -2984,7 +3033,7 @@ main > .wp-block-post-title,
 }
 
 .bamero-auth-field input:not([type="checkbox"]) {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border-strong);
 	border-radius: 0.65rem;
 	box-sizing: border-box;
@@ -3041,7 +3090,7 @@ main > .wp-block-post-title,
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		var(--bamero-shadow-primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	cursor: pointer;
 	font-size: 0.9375rem;
 	font-weight: 700;
@@ -3056,7 +3105,7 @@ main > .wp-block-post-title,
 
 .bamero-auth-submit:hover {
 	background: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-1px);
 }
@@ -3119,6 +3168,19 @@ main > .wp-block-post-title,
 .wp-single-post main,
 .wp-block-query main {
 	padding-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+/* Template spacing helpers replace block-level inline style attributes. */
+.bamero-page-spacing {
+	margin-block: var(--wp--preset--spacing--50);
+}
+
+.bamero-post-terms {
+	padding-block-start: var(--wp--preset--spacing--40);
+}
+
+.bamero-post-navigation {
+	margin-block-start: var(--wp--preset--spacing--30);
 }
 
 main .wp-block-post-content {
@@ -3196,7 +3258,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 		radial-gradient(38rem 22rem at 92% -20%, rgba(109, 155, 184, 0.2), transparent 68%),
 		radial-gradient(32rem 20rem at 4% 110%, rgba(201, 174, 120, 0.12), transparent 72%),
 		var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	margin-block-start: clamp(2.5rem, 6vw, 4.5rem);
 	overflow: hidden;
 	padding-block: clamp(2.25rem, 4vw, 3.5rem) 1.35rem;
@@ -3230,7 +3292,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 }
 
 .bamero-site-footer .wp-block-heading {
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	font-weight: 700;
 	line-height: 1.5;
 	margin: 0 0 0.65rem;
@@ -3291,14 +3353,14 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 }
 
 .bamero-footer-links a:hover {
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	text-decoration: underline;
 	transform: translateX(-2px);
 }
 
 .bamero-site-footer a:focus-visible {
 	border-radius: 0.35rem;
-	outline-color: #fff;
+	outline-color: var(--wp--preset--color--base);
 }
 
 .bamero-footer-bottom {
@@ -3332,7 +3394,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 }
 
 .wp-block-woocommerce-empty-cart-block .wc-block-grid.has-4-columns .wc-block-grid__product {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-card);
@@ -3409,7 +3471,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
 		0 0.45rem 0.95rem -0.5rem rgba(36, 91, 138, 0.5);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: inline-flex;
 	font-size: 0.875rem;
 	font-weight: 700;
@@ -3429,7 +3491,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.2),
 		0 0.7rem 1.2rem -0.5rem rgba(36, 91, 138, 0.55);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	filter: brightness(0.95);
 	transform: translateY(-1px);
 }
@@ -3451,7 +3513,7 @@ main .wp-block-post-content a:where(:not(.wp-block-button__link, .wp-element-but
 	background: rgba(255, 255, 255, 0.14);
 	border: 1px solid rgba(255, 255, 255, 0.28);
 	border-radius: var(--bamero-radius-sm);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	display: inline-flex;
 	font-size: 0.875rem;
 font-weight: 700;
@@ -3467,7 +3529,7 @@ font-weight: 700;
 .bamero-footer-action:hover {
 	background: color-mix(in oklch, white 24%, transparent);
 	border-color: color-mix(in oklch, white 40%, transparent);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 	text-decoration: none;
 	transform: translateY(-1px);
 }
@@ -3477,7 +3539,7 @@ font-weight: 700;
 .bamero-icon-whatsapp,
 .bamero-icon-instagram,
 .bamero-icon-map {
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 /* Isolate LTR number runs inside RTL text so phone/address digits do not
@@ -3516,7 +3578,7 @@ font-weight: 700;
 }
 
 .bamero-product-card {
-	background: #fff;
+	background: var(--wp--preset--color--base);
 	border: 1px solid var(--bamero-border);
 	border-radius: var(--bamero-radius-lg);
 	box-shadow: var(--bamero-shadow-soft);
@@ -3666,7 +3728,7 @@ font-weight: 700;
 .woocommerce-MyAccount-navigation li a:hover {
 	background: var(--wp--preset--color--primary);
 	border-color: var(--wp--preset--color--primary);
-	color: #fff;
+	color: var(--wp--preset--color--base);
 }
 
 /* --- Phase 3 unification (header actions, 404/no-results, responsive) ----- */
@@ -4393,13 +4455,6 @@ font-weight: 700;
    elevated cards and calmer, more readable small-screen layouts.
    ========================================================================= */
 
-:root {
-	/* The CTA tokens (--bamero-cta, -hover, -active, -shadow-cta) are
-	   declared once in the :root token block at the top of this file. */
-	--bamero-shadow-primary: var(--bamero-shadow-cta);
-	--bamero-card-border: rgba(138, 90, 0, 0.16);
-	--bamero-card-highlight: rgba(201, 174, 120, 0.18);
-}
 
 /* Gold is reserved for actions; the established blue remains the brand/navigation colour. */
 :where(.wp-block-button:not(.is-style-outline)) .wp-block-button__link,
@@ -4450,12 +4505,6 @@ button.wc-block-components-button:hover {
 	color: var(--wp--preset--color--contrast);
 }
 
-.bamero-guide .wp-block-button.is-style-outline .wp-block-button__link:hover {
-	background: #fff;
-	border-color: #fff;
-	color: var(--wp--preset--color--primary);
-}
-
 /* Elevated cards: clearer edges, more intentional image stage and stronger hover affordance. */
 .bamero-product-card,
 .bamero-category-card {
@@ -4487,7 +4536,7 @@ button.wc-block-components-button:hover {
 .bamero-product-card .wc-block-components-product-image {
 	background:
 		radial-gradient(ellipse at 50% 42%, rgba(201, 174, 120, 0.13), transparent 67%),
-		linear-gradient(145deg, #fff 0%, #f6f7f8 100%);
+		linear-gradient(145deg, var(--wp--preset--color--base) 0%, var(--bamero-surface-neutral) 100%);
 	border-bottom-color: rgba(36, 91, 138, 0.08);
 }
 
@@ -4526,18 +4575,18 @@ button.wc-block-components-button:hover {
 .bamero-category-card {
 	background:
 		radial-gradient(circle at 100% 0, rgba(201, 174, 120, 0.13), transparent 42%),
-		linear-gradient(145deg, #fff 0%, #faf9f6 100%);
+		linear-gradient(145deg, var(--wp--preset--color--base) 0%, var(--bamero-surface-warm) 100%);
 	gap: 1.25rem;
 }
 
 .bamero-category-card__marker {
-	background: linear-gradient(90deg, #8A5A00, #C9AE78);
+	background: linear-gradient(90deg, var(--bamero-gold-ink), var(--wp--preset--color--accent));
 	height: 0.42rem;
 	width: 2.8rem;
 }
 
 .bamero-category-card__arrow {
-	background: #fbf8f0;
+	background: var(--bamero-surface-warm-strong);
 	border-color: rgba(138, 90, 0, 0.18);
 	color: var(--bamero-gold-ink);
 }
@@ -4560,7 +4609,7 @@ button.wc-block-components-button:hover {
 }
 
 .bamero-shop-toolbar {
-	background: linear-gradient(135deg, #fff, #faf9f6);
+	background: linear-gradient(135deg, var(--wp--preset--color--base), var(--bamero-surface-warm));
 	border: 1px solid var(--bamero-card-border);
 	border-radius: 1rem;
 	padding: 0.7rem 0.9rem;
@@ -4579,7 +4628,7 @@ button.wc-block-components-button:hover {
 }
 
 .bamero-hero-kicker::before {
-	background: #B47B18;
+	background: var(--bamero-gold-ornament);
 	box-shadow: 0 0 0 4px rgba(201, 174, 120, 0.2);
 }
 
@@ -4773,8 +4822,8 @@ button.wc-block-components-button:hover {
 /* Store filters and product detail hierarchy. */
 .bamero-filter-sidebar {
 	align-self: start;
-	background: var(--wp--preset--color--surface, #fff);
-	border: 1px solid var(--bamero-card-border, rgba(32, 40, 50, 0.12));
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-card-border);
 	border-radius: 1rem;
 	padding: 1rem;
 }
@@ -4794,8 +4843,8 @@ button.wc-block-components-button:hover {
 	gap: clamp(1.25rem, 3vw, 3rem);
 }
 .bamero-pdp-summary {
-	background: var(--wp--preset--color--surface, #fff);
-	border: 1px solid var(--bamero-card-border, rgba(32, 40, 50, 0.12));
+	background: var(--wp--preset--color--surface);
+	border: 1px solid var(--bamero-card-border);
 	border-radius: 1.25rem;
 	padding: clamp(1rem, 2.5vw, 1.75rem);
 }
@@ -4952,7 +5001,7 @@ button.wc-block-components-button:hover {
 	padding: 0.5rem 0.75rem;
 	border-radius: 8px;
 	background: rgba(138, 90, 0, 0.08);
-	color: var(--bamero-cta, #8A5A00);
+	color: var(--bamero-gold-ink);
 	text-decoration: none;
 	font-size: 0.85rem;
 	font-weight: 500;

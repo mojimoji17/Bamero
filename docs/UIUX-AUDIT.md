@@ -197,6 +197,28 @@ tooling before larger refactors.
 
 ## 7. Known limitations, UNKNOWNs and owner actions
 
+- **Mini-cart drawer keyboard containment — defect confirmed and fixed in the
+  `fix/mini-cart-drawer-inert` PR (2026-12-28):** WooCommerce Blocks 11.3.2
+  renders `.wc-block-mini-cart__drawer` in the DOM on every page. Closed, it
+  sits off-canvas with `aria-hidden="true"` but only `pointer-events: none`,
+  so its links stay in the sequential focus order. Reproduced live
+  (Chromium 156 CDP against `https://bamero.ir/shop/` at 390px): tabbing from
+  the last footer focusable moves focus into the closed drawer
+  (`inDrawer: true` while `aria-hidden="true"`); axe 4.10.2 reports the
+  serious `aria-hidden-focus` violation. A `visibility: hidden` rule was
+  rejected because it would skip the drawer's 0.3s transform slide-out (and
+  replacing `transition` would break WooCommerce's own transform transition).
+  The fix mirrors `aria-hidden` to the standard `inert` property from
+  `assets/js/bamero-a11y.js` (enqueued sitewide in the footer), keeping the
+  animation and removing the closed subtree from tab order and the
+  accessibility tree. Verified on the live DOM by injecting the shipped
+  script: axe `aria-hidden-focus` 1 → 0 violations; Tab from the last
+  footer focusable skips the drawer; opening the drawer drops `inert` and
+  moves focus inside; closing restores it. Unit coverage:
+  `tests/js/bamero-a11y.test.mjs` (4 tests) and
+  `ThemeBootstrapTest::test_a11y_script_is_enqueued_sitewide_in_the_footer()`.
+  Upstream cause remains in WooCommerce Blocks 11.3.2; if the store upgrades
+  WooCommerce and upstream fixes the drawer, this shim can be removed.
 - **Visual pixel review is UNKNOWN:** the agent produced and structurally
   checked 21 screenshots but cannot view images; the owner should inspect the
   artifacts and approve the visual design.

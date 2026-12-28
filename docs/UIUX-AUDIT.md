@@ -4,15 +4,18 @@ Last updated: 2026-12-27
 Status: PR #117 squash-merged to `main` as `031aeab`
 (`fix(theme): real-theme UI/UX audit fixes and live verification evidence
 (#117)`); PR #119 merged as `c8c0bb6` removed the proprietary IranSharp font
-and switched the theme to licensed Vazir-only. Exact-main verification after
-PR #119 is recorded in `docs/TEST-EVIDENCE.md` **T-050** (UIUX run
-`52110142352`, CI push run `52110089131`); repository hardening evidence is
-**T-049**, and earlier real-theme runs are **T-048** (UIUX run `52104129238`,
-CI push run `52104102545`) and **T-047** (UIUX run `51977394369`, CI run
-`51977399705`). No production deployment, database, payment or authentication
-change was made.
+and switched the theme to licensed Vazir-only; PR #120 merged as `75fe0a8`.
+Exact-main verification after PR #119 is recorded in `docs/TEST-EVIDENCE.md`
+**T-050** (UIUX run `52110142352`, CI push run `52110089131`); production
+deployment of `75fe0a8` and the live Chromium/accessibility/SEO matrix are
+recorded in **T-051**. Repository hardening evidence is **T-049**, and earlier
+real-theme runs are **T-048** (UIUX run `52104129238`, CI push run
+`52104102545`) and **T-047** (UIUX run `51977394369`, CI run `51977399705`).
+No production database, payment or authentication change was made; the
+production storefront was deployed from `75fe0a8` and read-only/cart smoke was
+run without orders, payments or SMS (T-051).
 
-Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**,
+Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
 `docs/RELEASE-GATES.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
@@ -40,7 +43,9 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**,
   `tools/verify-iransharp-subset.py` helpers; a guard rejects any non-Vazir
   face or placeholder licence text. Earlier screenshots (T-047/T-048) were
   captured while IranSharp was primary; T-050 re-verified the Vazir-only theme
-  on exact `main` after PR #119 merged (21 unique valid PNGs + Lighthouse).
+  on exact `main` after PR #119 merged (21 unique valid PNGs + Lighthouse);
+  T-051 re-verified the deployed `75fe0a8` theme in a live Chromium matrix
+  (Vazir fonts, lazy images, overflow, axe, live SEO metadata).
   An async preload of Vazir-Bold was reverted earlier (PR #96) because it
   produced CLS 0.118.
 - **Design tokens:** centralized in `style.css` §1 (`:root` radii, borders,
@@ -192,23 +197,55 @@ tooling before larger refactors.
 
 ## 7. Known limitations, UNKNOWNs and owner actions
 
+- **Mini-cart drawer keyboard containment — defect confirmed and fixed in the
+  `fix/mini-cart-drawer-inert` PR (2026-12-28):** WooCommerce Blocks 11.3.2
+  renders `.wc-block-mini-cart__drawer` in the DOM on every page. Closed, it
+  sits off-canvas with `aria-hidden="true"` but only `pointer-events: none`,
+  so its links stay in the sequential focus order. Reproduced live
+  (Chromium 156 CDP against `https://bamero.ir/shop/` at 390px): tabbing from
+  the last footer focusable moves focus into the closed drawer
+  (`inDrawer: true` while `aria-hidden="true"`); axe 4.10.2 reports the
+  serious `aria-hidden-focus` violation. A `visibility: hidden` rule was
+  rejected because it would skip the drawer's 0.3s transform slide-out (and
+  replacing `transition` would break WooCommerce's own transform transition).
+  The fix mirrors `aria-hidden` to the standard `inert` property from
+  `assets/js/bamero-a11y.js` (enqueued sitewide in the footer), keeping the
+  animation and removing the closed subtree from tab order and the
+  accessibility tree. Verified on the live DOM by injecting the shipped
+  script: axe `aria-hidden-focus` 1 → 0 violations; Tab from the last
+  footer focusable skips the drawer; opening the drawer drops `inert` and
+  moves focus inside; closing restores it. Unit coverage:
+  `tests/js/bamero-a11y.test.mjs` (4 tests) and
+  `ThemeBootstrapTest::test_a11y_script_is_enqueued_sitewide_in_the_footer()`.
+  Upstream cause remains in WooCommerce Blocks 11.3.2; if the store upgrades
+  WooCommerce and upstream fixes the drawer, this shim can be removed.
 - **Visual pixel review is UNKNOWN:** the agent produced and structurally
   checked 21 screenshots but cannot view images; the owner should inspect the
   artifacts and approve the visual design.
-- **Manual accessibility/device checks are UNKNOWN:** keyboard-only traversal,
-  screen-reader sampling, 200% zoom, physical touch targets and the full
-  viewport matrix (360, 768, 1024, 1440, 1920) were not executed; automated
-  Lighthouse a11y 100 is not a WCAG 2.2 AA conformance certificate.
-- **Commerce paths not executed end-to-end:** checkout loaded with a product,
-  but no payment method was configured and no order was placed; order
-  confirmation, real Zibal checkout/callback/inquiry, Melipayamak SMS OTP,
-  account registration/login, and real customer data remain UNKNOWN.
+- **Manual accessibility/device checks remain UNKNOWN:** T-051 executed an
+  automated Chromium matrix at 320/390/768/1280/1920px (console/page errors,
+  document overflow, lazy images, fonts, axe) but not keyboard-only traversal,
+  screen-reader sampling, 200% zoom, physical touch targets or assistive-tech
+  verification. Automated axe/Lighthouse a11y is not a WCAG 2.2 AA conformance
+  certificate.
+- **Commerce paths not executed end-to-end:** T-051 added/removed a cart item
+  via the WooCommerce Store API and loaded checkout with an item and with an
+  empty cart (empty cart redirects to `/cart/`), but no payment method was
+  configured and no order/payment was submitted; order confirmation, real
+  Zibal checkout/callback/inquiry, Melipayamak SMS OTP, account
+  registration/login, and real customer data remain UNKNOWN.
 - **Data-dependent features:** unit-price/coverage fields remain disabled for
   real products until the owner supplies real package/coverage/source data
   (`docs/RELEASE-GATES.md`).
-- **Production/staging host performance and SEO output are UNKNOWN:**
-  measured only on the temp CI runtime; production hosting, caching, HTTP/TLS,
-  redirects and live metadata need staging verification.
+- **Production/staging host performance and SEO are partially verified (T-051):**
+  live HTTP 200s, valid TLS/HSTS/HTTP2, core sitemap 200 with three
+  sub-sitemaps, live meta/OG/JSON-LD on the home page, and cold CDP metrics
+  for `/` at 320px (TTFB 29ms, LCP 744ms, load 853ms, 286KB) were measured.
+  `/sitemap_index.xml` still returns 404 despite Rank Math's sitemap module
+  being on (owner/ops action), `/shop/` repeats at ~5.1s after a ~15.3s first
+  load and `/home` at ~2.5–4.7s, and no production Lighthouse run was possible
+  (not installed; CDP metrics only). Staging, full caching/tuning and Search
+  Console state remain unverified.
 - **Font license:** resolved on 2026-12-27 by removing the proprietary
   IranSharp font, its placeholder licence file and its tooling; the only
   bundled family is Vazir with its `Vazir-LICENSE.txt` and automated guards.
@@ -217,12 +254,22 @@ tooling before larger refactors.
   vulnerability alerts are enabled; `main` allows squash merges only, deletes
   branches on merge, and requires all seven CI contexts with strict checks,
   linear history, conversation resolution, admins enforced, and force-push /
-  deletion blocked. Required approving reviews is still 0 at PR #120 time; the
-  checklist's final step sets it to 1 after the hardening PRs merge, which
-  then requires a second reviewer for every future merge. Secret scanning and
+  deletion blocked. Required approving reviews was 0 at PR #120 time and is
+  now `1` (applied 2026-12-27); GitHub still forbids self-approval, so the
+  sole collaborator/owner must review future PRs. Secret scanning and
   push protection are enabled; non-provider (generic) patterns and validity
   checks remain disabled — the REST PATCH returns 200 without changing state
   and the repository UI shows no controls for them, matching GitHub's paid
   Secret Protection requirements. The owner must enable them on an eligible
   plan/UI or record a compensating decision.
+- **Open a11y finding (T-051):** automated axe reports one serious
+  `aria-hidden-focus` violation on `.wc-block-mini-cart__drawer` when the cart
+  is empty (WooCommerce Blocks 11.3.2 binds `aria-hidden` to `cartIsEmpty`
+  without making the drawer inert). Owner/ops action: evaluate a WooCommerce
+  update or a theme-level `inert`/focus-management fix in a PR; it was not
+  changed in this deployment.
+- **Open SEO routing finding (T-051):** `/sitemap_index.xml` returns 404 while
+  Rank Math's sitemap module is enabled; `/wp-sitemap.xml` returns 200 with
+  pages/products/product_cat sub-sitemaps. Verify Rank Math's rewrite/sitemap
+  routing or add a canonical redirect; the core sitemap remains valid.
 - **CSS debt** described in §5 remains for a dedicated follow-up.

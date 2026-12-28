@@ -51,9 +51,10 @@ repository does not hold.
   licence compliance; `ThemeFontBundleTest` fails if any non-Vazir face or
   placeholder licence template returns.
 - **Customer authentication:** `bamero-auth` plugin (ADR-005), merged to main
-  (PR #102, #103) but not deployed, using native WordPress auth/session APIs and
-  Melipayamak SMS OTP; deterministic unit tests use stubs only. Live provider
-  delivery and staging verification are `UNKNOWN`.
+  (PR #102, #103) and active on production, using native WordPress
+  auth/session APIs and Melipayamak SMS OTP; deterministic unit tests use stubs
+  only. No Melipayamak sender/credentials are configured, so live provider
+  delivery and OTP verification are `UNKNOWN`.
 - **Stack baseline:** PHP 8.2+, PHPStan level 6 with WP/WC stubs, PHPUnit 11 (ADR-004).
 
 ---
@@ -125,6 +126,53 @@ them after any DNS, certificate, or nginx change.
 
 ---
 
+## 2.2 Post-deploy verification (2026-12-27, production `75fe0a8`)
+
+Deployment was authorized by the owner and executed from local `main`
+`75fe0a8` (not from unmerged PRs). Evidence is also recorded in
+`docs/TEST-EVIDENCE.md` **T-051**.
+
+- **Source/server state:** `/var/www/bamero` on `75fe0a8`, clean, `origin/main`
+  in sync; previous HEAD preserved on
+  `backup/pre-75fe0a8-20261227-224321`; backup directory
+  `/root/backups/bamero-deploy-75fe0a8-20261227-224321` contains the old
+  theme/plugins, `BEFORE.md5`, `AFTER.md5` and `php-lint.log`.
+- **Files/runtime:** live theme/plugins copied and chowned to
+  `www-data:www-data`; PHP 8.4 FPM reloaded; `php -l` passed on 40
+  repo-managed files; live theme `style.css`/`theme.json`/`functions.php` MD5s
+  match the repo and live plugin directory hashes match the repo exactly.
+- **Live HTTP:** `200` for `/`, `/shop/`, `/cart/`, `/my-account/`,
+  `/product-category/paint-coating/`, `/selection-guide/`, `/about-bamero/`;
+  `/checkout/` returns `302` to `/cart/` with an empty cart;
+  `/wp-json/wc/store/v1/cart` returns `200`.
+- **WordPress runtime:** `bamero 0.7.0`, environment `production`, HPOS
+  enabled/sync false, orders `0`, currency `IRR`, active plugins include
+  `bamero-auth`, `bamero-commerce`, `bamero-zibal`, WooCommerce and Rank Math;
+  gateway `bamero_zibal` disabled; no Melipayamak options/credentials.
+- **Browser matrix (Chromium 156 CDP, production):** 320/390/768/1280/1920px
+  across the key routes; zero console errors/page exceptions, zero
+  document-level horizontal overflow, lazy images loading after scroll, Vazir
+  fonts loaded. Automated axe: one serious `aria-hidden-focus` on
+  `.wc-block-mini-cart__drawer` when the cart is empty (WooCommerce Blocks
+  11.3.2); owner/ops action, not changed in this deployment.
+- **Commerce smoke:** Store API cart add/remove succeeded; order count remained
+  `0` before/after; checkout with an item was rendered but not submitted; no
+  order, payment or SMS was created. `/checkout/` with an empty cart redirects
+  to `/cart/`.
+- **SEO/runtime:** `/wp-sitemap.xml` `200` with pages/products/product_cat
+  sub-sitemaps; `/sitemap_index.xml` `404` despite Rank Math's sitemap module
+  being on (owner/ops routing action). `/shop/` repeat latency ~5.1s after a
+  ~15.3s first load; `/home` ~2.5–4.7s; cold CDP `/` at 320px: TTFB 29ms,
+  LCP 744ms, load 853ms, 286KB. No production Lighthouse run (not installed).
+- **Not executed / owner actions:** backup→restore drill, real Zibal payment
+  and callback/inquiry, Melipayamak OTP/SMS (no credentials/sender), manual
+  keyboard/screen-reader/touch/200% zoom/assistive-tech review, production
+  Lighthouse and full caching/tuning, Search Console. The database/uploads/
+  wp-config were not changed by the deployment; only theme/plugin files and
+  the WordPress runtime were updated.
+
+---
+
 ## 3. Deploy
 
 **There is no deploy pipeline in this repository.** `.github/workflows/` contains
@@ -164,10 +212,9 @@ CI runs those seven jobs on every push and every pull request:
 > **Do not deploy a commit whose CI run is red — or absent.** All seven status
 > checks are required on `main` (verified via API on 2026-12-27, backlog
 > `H-03`), squash is the only allowed merge method, and merged branches are
-> deleted. Required approving reviews was still 0 at that verification; the
-> checklist's final step sets it to 1 after the hardening PRs merge, after
-> which an author cannot self-merge and needs a second reviewer. Before the
-> required checks existed, one payment-security PR
+> deleted. Required approving reviews is now 1 (applied 2026-12-27); after
+> that an author cannot self-merge and needs a second reviewer/owner approval.
+> Before the required checks existed, one payment-security PR
 > merged with **zero checks attached** (PR #19, `docs/TEST-EVIDENCE.md` T-022).
 
 ---
@@ -359,10 +406,9 @@ These are recorded because each one has actually happened in this repository.
 5. **Required checks are configured on `main` (`H-03`, verified via API
    2026-12-27: all seven contexts including `JavaScript storefront UX tests
    (node --test)`, strict checks, squash-only merge, delete branch on merge).
-   Required approving reviews is still 0 at the time of PR #119; the final
-   checklist step sets it to 1 after the hardening PRs merge.** A red required
-   check blocks the merge; once approvals = 1, an author needs another
-   reviewer and cannot self-merge.
+   Required approving reviews is 1 (applied 2026-12-27).** A red required
+   check blocks the merge; with approvals = 1, an author needs another
+   reviewer/owner approval and cannot self-merge.
 
 ---
 
@@ -450,7 +496,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-050).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-051).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

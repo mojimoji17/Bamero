@@ -106,18 +106,22 @@ final class ThemeBootstrapTest extends TestCase {
 	 * anything - which is why the two registrations are asserted TOGETHER.
 	 * bamero_defer_jquery is registered in the parent file (before the child
 	 * loads) but fires at priority 25, after both enqueue handlers.
+	 * bamero_enqueue_a11y_fixes is also registered in the parent file, right
+	 * after the parent stylesheet handler at the same priority 10: it only
+	 * registers the accessibility script and must not disturb the
+	 * 10-before-20 style contract asserted here.
 	 */
 	public function test_child_enqueues_after_the_parent_so_its_overrides_win(): void {
 		$this->assertSame(
-			array( 'bamero_enqueue_styles', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles', 'bamero_child_enqueue_styles' ),
+			array( 'bamero_enqueue_styles', 'bamero_enqueue_a11y_fixes', 'bamero_defer_jquery', 'bamero_drop_legacy_woocommerce_styles', 'bamero_child_enqueue_styles' ),
 			WpStubs::$action_callbacks['wp_enqueue_scripts'] ?? array(),
-			'wp_enqueue_scripts must hold the parent handler, the jquery deferral, the legacy-style cleanup, then the child handler, in that registration order.'
+			'wp_enqueue_scripts must hold the parent handler, the a11y script handler, the jquery deferral, the legacy-style cleanup, then the child handler, in that registration order.'
 		);
 
 		$this->assertSame(
-			array( 10, 25, 100, 20 ),
+			array( 10, 10, 25, 100, 20 ),
 			WpStubs::$action_priorities['wp_enqueue_scripts'] ?? array(),
-			'The parent must be priority 10, the child priority 20, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
+			'The parent must be priority 10 (stylesheet and a11y script), the child priority 20, the jquery deferral 25, and the legacy-style dequeue 100 so it runs after WooCommerce enqueues its styles.'
 		);
 	}
 
@@ -318,6 +322,40 @@ final class ThemeBootstrapTest extends TestCase {
 			WpStubs::$enqueued_styles[1]['ver'],
 			'The child entry must read wp_get_theme()->get( "Version" ) - the active stylesheet theme, not the template theme.'
 		);
+	}
+
+	/**
+	 * The mini-cart drawer renders on every page (header template part), so
+	 * its keyboard containment script must ship on every page too - not only
+	 * on product pages like the coverage calculator. Without this enqueue the
+	 * closed drawer keeps aria-hidden focusable links reachable by Tab
+	 * (axe "aria-hidden-focus", reproduced on the live matrix).
+	 *
+	 * Input:    wp_enqueue_scripts fired through the WordPress stubs
+	 * Action:   read back what wp_enqueue_script() received
+	 * Expected: bamero-a11y registered sitewide, parent-directory source,
+	 *           no dependencies, filemtime version, footer placement
+	 * Actual:   see assertions below
+	 */
+	public function test_a11y_script_is_enqueued_sitewide_in_the_footer(): void {
+		WpStubs::fire_action( 'wp_enqueue_scripts' );
+
+		$this->assertArrayHasKey(
+			'bamero-a11y',
+			WpStubs::$registered_scripts,
+			'The a11y script must be registered by wp_enqueue_scripts on every page: the mini-cart drawer markup it fixes is rendered site-wide.'
+		);
+
+		$script = WpStubs::$registered_scripts['bamero-a11y'];
+
+		$this->assertSame(
+			WpStubs::$template_directory_uri . '/assets/js/bamero-a11y.js',
+			$script[0],
+			'The a11y script must resolve against the TEMPLATE directory URI so it keeps loading when the child theme is the active stylesheet.'
+		);
+		$this->assertSame( array(), $script[1], 'The a11y script must not depend on jQuery or any other handle: it runs before user interaction.' );
+		$this->assertSame( true, $script[3], 'The a11y script must load in the footer, after the server-rendered drawer markup exists.' );
+		$this->assertMatchesRegularExpression( '/^\d+$/', (string) $script[2], 'The a11y script must be versioned by filemtime so deploys invalidate the cache.' );
 	}
 
 	/**

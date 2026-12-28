@@ -150,7 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run JavaScript storefront UX tests
-        run: node --test tests/js/bamero-commerce-ux.test.mjs
+        run: node --test tests/js/bamero-commerce-ux.test.mjs tests/js/bamero-a11y.test.mjs
 
   zibal-sandbox-smoke:
     name: Zibal sandbox smoke (request -> verify -> inquiry)

@@ -50,6 +50,30 @@ function bamero_enqueue_styles(): void {
 add_action( 'wp_enqueue_scripts', 'bamero_enqueue_styles' );
 
 /**
+ * Enqueue the storefront accessibility script on every page.
+ *
+ * The mini-cart drawer markup is rendered site-wide, so its keyboard
+ * containment fix must ship site-wide too; see
+ * assets/js/bamero-a11y.js for the defect and evidence.
+ */
+function bamero_enqueue_a11y_fixes(): void {
+	$rel_path = '/assets/js/bamero-a11y.js';
+	$abs_path = get_template_directory() . $rel_path;
+	if ( ! file_exists( $abs_path ) ) {
+		return;
+	}
+
+	wp_enqueue_script(
+		'bamero-a11y',
+		get_template_directory_uri() . $rel_path,
+		array(),
+		(string) filemtime( $abs_path ),
+		true
+	);
+}
+add_action( 'wp_enqueue_scripts', 'bamero_enqueue_a11y_fixes' );
+
+/**
  * Load jQuery and its migrate shim with a delayed strategy.
  *
  * They are the only render-blocking scripts in <head> (jQuery 34.9 KB +

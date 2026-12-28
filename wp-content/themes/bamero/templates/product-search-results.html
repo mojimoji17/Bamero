@@ -1,4 +1,4 @@
-<!-- wp:template-part {"slug":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
 <!-- wp:group {"tagName":"main","className":"bamero-shop-page","layout":{"inherit":true,"type":"constrained"}} -->
 <main class="wp-block-group bamero-shop-page">
@@ -63,6 +63,9 @@
 
 		<!-- wp:column {"className":"bamero-shop-results"} -->
 		<div class="wp-block-column bamero-shop-results">
+			<!-- wp:heading {"level":2,"className":"screen-reader-text"} -->
+			<h2 class="wp-block-heading screen-reader-text">محصولات</h2>
+			<!-- /wp:heading -->
 			<!-- wp:group {"className":"bamero-shop-toolbar","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
 			<div class="wp-block-group bamero-shop-toolbar">
 				<!-- wp:woocommerce/product-results-count /-->
@@ -111,4 +114,4 @@
 </main>
 <!-- /wp:group -->
 
-<!-- wp:template-part {"slug":"footer"} /-->
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

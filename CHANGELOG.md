@@ -18,6 +18,29 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **Audit 2026-12-29 — comprehensive security/accessibility/RTL/responsive/
+  performance audit report (docs only; no deployment).** Added §9 findings
+  register (P0–P3, IDs AUD-01–AUD-19), route/state/template coverage matrix,
+  D3–D8 owner-decision status and T-054 evidence to `docs/UIUX-AUDIT.md` and
+  `docs/TEST-EVIDENCE.md`; refreshed `docs/RELEASE-GATES.md`. Production stays
+  at `main` `146f52e`; PRs #129–#131 remain open for review, not merged or
+  deployed.
+- **PR #131 — hex-escaped JSON-LD script embedding.** `bamero_seo_head()`
+  now encodes Organization/WebSite JSON-LD with
+  `JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT`; added a hostile
+  site-name round-trip regression test and flag-forwarding
+  `wp_json_encode()` test stub.
+- **PR #130 — mini-cart colours via tokens, theme version 0.8.0, POT
+  version sync and Persian admin notice.** Removed raw hex `priceColor`/
+  `iconColor` block attributes from `parts/header.html` and painted the
+  amount/icon from palette tokens in `style.css`; bumped `style.css` Version
+  from stale `0.7.0` to `0.8.0`; fixed `bin/make-pot.php` version parsing and
+  regenerated `languages/bamero.pot`; replaced the garbled checkout-lock admin
+  notice with clear Persian text; added design-system/POT guards.
+- **PR #129 — quoted coverage-calculator `aria-describedby` attribute.**
+  Fixed the missing opening quote in `StorefrontIntegration` so the coverage
+  input references its actual note id; added a strict association regression
+  test.
 - **PR #128 — recorded T-052/T-053 production and exact-main UI/UX
   verification through PR #127.** Docs-only follow-up: appended **T-052**
   (production deployment of `146f52e`, backup/hash/`php -l` evidence, live

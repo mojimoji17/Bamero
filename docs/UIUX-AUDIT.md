@@ -1,7 +1,12 @@
 # Bamero Theme — UI/UX Audit and Redesign Record
 
 Last updated: 2026-12-29
-Status: PR #127 (`fix(theme): neutralise catalogue hidden-heading block gap`)
+Status: comprehensive security / accessibility / Persian RTL / responsive /
+performance / regression audit (2026-12-29) completed on branch
+`audit/security-uiux-20261229` from `main` `8d19130`; safe fixes are proposed
+in focused PRs #129 (`bf0dd9c`), #130 (`be8cd1b`) and #131 (`f82db6f`), none
+merged or deployed by this audit. See §9 and `docs/TEST-EVIDENCE.md` **T-054**.
+Earlier status: PR #127 (`fix(theme): neutralise catalogue hidden-heading block gap`)
 squash-merged to `main` as `1f6a14c`, after the theme/design-system PRs #124
 `3ad36ea` (single theme/stylesheet), #125 `920fb66` (single token source,
 zero inline styles) and #126 `d32b2a6` (single landmarks, catalogue heading
@@ -19,7 +24,7 @@ database, payment or authentication change was made; T-052 read-only checks
 created no orders, payments or SMS.
 
 Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
-**T-052**, **T-053**, `docs/RELEASE-GATES.md`,
+**T-052**, **T-053**, **T-054**, `docs/RELEASE-GATES.md`,
 `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
@@ -406,3 +411,198 @@ Fixes in this change:
 Live axe re-verification after deployment is still UNKNOWN until this change
 is deployed with separate owner authorization; no production files were
 changed by this work.
+
+## 9. Comprehensive audit — security, accessibility, RTL, responsive, performance, regression (2026-12-29)
+
+### 9.1 Scope, baseline and method
+
+- **Audit branch:** `audit/security-uiux-20261229` created from `main`
+  `8d19130` (docs PR #128). An existing code baseline is `main` `1f6a14c`
+  (PR #127) plus docs #128; production stays at `main` `146f52e` (PR #123)
+  and is **not** deployed or modified by this audit (D8).
+- **Standards targeted:** OWASP ASVS 5.0.0 and OWASP Top 10:2025, WCAG 2.2 AA,
+  W3C Persian/RTL and bidi guidance, responsive widths
+  320/360/390/414/768/1024/1280/1440px, Core Web Vitals lab vs field, CSS/JS
+  engineering and visual regression against the 21-screenshot baseline.
+- **Code/static review completed for:** all `bamero-auth` includes and
+  `templates/form-login.php`; all `bamero-zibal` gateway/processor/client/
+  adapter/rate-limiter/logger/blocks JS; `bamero-commerce` plugin includes;
+  theme `functions.php` (774 lines), `ThemeMetadata.php`, all 14 templates,
+  2 parts, 3 patterns, `theme.json`, both theme JS assets, `style.css` tokens/
+  focus/responsive rules, and the related unit tests (`ThemeDesignSystemTest`,
+  `StorefrontIntegrationTest`, `WcAuditLoggerTest`,
+  `WooOrderGatewayAdapterTest`, `ThemeBootstrapTest`, `ThemeStructureTest`).
+- **Environment:** local PHP `8.5.14`, PHPUnit `11.5.58`, Node `v26.15.1`;
+  PHPCS/PHPStan from `vendor/bin`; no local WordPress/MySQL/Chromium stack, so
+  runtime checks use GitHub `UIUX Verify` / CI and read-only production CDP.
+  Local `composer --version` fails because the installed PHAR has a broken
+  SHA512 signature; `vendor/bin` tools work. Production: VPS
+  `176.97.218.185`, WordPress 7.2, WooCommerce 11.3.2, PHP 8.4.29, MariaDB
+  11.8.9, HPOS enabled/sync false, orders 0/0, IRR, Zibal gateway disabled,
+  no Melipayamak options, Chromium 156 CDP, Node 20.19.2.
+- **No real orders, payments, SMS, customer data, production files, database
+  or configuration were changed.** D3–D8 remain owner decisions; see §9.6.
+  Searches (`websearch`) remained unavailable (`HTTP 402`), so competitor
+  evidence is UNKNOWN except the previously inspected Torob/Basalam RTL
+  conventions.
+
+### 9.2 Findings register (P0–P3)
+
+**No P0/P1 defect was proven in the audited scope.** This is not a proof of
+absence. Every finding below has an ID, severity, status, evidence, impact,
+reproduction, remediation/regression test and residual risk.
+
+| ID | Sev | Status | Evidence | Impact & reproduction | Fix / regression test | Residual risk |
+|---|---|---|---|---|---|---|
+| **AUD-01** | P2 | **FIXED PR #129** (`bf0dd9c`) | `bamero-commerce/includes/StorefrontIntegration.php:182` emitted `aria-describedby=' . $note_id . '"` without the opening quote: `<input … aria-describedby=bamero-coverage-7-coverage-note" />`. | Parsed attribute value includes a stray quote, so the coverage input is not associated with its source note (AT does not announce the note). Reproduce: render `build_coverage_calculator_html()` or run the regression test on `8d19130`. | Quote the attribute; `StorefrontIntegrationTest::test_build_coverage_calculator_html_quotes_aria_describedby_and_matches_note_id` asserts quoted attribute, exact note-id match and no unquoted value. | Calculator renders only when a product has valid coverage/package/source metadata (currently none in production); live rendering with real metadata is UNKNOWN. |
+| **AUD-02** | P3 | **FIXED PR #130** (`be8cd1b`) | `parts/header.html:31` mini-cart block carried `priceColor:#202832` and `iconColor:#245B8A`; fetched production HTML showed inline `style="color:#202832"` and SVG `fill="#245B8A"`. | Bypassed the single token source/theme.json palette and the "no inline styles in markup" contract; palette changes would not propagate. Existing guard only checked `style=`/`"style":`, not block hex attributes. | Remove both block attributes; `style.css` paints `.wc-block-mini-cart__amount` with `var(--wp--preset--color--contrast)` and `.wc-block-mini-cart__icon path` with `var(--wp--preset--color--primary)`. `ThemeDesignSystemTest` rejects raw hex in templates/parts/patterns and guards the two token rules. | Live rendering/visual parity after merging/deploying #130 is UNKNOWN locally; CI `UIUX Verify` and D5 human review cover it. |
+| **AUD-03** | P3 | **FIXED PR #130** (`be8cd1b`) | `style.css` header `Version: 0.7.0` while the shipped luxury layer is 0.8.0; `bamero_enqueue_styles()` enqueues with the header version and `package-theme.yml` names the ZIP from it. `bin/make-pot.php` only matched `* Version:` docblocks, falling back to `0.1.0` in `bamero.pot`. | Deployments kept `?ver=0.7.0` (stale CSS cache-busting) and packaging produced `bamero-0.7.0.zip`; POT Project-Id-Version was wrong. Production RUNBOOK snapshot remains correctly `0.7.0` because `146f52e` is still deployed. | Bump header to `0.8.0`; guard ties it to the shipped 0.8.0 layer and POT Project-Id-Version to the header; fix the generator regex and regenerate the POT. | Production will report `0.7.0` until #130 is deployed with D8 authorization; RUNBOOK snapshot was deliberately not rewritten. |
+| **AUD-04** | P3 | **FIXED PR #130** (`be8cd1b`) | `functions.php:769` `bamero_checkout_lock_notice()` text `هشدار بامرو: … قفل خرید الرسائل textes غیرفعال است…` mixed garbled Arabic/Latin fragments. | Admin-only (`manage_options`) notice was incoherent Persian when `bamero_is_auth_configured()` is false; could mislead operators about checkout lock state. | Replace with clear Persian warning; regenerate `languages/bamero.pot`; `ThemeDesignSystemTest::test_checkout_lock_admin_notice_contains_clear_persian_text` asserts the sentence and rejects the garbled fragments. | Only displayed to administrators when SMS auth is unconfigured; production currently has no Melipayamak options, so operators should configure auth before launch (see AUD-14). |
+| **AUD-05** | P3 | **FIXED PR #131** (`f82db6f`) | `functions.php` `bamero_seo_head()` printed JSON-LD via `wp_json_encode()` with default flags; `<`/`>`/`&`/quotes/`<!--` stayed literal in the script data block. | Admin-controlled site name/title containing `<!--` could open an HTML comment inside `<script type="application/ld+json">`; PHP already escaped `/` so `</script>` became `<\/script>`, but script-context escaping was incomplete. Reproduction: hostile site name in `ThemeBootstrapTest`. | Add `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`; update `wp_json_encode` stub to forward flags/depth; regression test asserts no raw `<!--`/`</script>`, `\u003C` present and exact JSON round-trip. | Requires admin/DB write, not untrusted visitor input; live WP rendering is UNKNOWN locally but the same function is exercised via `wp_head` stub. |
+| **AUD-06** | P2 | **OPEN — owner approval required (D7)** | `bamero-zibal/includes/WooOrderGatewayAdapter.php:199` `save_track_id()` calls `$order->save()` and returns `true` unconditionally; no check of the return value or `get_last_save_error()`. | If the order meta write fails (e.g. DB error), the processor believes `trackId` was persisted; a retry can create a second gateway transaction for an order whose `trackId` is missing, risking reconciliation/idempotency loss. | Recommendation only (AGENTS §5 requires owner approval before payment-integration behavior changes): check the save result / `get_last_save_error()`, log/throw, and add a failing-save adapter test. | Not fixed in this audit; production Zibal is disabled and orders are 0/0, reducing immediate exposure, but this is a payment-integrity risk before enabling Zibal. |
+| **AUD-07** | P3 | **OPEN — recommendation** | `bamero-zibal/includes/WcAuditLogger.php` forwards `$context` directly to `wc_get_logger()->log()` without redaction. Current call sites log `order_id`, `track_id`, `amount_rial`, `result`, `expected_rial` (no phone/PAN observed). | Future caller logging customer mobile/card data or secrets would write it to WooCommerce logs; no defense-in-depth masking and no `WcAuditLoggerTest` redaction assertion. | Recommendation: add a defensive redaction allow/deny list for sensitive keys and a unit test; no behavior change was made. | Current call sites are low-risk; future changes could regress without the guard. |
+| **AUD-08** | P3 | **OPEN — owner decision (D7)** | `bamero-zibal/includes/ZibalGateway.php`: callback rate limit shares a per-order bucket (20/order/60s) across all clients (documented M-01 tradeoff). | An attacker can consume an order's callback budget with fake callbacks and delay legitimate callback completion by up to 60s (Zibal retries/verify later); not a payment theft path. | Recommendation only: evaluate per-order+IP keying or separate verified-source allowance; owner decides after staging/sandbox review. | Documented tradeoff remains until decided; no code changed. |
+| **AUD-09** | P2/P3 | **OPEN — owner decision (D7)** | Known Zibal items M-06 inquiry not wired into reconciliation and M-07 30s timeout remain open in code/docs. | Lost callbacks or ambiguous network timeouts rely on manual reconciliation rather than automated inquiry; timeout can tie up a PHP worker up to 30s. | Recommendation only: owner specifies timeout/retry/inquiry reconciliation behavior and staging sandbox cases; no payment behavior changed here. | Open until D7 decision; production gateway disabled. |
+| **AUD-10** | P2 | **OPEN — owner decision (D3/D6)** | Production read-only check: `/sitemap_index.xml` returns 404 while Rank Math sitemap module is enabled; core `/wp-sitemap.xml` returns 200 with pages/products/product_cat sub-sitemaps. | Search engines may not discover the sitemap from the conventional Rank Math URL; two providers (Rank Math vs core) need one canonical owner. | Owner decision D3: choose one provider (keep core and disable Rank Math sitemap, or fix Rank Math routing/rewrite and canonical redirect), verify with HTTP status/robots and Search Console. No plugin/config change by this audit. | Crawl/index coverage UNKNOWN without Search Console access; core sitemap remains valid fallback. |
+| **AUD-11** | P2 | **UNKNOWN — D6 ops** | No staging URL/access, monitoring alert channel, offsite backup destination, restore drill or Search Console access is recorded; T-052 proves a local pre-deploy backup exists on the production host. | Cannot verify recovery point/objective, alerting or offsite durability; production changes beyond read-only checks are blocked by D8. | Audit-only: owner supplies staging/monitoring/offsite/backup-restore drill evidence; no infrastructure was invented. | Operational readiness remains UNKNOWN; local backups are not an offsite/restore-drill proof. |
+| **AUD-12** | P3 | **BLOCKED — D4/D5** | Vazir v16.1.0 remains bundled with licence/guards; D4 Vazir→Vazirmatn migration is report-only. 21 CI screenshots are structurally verified (dimensions/hashes/no overflow/unique) but not human pixel-reviewed. | Font migration/browser matrix and visual baseline approval cannot be completed without owner authorization/access. | Report only: no font change made; owner reviews screenshot artifacts and decides D4/D5. | Visual pixel approval and cross-browser font rendering remain UNKNOWN. |
+| **AUD-13** | P3 | **OPEN — documented debt** | `style.css` at `8d19130`: 5,077 lines, 693 raw `{` blocks (method: comments stripped, count all blocks including `@media` wrappers), 23 `@media` blocks across 15 distinct queries; 3 identical cross-`@media` rule pairs; 91 multi-declared selectors; 69 `!important`; 123 `rgba()`. After PR #130: 5,085 lines, 695 raw `{` blocks, `@media`/`!important`/`rgba()` counts unchanged. | Duplicate media queries/layer order and `!important`/rgba literals increase maintenance risk; blind refactor could shift visuals. | No speculative rewrite; documented in §5 and here. Future dedicated cleanup requires visual regression tooling + owner baseline. | Debt persists; risk is maintainability, not a proven current visual defect. |
+| **AUD-14** | P3 | **OPEN — owner configuration (D7)** | Production read-only state (T-051/T-052, RUNBOOK §): Zibal gateway disabled, no Melipayamak options/credentials, orders 0/0. | With auth not configured, the SMS checkout lock is intentionally inactive and the admin notice (now cleaned by #130) shows to admins; checkout/payment/SMS launch paths are not live-tested. | Owner configures Melipayamak/Zibal in approved staging then production with D7/D8 authorization; no secrets were requested or changed. | Expected pre-launch state, not a code defect; blocks live checkout/OTP audit. |
+| **AUD-15** | INFO | **VERIFIED** | Read-only production CDP matrix, Chromium 156 at 320/360/390/414/768/1024/1280/1440px × `/`, `/shop/`, `/cart/`, `/my-account/`, `/selection-guide/` (40 rows, T-054, deployed `146f52e`). | All 40 HTTP 200; `docOverflow=false`, visible overflow offenders 0, `dir=rtl`, exactly 1 `h1`, console errors 0, page exceptions 0; closed drawer `aria-hidden=true` + `inert=true` on all 32 rows where present; 12 product cards on `/shop/` at 390/1280. | Evidence JSON `audit-responsive-results.json` outside repo; no changes made. | This verifies deployed `146f52e` (before #124–#127 and #129–#131); live responsive recheck of those fixes is UNKNOWN until D8 deployment. |
+| **AUD-16** | INFO | **VERIFIED (source)** | `style.css` RTL/bidi inspection: `body { direction: rtl }`; 0 physical `left`/`right`/`margin-left`/`margin-right`/`padding-left`/`padding-right`/`border-left`/`border-right` properties; `text-align: start` (or center) everywhere except `.bamero-auth-field input[dir="ltr"] { text-align: left }` for LTR OTP/phone input; phone numbers wrapped in `<bdi dir="ltr">` with `unicode-bidi: isolate`. | No direction/mirroring defect found in source-level inspection; browser RTL verified via `dir=rtl` in AUD-15. | Documentation/evidence only; no bidi change required. | Real screen-reader/voiceover sampling, 200% zoom, physical touch targets and bidi edge cases with mixed Persian/Latin data remain manual UNKNOWN (D5). |
+| **AUD-17** | INFO | **VERIFIED (source)** | `bamero-auth` review: 6-digit `random_int()` OTP, 120s TTL, HMAC-SHA256 under `wp_salt('auth')`, atomic `OptionLock`; send limits phone 5/600s, IP 20/600s, subnet 40/600s, global 500/3600s; verify phone 10/600s, IP 30/600s, subnet 100/600s, global 1000/3600s; 60s resend cooldown, attempt cap 5, fresh-auth window 900s, role/capability isolation, generic notices, POST + per-action nonces, `wp_validate_redirect`, Melipayamak fails closed unless all constants present and `RetStatus===1`. | No P0/P1 bypass found in source/unit review. | Existing unit suite remains green; no auth code changed. | Live Melipayamak sandbox/SMS delivery, sender line and account recovery are UNKNOWN (D7); unit tests are not penetration testing. |
+| **AUD-18** | INFO | **VERIFIED (source)** | `bamero-zibal` review: verify success strictly `result` 100/201; inquiry paid strictly `status===1`; exact Rial amount reconciliation; `orderId` binding when present; trackId-before-paid; per-order locks; write-once trackId; re-charge guard; callback rate limits (60/IP + 20/order/60s). | Core payment state machine is fail-closed on ambiguous results; no P0/P1 found. | Existing unit/sandbox-smoke tests stay green; open items AUD-06–AUD-09 are recommendations only. | Live Zibal sandbox/production callback, inquiry and timeout behavior UNKNOWN (D7); production gateway disabled. |
+| **AUD-19** | INFO | **VERIFIED (lab) / UNKNOWN (field)** | T-053 exact-main Lighthouse: desktop 99/100/100/100, mobile 83/100/100/100 (Agentic 100); FCP/LCP 0.7s desktop, 3.5s mobile; TBT 0, CLS 0, 845 KiB, SRT 60ms. T-051 production cold home 320px: TTFB 29ms, LCP 744ms; `/shop/` repeats ~5.1s after ~15.3s first load; no production Lighthouse binary. | Lab CWV pass on CI; field CWV cannot be claimed without CrUX/Search Console data; production host repeat latency is a risk. | Recorded lab vs field distinction; no performance hacks or dependency upgrades. | Field CWV, production Lighthouse, caching tuning and staging performance remain UNKNOWN (D6). |
+
+### 9.3 Route / state / template coverage matrix
+
+Status values: **VERIFIED** (evidence exists for that exact route/state),
+**UNKNOWN** (not runtime-tested or owner evidence missing), **N/A** (not
+applicable). CI screenshot evidence is T-053 run `52422958525` (21 PNGs);
+static template/pattern coverage is `ThemeStructureTest`/`ThemeBootstrapTest`;
+production read-only matrix is T-054 (AUD-15).
+
+| Customer-facing route / state | Template / part / pattern | Evidence | Status |
+|---|---|---|---|
+| Home `/` desktop + mobile | `front-page.html`, `parts/header.html`, `parts/footer.html` | T-053 screenshots `shots_home.png`, `shots_home-mobile.png`; production T-054 8 widths HTTP 200/no overflow; T-052 live axe residual landmarks pending deploy #126/#127 | VERIFIED (CI), live axe recheck UNKNOWN until D8 |
+| Shop catalogue `/shop/` desktop + mobile | `archive-product.html` | T-053 `shots_shop.png`/`shots_shop-mobile.png` (1670/2103px, 2 sample cards); production 12 cards at 390/1280, 8 widths clean | VERIFIED; live heading-order recheck pending deploy |
+| Shop empty catalogue (0 products) | `archive-product.html` | No runtime fixture for zero products in CI UIUX | UNKNOWN |
+| Product search results `/?s=Sample&post_type=product` | `product-search-results.html` | T-053 `shots_search.png` (1670px, 2 cards) | VERIFIED |
+| Single product `/product/sample-product-a/` desktop + mobile | `single-product.html` | T-053 `shots_product.png`, `shots_product-mobile.png`; add-to-cart notice asserted | VERIFIED; real catalogue product data still limited (12 products) |
+| Product coverage calculator with validated metadata | `StorefrontIntegration` + PDP | Unit tests only after PR #129; production products have no coverage metadata | UNKNOWN live |
+| Add-to-cart + mini-cart drawer closed/open/Escape | `parts/header.html` + `bamero-a11y.js` + WooCommerce Blocks | T-052 production CDP/axe: closed `aria-hidden`+`inert`, Tab skips, open focus inside, Escape restores; T-054 32/32 closed drawer checks | VERIFIED on deployed `146f52e` |
+| Cart `/cart/` desktop + mobile (with item) | `page-cart.html` | T-053 `shots_cart.png`, `shots_cart-mobile.png`; production 8 widths 200 | VERIFIED |
+| Cart `/cart/` empty state | `page-cart.html` | T-053 captures cart with item; empty-cart copy/CTA not runtime-asserted | UNKNOWN |
+| Checkout `/checkout/` with item desktop + mobile | `page-checkout.html` | T-053 `shots_checkout.png`, `shots_checkout-mobile.png`; block present; no payment method configured | VERIFIED rendering; payment/error states UNKNOWN (D7) |
+| Checkout `/checkout/` empty cart redirect | `page-checkout.html` | Production read-only HTTP `302` → `https://bamero.ir/cart/` (previous pass); T-054 not repeated for checkout | VERIFIED redirect |
+| Checkout validation/error/place-order/order-received states | `page-checkout.html`, `order-confirmation.html` | `order-confirmation.html` exists and passes static structure tests; no real order/payment permitted | UNKNOWN |
+| Order confirmation `/checkout/order-received/` | `order-confirmation.html` | Template present/static only; no order created | UNKNOWN (N/A for live test without order) |
+| My Account guest `/my-account/` desktop + mobile | `page-my-account.html`, auth `form-login.php` | T-053 `shots_my-account.png`, `shots_my-account-mobile.png` login form; production 8 widths 200 | VERIFIED guest |
+| My Account logged-in dashboard | `page-my-account.html` hooks | T-053 `shots_my-account-dashboard.png` account nav | VERIFIED rendering |
+| My Account orders / edit-account / addresses / downloads / logout / OTP login error states | WooCommerce endpoints + auth plugin | Production read-only 200 on `/my-account/orders/`, `/my-account/edit-account/`; auth unit tests cover OTP; no live SMS/login | UNKNOWN live states |
+| Lost password / password reset | WooCommerce/core templates | Not exercised; no email/SMTP test | UNKNOWN |
+| Static pages `/about-bamero/`, `/contact-us/`, `/privacy-policy/`, `/selection-guide/`, `/qa-page/` | `page.html` | T-053 `shots_page.png`; production 8 widths 200 for `/selection-guide/` and production HTTP 200 for all listed (prior pass) | VERIFIED rendering |
+| Single blog post `/qa-post/` | `single.html` | T-053 `shots_post.png` | VERIFIED |
+| Blog category `/category/qa-category/` | `archive.html` | T-053 `shots_category.png` | VERIFIED |
+| Empty category `/category/qa-empty/` | `archive.html` + `patterns/no-results.php` | T-053 `shots_category-empty.png`, assertion `موردی یافت نشد.` | VERIFIED |
+| General search `/?s=QA` | `search.html` | T-053 `shots_search-general.png` | VERIFIED |
+| Empty search `/?s=zzzz-no-such-term-qa` | `search.html` + `patterns/no-search-results.php` | T-053 `shots_search-empty.png`, assertion `نتیجه‌ای یافت نشد.` | VERIFIED |
+| 404 `/missing-page-qa-404/` | `404.html` + `patterns/404.php` | T-053 `shots_404.png`, HTTP 404 and `.error404` assertion | VERIFIED |
+| Dialogs / drawers (non-cart) / product filters overlay / navigation mobile menu | WooCommerce Blocks / navigation | Only mini-cart drawer is runtime-tested; other overlays not opened in CI/CDP | UNKNOWN |
+| Error/loading/empty notices | WooCommerce/core notices + theme patterns | Empty category/search and 404 covered; checkout/cart/auth error notices not runtime-injected | PARTIAL / UNKNOWN |
+| RTL/bidi 8-width responsive sweep (production) | all templates above | T-054 40 rows across 5 routes × 8 widths, `dir=rtl`, no overflow, console 0 | VERIFIED on deployed `146f52e` |
+
+### 9.4 Security, accessibility, RTL, responsive, performance summary
+
+- **Security:** no P0/P1 in auth/Zibal/commerce/theme source review; safe
+  hardening fixes landed in PR #129 (attribute quoting),
+  PR #130 (token/version/notice) and PR #131 (JSON-LD escaping). Payment
+  integrity/resilience recommendations AUD-06–AUD-09 are deliberately left
+  for owner approval per AGENTS §5 and D7. Production orders remain 0/0 and
+  Zibal disabled; no secrets were read or changed.
+- **Accessibility:** no P0/P1 WCAG 2.2 AA defect was proven; the only new
+  accessibility defect found was AUD-01 (P2, fixed in #129), alongside the
+  already-known landmark/heading fixes merged in #126/#127 awaiting
+  deployment. Axe/Lighthouse automated checks do not prove
+  WCAG conformance; manual keyboard, screen-reader, 200% zoom, target-size and
+  dragging checks remain UNKNOWN (D5).
+- **Persian RTL/bidi:** source uses logical directions (`direction: rtl`,
+  `text-align: start`, `<bdi dir="ltr">` for phone numbers, LTR isolated OTP
+  input) with no physical left/right margin/padding/border properties found;
+  deployed production images render `dir=rtl` with one `h1` on every tested
+  route/width. Native-speaker visual proofreading of all Persian copy beyond
+  the fixed admin notice is UNKNOWN.
+- **Responsive:** 40/40 production route×width checks at 320/360/390/414/768/
+  1024/1280/1440px passed HTTP 200/overflow/console checks (deployed
+  `146f52e`); CI baseline covers 1280 and 390 for 21 screenshots. The
+  unmerged fixes (#124–#127, #129–#131) still require post-merge `UIUX Verify`
+  and D8 deployment before live verification.
+- **Performance (CWV lab vs field):** lab passing (T-053 Lighthouse desktop
+  99/100/100/100, mobile 83/100/100/100; LCP 0.7s/3.5s, TBT 0, CLS 0), but
+  **field CWV is UNKNOWN** (no CrUX/Search Console access, D6). Production
+  T-051 showed fast home TTFB 29ms but slow repeat `/shop/` ~5.1s; caching/
+  host tuning and production Lighthouse are UNKNOWN.
+
+### 9.5 CSS/JS engineering and dependencies
+
+- **No duplicate CSS system / no dependency upgrades / no speculative
+  redesign.** ADR-003 single theme and single top-level `:root` token source
+  remain intact. PR #130 removed the last raw hex block attributes from
+  templates/parts and extended `ThemeDesignSystemTest` to reject future hex
+  literals there; `bin/make-pot.php` version parsing was corrected and
+  `languages/bamero.pot` regenerated.
+- Current CSS metrics are in §5 and AUD-13 (5,077 lines/693 raw `{` blocks
+  before #130; 5,085/695 after #130; 23 `@media` blocks/15 distinct queries;
+  69 `!important`; 123 `rgba()`). Refactoring remains deferred to a dedicated
+  visual-regression-backed task.
+- **JS:** 10/10 storefront UX tests pass (`node --test tests/js/*.mjs`):
+  mini-cart `inert` observer and coverage calculator safety (unit/reject/
+  clamp/textContent/XSS). No JS change was required by this audit.
+- **Tests added by this audit:** `StorefrontIntegrationTest` quoted
+  `aria-describedby` + note-id match (PR #129); `ThemeDesignSystemTest` raw
+  hex ban, mini-cart token CSS rules, 0.8.0 version guard, Persian admin
+  notice guard and `ThemeStructureTest` POT/theme version sync (PR #130);
+  `ThemeBootstrapTest` JSON-LD script-context escaping and `wp_json_encode`
+  stub flag forwarding (PR #131).
+- **Local gates for each PR:** all green — PHPUnit (PR #129: `434 tests,
+  5,154 assertions, 1 skipped`; PR #130: `437 tests, 5,183 assertions, 1
+  skipped`; PR #131: `434 tests, 5,157 assertions, 1 skipped`), PHPCS exit 0,
+  PHPStan `[OK] No errors` exit 0 (environment turbo-ext `.so` warning only),
+  JS 10/10, `php -l`, `git diff --check` exit 0. PR CI runs for #129/#130/#131
+  all 7/7 green (details in T-054).
+
+### 9.6 Owner decisions D3–D8 (unchanged boundaries)
+
+- **D3 sitemap provider (inspect/recommend only):** root cause/open question
+  AUD-10; recommend selecting exactly one provider (Rank Math or core
+  `/wp-sitemap.xml`), verifying rewrite/robots/HTTP status and submitting in
+  Search Console. No configuration change was made.
+- **D4 font migration (report only):** Vazir v16.1.0 stays bundled and guarded;
+  Vazir→Vazirmatn migration and cross-browser matrix were **not** performed
+  (AUD-12).
+- **D5 competitor/screenshot review:** `websearch` unavailable (HTTP 402), so
+  specialist paint/coating competitor evidence is UNKNOWN; only Torob/Basalam
+  RTL conventions previously inspected. Human pixel review/approval of the 21
+  screenshots remains owner work.
+- **D6 backup/staging/monitoring/recovery:** local production backup evidence
+  exists (T-052) but staging URL, monitoring alerts, offsite backup,
+  restore drill and Search Console are UNKNOWN; no infrastructure invented.
+- **D7 Zibal/Melipayamak:** code/sandbox audit only; no real payment, order or
+  SMS; M-06/M-07 and timeout/retry/inquiry decisions plus AUD-06–AUD-08 remain
+  owner decisions; production gateway disabled/no Melipayamak options.
+- **D8 production:** **untouched** at `146f52e`. PRs #129/#130/#131 are open
+  for review and are **not merged or deployed** by this audit. Any merge or
+  deployment of `main`/these PRs requires separate explicit owner
+  authorization plus backup/`php -l`/smoke/recovery steps. No auto-merge,
+  auto-deploy, DB restore, or production write was performed.
+
+### 9.7 Focused PRs from this audit (not merged/deployed)
+
+| PR | Branch | Commit | Change | Local checks | CI |
+|---|---|---|---|---|---|
+| #129 | `fix/coverage-calculator-aria-describedby` | `bf0dd9c` | Quote coverage input `aria-describedby` + regression test | PHPUnit 434/5154/1 skip; PHPCS, PHPStan, JS, `php -l`, diff-check exit 0 | 7/7 success |
+| #130 | `fix/theme-token-cache-notice` | `be8cd1b` | Mini-cart colours via tokens; version 0.8.0; POT generator sync; Persian admin notice + guards | PHPUnit 437/5183/1 skip; PHPCS, PHPStan, JS, `php -l`, diff-check exit 0 | 7/7 success; UIUX proof in T-054 |
+| #131 | `fix/seo-jsonld-escaping` | `f82db6f` | Hex-escape JSON-LD script context + test/stub flags | PHPUnit 434/5157/1 skip; PHPCS, PHPStan, JS, `php -l`, diff-check exit 0 | 7/7 success |
+
+No branch was pushed to production, no PR was auto-merged, and no production
+file/database/config changed.

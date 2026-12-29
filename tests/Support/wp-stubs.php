@@ -941,6 +941,32 @@ if ( ! function_exists( 'get_permalink' ) ) {
 	}
 }
 
+if ( ! function_exists( 'is_shop' ) ) {
+	function is_shop(): bool {
+		return WpStubs::$is_shop;
+	}
+}
+
+if ( ! function_exists( 'wc_get_page_permalink' ) ) {
+	function wc_get_page_permalink( string $page ): string {
+		WpStubs::$wc_page_permalink_requests[] = $page;
+		return WpStubs::$shop_permalink;
+	}
+}
+
+if ( ! function_exists( 'get_query_var' ) ) {
+	function get_query_var( string $query_var_name, mixed $fallback_value = '' ): mixed {
+		return WpStubs::$query_vars[ $query_var_name ] ?? $fallback_value;
+	}
+}
+
+if ( ! function_exists( 'get_pagenum_link' ) ) {
+	function get_pagenum_link( int $pagenum = 1, bool $escape = true ): string {
+		WpStubs::$pagenum_link_requests[] = $pagenum;
+		return WpStubs::$pagenum_link;
+	}
+}
+
 if ( ! function_exists( 'wp_json_encode' ) ) {
 	function wp_json_encode( $value, int $flags = 0, int $depth = 512 ): string {
 		return (string) json_encode( $value, $flags, $depth );

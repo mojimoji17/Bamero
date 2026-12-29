@@ -466,7 +466,6 @@ function bamero_seo_head(): void {
 	$type        = ( function_exists( 'is_product' ) && is_product() ) ? 'product' : 'website';
 	$title       = wp_get_document_title();
 
-	printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $current_url ? $current_url : $url ) );
 	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
 	printf( '<meta name="google-site-verification" content="C7GNvjX6GCYBnncD1fKLz38kIGiqswqamqA-ajphJjI">' . "\n" );
 	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
@@ -541,6 +540,41 @@ function bamero_seo_head(): void {
 	);
 }
 add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Rank Math stays the single canonical owner: the theme only fills the
+ * canonical for the one view Rank Math free computes none for — the
+ * WooCommerce Shop archive — through the official
+ * `rank_math/frontend/canonical` filter.
+ *
+ * Home, single products, product categories and regular pages keep Rank
+ * Math's own canonical untouched. The Shop URL comes from WooCommerce's
+ * official API (`wc_get_page_permalink( 'shop' )`), and a paginated shop
+ * stays canonical to its own page instead of collapsing onto page 1.
+ *
+ * @param mixed $canonical The canonical URL Rank Math computed, or false.
+ * @return string The canonical URL; the Shop permalink only when Rank Math
+ *                left it empty on the Shop archive.
+ */
+function bamero_rank_math_canonical( $canonical ) {
+	if ( ! empty( $canonical ) || ! function_exists( 'is_shop' ) || ! is_shop() ) {
+		return $canonical;
+	}
+
+	$shop = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : '';
+	if ( ! $shop ) {
+		return $canonical;
+	}
+
+	// Keep a paginated shop canonical to its own page, not to page 1.
+	$paged = (int) get_query_var( 'paged' );
+	if ( $paged > 1 ) {
+		$shop = get_pagenum_link( $paged );
+	}
+
+	return esc_url( $shop );
+}
+add_filter( 'rank_math/frontend/canonical', 'bamero_rank_math_canonical' );
 
 /**
  * Preload only the Vazir weights the storefront renders.

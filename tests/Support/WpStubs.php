@@ -18,6 +18,24 @@ final class WpStubs {
 	/** @var list<string> URLs passed to wp_safe_redirect(), in call order. */
 	public static array $redirects = array();
 
+	/** @var bool Whether the current view is the WooCommerce Shop archive. */
+	public static bool $is_shop = false;
+
+	/** @var string Permalink wc_get_page_permalink() returns (empty = no Shop page configured). */
+	public static string $shop_permalink = '';
+
+	/** @var list<string> Pages wc_get_page_permalink() was asked for, in call order. */
+	public static array $wc_page_permalink_requests = array();
+
+	/** @var array<string, mixed> Query vars get_query_var() reads. */
+	public static array $query_vars = array();
+
+	/** @var string URL get_pagenum_link() returns. */
+	public static string $pagenum_link = '';
+
+	/** @var list<int> Page numbers get_pagenum_link() was asked for, in call order. */
+	public static array $pagenum_link_requests = array();
+
 	/** @var list<string> "type|message" pairs passed to wc_add_notice(). */
 	public static array $notices = array();
 
@@ -467,6 +485,12 @@ final class WpStubs {
 
 	public static function reset(): void {
 		self::$redirects                  = array();
+		self::$is_shop                    = false;
+		self::$shop_permalink             = '';
+		self::$wc_page_permalink_requests = array();
+		self::$query_vars                 = array();
+		self::$pagenum_link               = '';
+		self::$pagenum_link_requests      = array();
 		self::$notices                    = array();
 		self::$registered_scripts         = array();
 		self::$gateways                   = array();

@@ -88,7 +88,7 @@ final class DocsIntegrityTest extends TestCase {
 		$template = $this->read( '.github/PULL_REQUEST_TEMPLATE.md' );
 
 		$mandatory = array(
-			'Change gate (AGENTS.md §5)',
+			'Owner approval (AGENTS.md §5 Change control)',
 			'Problem statement',
 			'Evidence',
 			'Impact assessment',

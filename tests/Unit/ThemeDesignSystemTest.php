@@ -640,22 +640,126 @@ final class ThemeDesignSystemTest extends TestCase {
 	}
 
 	/**
-	 * The luxury-layer contact icon used `var(--bamero-cta, #8A5A00)`, which
-	 * resolves to the CTA fill (#C9A227, 2.2:1 on white) instead of the dark
-	 * gold ink token and fails WCAG AA for 13px text. It must use gold-ink.
+	 * Footer contact chips sit on the dark primary footer, not on a white
+	 * surface. The late layer had repainted them in --bamero-gold-ink
+	 * (#8A5A00) on rgba(138, 90, 0, 0.08) (the older deployed CSS resolved
+	 * its CTA token to #C9A227), giving roughly 1.2:1 on main and 3.0:1 live
+	 * on navy, both below WCAG AA text contrast. They must use the light base
+	 * token on a translucent white chip: white on 14% white over #245B8A
+	 * composites to rgb(67, 114, 154) = 5.11:1.
 	 */
-	public function test_contact_icon_text_uses_gold_ink_token(): void {
+	public function test_footer_contact_chips_use_light_text_on_dark_footer(): void {
 		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
 
+		$this->assertSame(
+			1,
+			preg_match( '/\.bamero-contact-icon\s*\{([^}]*)\}/s', $css, $matches ),
+			'style.css must declare .bamero-contact-icon.'
+		);
+		$rule = $matches[1];
+
 		$this->assertMatchesRegularExpression(
-			'/\.bamero-contact-icon\s*\{[^}]*color:\s*var\(--bamero-gold-ink\);/s',
-			$css,
-			'Contact icon text must use --bamero-gold-ink (5.93:1 on white), not the CTA fill token.'
+			'/color:\s*var\(--wp--preset--color--base\);/',
+			$rule,
+			'Footer contact chip text must use the light base token on the dark footer.'
+		);
+		$this->assertMatchesRegularExpression(
+			'/background:\s*rgba\(255,\s*255,\s*255,\s*0\.14\);/',
+			$rule,
+			'Footer contact chips must use the same light translucent chip fill as footer actions.'
 		);
 		$this->assertDoesNotMatchRegularExpression(
-			'/\.bamero-contact-icon\s*\{[^}]*color:\s*var\(--bamero-cta\b/s',
+			'/color:\s*var\(--bamero-gold-ink\);/',
+			$rule,
+			'Dark gold ink is only for light surfaces; on the primary footer it is unreadable.'
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/background:\s*rgba\(138,\s*90,\s*0,/',
+			$rule,
+			'Translucent gold chip fill assumes a light surface and disappears on the dark footer.'
+		);
+
+		$this->assertMatchesRegularExpression(
+			'/\.bamero-contact-icon:hover\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.18\);/s',
 			$css,
-			'Contact icon text must not resolve to the bright CTA fill colour.'
+			'Contact chip hover must stay above 4.5:1 for normal text (18% white over primary ≈ 4.56:1).'
+		);
+	}
+
+	/**
+	 * WooCommerce core's price-slider CSS declares a three-column grid with
+	 * grid-template-areas "price-slider ..." / "left-input middle-input
+	 * right-input". style.css overrode grid-template-columns to two equal
+	 * tracks but left the three named areas in place, which resolved to
+	 * 0px 0px 214.8px on production (min input only 16.4px wide). The theme
+	 * must declare matching two-column areas so both min/max inputs stay
+	 * visible and share the row below the slider.
+	 */
+	public function test_shop_price_filter_inputs_are_not_collapsed_by_core_three_column_areas(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertSame(
+			1,
+			preg_match( '/\n\n\.wc-block-product-filter-price-slider__content\s*\{([^}]*)\}/s', $css, $matches ),
+			'style.css must declare the standalone .wc-block-product-filter-price-slider__content rule.'
+		);
+		$rule = (string) preg_replace( '/\/\*.*?\*\//s', '', $matches[1] );
+
+		$this->assertMatchesRegularExpression(
+			'/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\);/',
+			$rule,
+			'The price filter row must keep two equal columns.'
+		);
+		$this->assertMatchesRegularExpression(
+			'/grid-template-areas:\s*"price-slider price-slider"\s*"left-input right-input";/',
+			$rule,
+			'Named areas must match the two theme columns and omit core\'s unused middle-input track.'
+		);
+		$this->assertStringNotContainsString(
+			'middle-input',
+			$rule,
+			'Core\'s three-area template must not survive alongside the two-column theme grid.'
+		);
+	}
+
+	/**
+	 * WooCommerce positions the mini-cart badge with physical right and
+	 * margin-right tuned for LTR. In the RTL storefront that placed the badge
+	 * left of the icon and over the subtotal text (measured on production:
+	 * 2.3px overlap at 1280px and 2.6px at 390px). Logical offsets mirror it
+	 * to the icon's outer corner in RTL while leaving LTR unchanged.
+	 */
+	public function test_mini_cart_badge_uses_logical_offsets_so_rtl_does_not_overlap_subtotal(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertSame(
+			1,
+			preg_match( '/\.wp-block-woocommerce-mini-cart \.wc-block-mini-cart__badge\s*\{([^}]*)\}/s', $css, $matches ),
+			'style.css must override the mini-cart badge position with logical offsets.'
+		);
+		$rule = $matches[1];
+
+		foreach ( array(
+			'inset-inline-end:\s*100%;',
+			'inset-inline-start:\s*auto;',
+			'margin-inline-end:\s*-44%;',
+			'margin-inline-start:\s*0;',
+		) as $declaration ) {
+			$this->assertMatchesRegularExpression(
+				'/' . $declaration . '/',
+				$rule,
+				"The mini-cart badge override is missing logical declaration /$declaration/."
+			);
+		}
+		$this->assertDoesNotMatchRegularExpression(
+			'/(?<!-)\b(?:left|right)\s*:/',
+			$rule,
+			'The badge override must stay logical so it mirrors automatically in RTL.'
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/margin-(?:left|right)\s*:/',
+			$rule,
+			'The badge offset must use margin-inline properties, not physical margins.'
 		);
 	}
 

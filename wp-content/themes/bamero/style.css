@@ -686,6 +686,16 @@ input[type="radio"] {
 	display: none;
 }
 
+/* Core pins the count badge with physical right/margin-right (LTR). Logical
+   offsets keep LTR identical and mirror RTL so the badge sits on the icon
+   corner instead of overlapping the subtotal amount. */
+.wp-block-woocommerce-mini-cart .wc-block-mini-cart__badge {
+	inset-inline-end: 100%;
+	inset-inline-start: auto;
+	margin-inline-end: -44%;
+	margin-inline-start: 0;
+}
+
 /* Header CTA: the primary fill identifies the button against the near-white
    header. The 1px inner highlight is decorative and intentionally below 3:1;
    changing either line invalidates the header-CTA exemption in
@@ -1646,6 +1656,12 @@ input[type="radio"] {
 .wc-block-product-filter-price-slider__content {
 	display: grid;
 	gap: 0.5rem;
+	/* Core declares three rows/areas ("... middle-input ...") with
+	   auto 1fr auto tracks; override the named areas as well as the columns
+	   or the two theme tracks collapse the min/max inputs. */
+	grid-template-areas:
+		"price-slider price-slider"
+		"left-input right-input";
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	margin-top: 0.6rem;
 }
@@ -5015,15 +5031,15 @@ button.wc-block-components-button:hover {
 	gap: 0.4rem;
 	padding: 0.5rem 0.75rem;
 	border-radius: 8px;
-	background: rgba(138, 90, 0, 0.08);
-	color: var(--bamero-gold-ink);
+	background: rgba(255, 255, 255, 0.14);
+	color: var(--wp--preset--color--base);
 	text-decoration: none;
 	font-size: 0.85rem;
 	font-weight: 500;
 	transition: background 0.2s, transform 0.2s;
 }
 .bamero-contact-icon:hover {
-	background: rgba(138, 90, 0, 0.16);
+	background: rgba(255, 255, 255, 0.18);
 	transform: translateY(-2px);
 }
 .bamero-contact-icon svg {

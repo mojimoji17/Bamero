@@ -717,24 +717,26 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertSame( 'انواع رنگ ساختمانی و صنعتی.', \bamero_meta_description() );
 	}
 
-	public function test_seo_head_emits_meta_og_twitter_and_jsonld(): void {
+	public function test_seo_head_emits_verification_and_jsonld_but_no_rank_math_meta(): void {
 		$this->reset_seo_context();
 
 		ob_start();
 		WpStubs::fire_action( 'wp_head' );
 		$output = (string) ob_get_clean();
 
-		$this->assertStringContainsString( '<meta name="description"', $output );
-		$this->assertStringContainsString( 'property="og:locale" content="fa_IR"', $output );
-		$this->assertStringContainsString( 'property="og:type" content="website"', $output );
-		$this->assertStringContainsString( '<meta name="twitter:card" content="summary">', $output );
+		// Theme-owned outputs: Google site verification and the Organization/WebSite graph.
+		$this->assertStringContainsString( '<meta name="google-site-verification"', $output );
 		$this->assertStringContainsString( 'application/ld+json', $output );
 		$this->assertStringContainsString( '"Organization"', $output );
 		$this->assertStringContainsString( '"SearchAction"', $output );
 		$this->assertStringContainsString( 'search_term_string', $output );
-		$this->assertStringContainsString( 'property="og:image"', $output );
-		$this->assertStringContainsString( 'assets/logo/og-image.png', $output );
 		$this->assertStringContainsString( '<link rel="icon" type="image/png" href="' . WpStubs::$template_directory_uri . '/assets/logo/favicon.png">', $output );
+
+		// Rank Math owns description, Open Graph and Twitter tags - the theme
+		// must not print a second copy of any of them.
+		$this->assertStringNotContainsString( '<meta name="description"', $output );
+		$this->assertStringNotContainsString( 'property="og:', $output );
+		$this->assertStringNotContainsString( 'name="twitter:', $output );
 	}
 
 	/**
@@ -777,7 +779,7 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertSame( $hostile, $decoded['@graph'][1]['name'], 'The WebSite name must survive JSON round-tripping unchanged.' );
 	}
 
-	public function test_seo_head_uses_product_og_type_on_product_views(): void {
+	public function test_product_views_keep_the_constant_organization_graph_without_theme_og_tags(): void {
 		$this->reset_seo_context();
 		WpStubs::$is_product                = true;
 		WpStubs::$product_short_description = 'پوشرنگ براق.';
@@ -786,9 +788,66 @@ final class ThemeBootstrapTest extends TestCase {
 		WpStubs::fire_action( 'wp_head' );
 		$output = (string) ob_get_clean();
 
-		$this->assertStringContainsString( 'property="og:type" content="product"', $output );
-		// Organization identity stays constant even on product views.
-		$this->assertStringContainsString( 'فروشگاه تخصصی رنگ، چسب، عایق', $output );
+		// Organization identity stays constant even on product views (checked
+		// after decoding the hex-escaped JSON-LD), and the theme leaves product
+		// Open Graph tags to Rank Math.
+		$this->assertSame( 1, preg_match( '#<script type="application/ld\+json">(.*?)</script>#s', $output, $jsonld ) );
+		$decoded = json_decode( $jsonld[1], true, 512, JSON_THROW_ON_ERROR );
+		$this->assertSame( 'Organization', $decoded['@graph'][0]['@type'] );
+		$this->assertStringContainsString( 'فروشگاه تخصصی رنگ، چسب، عایق', $decoded['@graph'][0]['description'] );
+		$this->assertStringNotContainsString( 'property="og:', $output );
+	}
+
+	/**
+	 * Rank Math owns the meta description; when it computes none (the static
+	 * front page), the theme's existing fallback fills it through Rank
+	 * Math's official filter instead of printing a second tag.
+	 */
+	public function test_rank_math_description_keeps_its_own_value(): void {
+		$this->assertSame( 'توضیح رنک‌مث.', \bamero_rank_math_description( 'توضیح رنک‌مث.' ) );
+	}
+
+	public function test_rank_math_description_falls_back_to_theme_description_when_empty(): void {
+		$this->reset_seo_context();
+		$fallback = \bamero_meta_description();
+
+		$this->assertStringContainsString( 'بامرو', $fallback );
+		$this->assertSame( $fallback, \bamero_rank_math_description( '' ) );
+		$this->assertSame( $fallback, \bamero_rank_math_description( '   ' ) );
+	}
+
+	/**
+	 * Rank Math owns og:image/twitter:image; views without a featured image
+	 * get the brand image through Rank Math's official network filters, and a
+	 * real image Rank Math resolved (product featured image) passes through.
+	 */
+	public function test_rank_math_og_image_keeps_its_own_value(): void {
+		$this->assertSame(
+			'https://store.test/featured.jpg',
+			\bamero_rank_math_og_image( 'https://store.test/featured.jpg' )
+		);
+	}
+
+	public function test_rank_math_og_image_falls_back_to_brand_image_when_empty(): void {
+		$this->assertSame(
+			WpStubs::$template_directory_uri . '/assets/logo/og-image.png',
+			\bamero_rank_math_og_image( '' )
+		);
+	}
+
+	/**
+	 * The wiring contract: the fallbacks ride Rank Math's official filters
+	 * and the theme prints none of the Rank Math-owned meta tags itself.
+	 */
+	public function test_seo_meta_fallbacks_ride_rank_math_official_filters(): void {
+		$source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/' . self::THEME_FUNCTIONS );
+
+		$this->assertStringContainsString( "add_filter( 'rank_math/frontend/description', 'bamero_rank_math_description' )", $source );
+		$this->assertStringContainsString( "add_filter( 'rank_math/opengraph/facebook/image', 'bamero_rank_math_og_image' )", $source );
+		$this->assertStringContainsString( "add_filter( 'rank_math/opengraph/twitter/image', 'bamero_rank_math_og_image' )", $source );
+		$this->assertStringNotContainsString( '<meta name="description"', $source );
+		$this->assertStringNotContainsString( 'property="og:', $source );
+		$this->assertStringNotContainsString( 'name="twitter:', $source );
 	}
 
 	public function test_wp_head_preloads_only_the_three_vazir_weights_the_theme_uses(): void {

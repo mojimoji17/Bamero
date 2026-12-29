@@ -737,6 +737,46 @@ final class ThemeBootstrapTest extends TestCase {
 		$this->assertStringContainsString( '<link rel="icon" type="image/png" href="' . WpStubs::$template_directory_uri . '/assets/logo/favicon.png">', $output );
 	}
 
+	/**
+	 * The Organization/WebSite JSON-LD embeds admin-controlled values (site
+	 * name, document title-derived fields). Plain wp_json_encode() leaves
+	 * `</script>` literal, so a site name containing it breaks out of the
+	 * application/ld+json script element. Encode with the JSON hex flags and
+	 * prove the graph still decodes to the exact original name.
+	 */
+	public function test_seo_head_jsonld_escapes_script_breakout_sequences(): void {
+		$this->reset_seo_context();
+		$previous_name           = WpStubs::$blog_name;
+		$previous_title          = WpStubs::$document_title;
+		$hostile                 = 'Bamero <!-- </script><script>alert("x")</script> & \'quote\' -->';
+		WpStubs::$blog_name      = $hostile;
+		WpStubs::$document_title = $hostile;
+
+		try {
+			ob_start();
+			WpStubs::fire_action( 'wp_head' );
+			$output = (string) ob_get_clean();
+		} finally {
+			WpStubs::$blog_name      = $previous_name;
+			WpStubs::$document_title = $previous_title;
+		}
+
+		$this->assertSame(
+			1,
+			preg_match( '#<script type="application/ld\+json">(.*?)</script>#s', $output, $jsonld ),
+			'The SEO head must emit one application/ld+json script containing the JSON-LD graph.'
+		);
+
+		$encoded = $jsonld[1];
+		$this->assertStringNotContainsString( '</script', strtolower( $encoded ), 'Raw </script> inside JSON-LD would terminate the script element early.' );
+		$this->assertStringNotContainsString( '<!--', $encoded, 'Raw HTML comment openers must be hex-escaped in JSON-LD.' );
+		$this->assertStringContainsString( '\\u003C', $encoded, 'JSON_HEX_TAG must hex-escape < as \\u003C inside the JSON-LD script.' );
+
+		$decoded = json_decode( $encoded, true, 512, JSON_THROW_ON_ERROR );
+		$this->assertSame( $hostile, $decoded['@graph'][0]['name'], 'The Organization name must survive JSON round-tripping unchanged.' );
+		$this->assertSame( $hostile, $decoded['@graph'][1]['name'], 'The WebSite name must survive JSON round-tripping unchanged.' );
+	}
+
 	public function test_seo_head_uses_product_og_type_on_product_views(): void {
 		$this->reset_seo_context();
 		WpStubs::$is_product                = true;

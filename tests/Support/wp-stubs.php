@@ -942,8 +942,8 @@ if ( ! function_exists( 'get_permalink' ) ) {
 }
 
 if ( ! function_exists( 'wp_json_encode' ) ) {
-	function wp_json_encode( $value ): string {
-		return (string) json_encode( $value );
+	function wp_json_encode( $value, int $flags = 0, int $depth = 512 ): string {
+		return (string) json_encode( $value, $flags, $depth );
 	}
 }
 

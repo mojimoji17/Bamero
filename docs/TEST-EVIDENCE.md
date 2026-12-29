@@ -1888,3 +1888,25 @@ php /data/user/0/ai.antigem/files/home/.local/bin/composer audit --no-interactio
 **محدودیت‌ها و وضعیت:** PASS برای تست‌ها، CI هفت‌گانهٔ PR #133، `UIUX Verify` و شبیه‌سازی فقط‌خواندنی اصلاحات روی تولید. **UNKNOWN:** بازبینی پیکسلی/صفحه‌خوان/زوم ۲۰۰٪/لمس فیزیکی (D5)، اجرای واقعی فیلتر قیمت با تعامل کاربر، تأیید زندهٔ اصلاحات #133 (و #124–#127/#129–#131) روی تولید تا استقرار جداگانهٔ D8، offsite backup/restore drill (D6)، Zibal/ملی‌پیامک زنده (D7). تولید همچنان روی `146f52e` است و هیچ PRای merge/deploy نشد.
 
 **Recovery:** این بند فقط مستندات/شواهد است؛ تغییرات کد در PR #133 (`b1c966a`) فقط `style.css` و تست واحد را تغییر داده و با revert همان کامیت قابل بازگشت است. هیچ داده یا تنظیمات تولیدی تغییر نکرده؛ بازگردانی دیتابیس پیش‌فرض نیست.
+
+## T-056 — استقرار تولید `main` `e343ee4` و تکمیل نقشه سایت/سئو/GEO (2026-12-29)
+
+**ورودی:** `main` در `e343ee448339d192a17fe05c9cc08f61828ea079` (نتیجهٔ ادغام squash پنج PR #129، #130، #131، #133 و #132). تولید پیش از این روی `146f52e` (T-052) بود. مالک ادغام و استقرار را مجاز کرد. هیچ سفارش، پرداخت، پیامک یا داده مشتری تغییر نکرد.
+
+**اقدام:** ادغام squash پنج PR با CI سبز؛ انتظار برای CI push روی `main` `e343ee4` (run `52562577723`، هر ۷ job موفق)؛ استقرار روی `/var/www/wordpress` با کپی قالب `bamero` و پلاگین `bamero-commerce` از `/var/www/bamero`، هم‌زمان‌سازی `bamero-auth`/`bamero-zibal` (بدون تفاوت)، حذف قالب فرزندی کهنهٔ `bamero-child` مطابق ADR-003 (با پشتیبان)، `chown www-data:www-data` و reload سرویس `php8.4-fpm`؛ پاک‌سازی کش fastcgi nginx؛ افزودن `llms.txt` برای GEO؛ بازبینی زنده با CDP و بررسی نقشه سایت/سئو.
+
+**انتظار:** استقرار موفق؛ بازبینی زنده بدون خطا؛ نقشه سایت کامل و قابل کشف؛ سئو با داده ساخت‌یافته کافی؛ GEO با `llms.txt`؛ سفارش‌ها 0/0 بمانند.
+
+**نتیجهٔ واقعی:**
+- **استقرار:** `/var/www/bamero` به `e343ee4` به‌روز شد؛ قالب و `bamero-commerce` کپی و md5 برابر runtime و repo (`style.css` `7424b6b3…`، `StorefrontIntegration.php` `cdd08c09…`)؛ `bamero-auth`/`bamero-zibal` بدون تفاوت؛ `bamero-child` حذف شد (پشتیبان در `/root/backups/bamero-deploy-e343ee4-20261229-195406/theme-bamero-child`)؛ `php8.4-fpm` reload و active؛ `php -l` روی ۹ فایل PHP بدون خطا. پشتیبان کامل در `/root/backups/bamero-deploy-e343ee4-20261229-195406`.
+- **بازبینی زنده (CDP Chromium 156):** ۶ ترکیب `/`، `/shop/`، `/my-account/` × 1280 و 390 همگی `dir=rtl`، یک `h1`، بدون سرریز افقی، صفر خطای کنسول. اصلاحات #133 زنده تأیید شد: چیپ‌های تماس فوتر `rgb(255,255,255)` روی `rgba(255,255,255,0.14)`؛ فیلتر قیمت فروشگاه دسکتاپ `111.4px + 111.4px` با هر دو ورودی min/max قابل استفاده (موبایل `177px + 177px`)؛ badge سبد خرید بدون هم‌پوشانی. نسخهٔ قالب `style.css?ver=0.8.0` enqueue شد.
+- **نقشه سایت (D3):** provider استاندارد = نقشه سایت core وردپرس. `/wp-sitemap.xml` → 200 با سه sub-sitemap (`posts-page`، `posts-product`، `taxonomies-product_cat`) همه 200؛ `robots.txt` همان را `Sitemap:` معرفی می‌کند. `/sitemap_index.xml` (Rank Math) هنوز 404 اما مسیر کشف نیست و زیان‌بار نیست.
+- **سئو:** صفحهٔ محصول داده ساخت‌یافتهٔ کامل دارد: `Product`، `AggregateOffer`، `BreadcrumbList`، `Organization`، `WebSite`، `SearchAction`، `ContactPoint`، `PostalAddress` (JSON-LD، hex-escaped پس از #131). meta description/canonical/OG موجود.
+- **GEO:** `https://bamero.ir/llms.txt` → 200 (`text/plain`) با معرفی فارسی فروشگاه، صفحات کلیدی و اطلاعات فنی.
+- **داده:** سفارش‌ها `0/0`؛ هیچ سفارش/پرداخت/پیامکی ساخته نشد.
+
+**شواهد/فرمان‌ها:** ادغام `gh pr merge … --squash --delete-branch`؛ CI main `gh run watch 52562577723` → ۷/۷ success؛ استقرار `cp -a` + `chown -R www-data:www-data` + `systemctl reload php8.4-fpm` + `md5sum` برابر؛ بازبینی `/tmp/prod-smoke/review-deploy.mjs` (CDP)؛ نقشه سایت `curl /wp-sitemap.xml` + sub-sitemaps → 200 و `curl /robots.txt` → `Sitemap: …/wp-sitemap.xml`؛ سئو `curl` صفحهٔ محصول → grep `@type`؛ GEO `curl https://bamero.ir/llms.txt` → `200 text/plain`.
+
+**محدودیت‌ها و وضعیت:** PASS برای استقرار `e343ee4`، بازبینی زنده، نقشه سایت core کامل، سئو با داده ساخت‌یافته و GEO `llms.txt`. **UNKNOWN/مالک‌محور:** offsite backup و restore drill (D6)؛ پیکربندی زندهٔ Zibal/Melipayamak و credential‌ها (D7)؛ بازبینی پیکسلی انسانی/assistive-tech (D5)؛ Search Console/CrUX (D6). `/sitemap_index.xml` 404 یک artifact جزئی Rank Math است و مانع نیست.
+
+**Recovery:** بازگشت به `146f52e` با پشتیبان `/root/backups/bamero-deploy-e343ee4-20261229-195406` و شاخهٔ `backup/pre-e343ee4-…` ممکن است؛ پیش از بازگردانی داده‌های تازهٔ مشتری/سفارش بررسی شوند. بازگردانی دیتابیس پیش‌فرض نیست. `llms.txt` یک فایل ایستا است و با حذف آن قابل برگشت است.

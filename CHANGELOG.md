@@ -18,6 +18,7 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **Production deploy 2026-12-29 — `main` `e343ee4` + sitemap/SEO/GEO completion.** Merged and deployed the five audit fix PRs to the production WordPress runtime (theme `bamero` + `bamero-commerce`; retired the stale `bamero-child` per ADR-003), purged the nginx fastcgi cache, verified live via Chromium CDP (`dir=rtl`, one `h1`, no horizontal overflow, zero console errors), standardised the sitemap on the core WordPress sitemap (referenced by `robots.txt`), confirmed comprehensive product SEO schema, and added `llms.txt` for GEO. Recorded as T-056.
 - **Audit 2026-12-29 — comprehensive security/accessibility/RTL/responsive/
   performance audit report (docs only; no deployment).** Added §9 findings
   register (P0–P3, IDs AUD-01–AUD-22), route/state/template coverage matrix,

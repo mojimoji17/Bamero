@@ -368,9 +368,20 @@ Fixes in this change:
 - `archive-product.html` and `product-search-results.html` render an
   `h2.screen-reader-text` «محصولات» inside `.bamero-shop-results` before the
   toolbar/product collection, so the heading sequence is `h1 → h2 → h3` on
-  mobile, tablet and desktop without changing the visible layout.
+  mobile, tablet and desktop.
+- **Correction (fix-forward after #126):** the first #126 pass claimed the
+  visible layout was unchanged, but the clipped `h2` remained a flow child, so
+  core's `* + *` block gap (`--wp--style--block-gap: 24px`) gave the toolbar
+  `margin-top: 24px`. Reproduced on `https://bamero.ir/shop/` by DOM injection
+  (toolbar top 354 → 378px with the heading first) and visible in the #126
+  screenshots (`shots_shop.png` / `shots_search.png` 1670 → 1694px,
+  `shots_shop-mobile.png` 2103 → 2127px). `style.css` now pins
+  `.bamero-shop-results > .screen-reader-text + .bamero-shop-toolbar {
+  margin-block-start: 0; }`, and DOM injection with the heading placed after
+  the toolbar confirmed zero layout shift at 1280px and 390px with
+  `heading-order` cleared.
 - `ThemeDesignSystemTest` guards the part root groups, explicit template-part
-  tag names and the results heading position.
+  tag names, the results heading position and the block-gap neutraliser.
 
 Live axe re-verification after deployment is still UNKNOWN until this change
 is deployed with separate owner authorization; no production files were

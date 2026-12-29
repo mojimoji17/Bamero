@@ -4838,6 +4838,13 @@ button.wc-block-components-button:hover {
 .bamero-shop-results {
 	min-width: 0;
 }
+/* The catalogue h2 is clipped to 1x1 by .screen-reader-text, but it still
+   takes part in core's flow-layout `* + *` block-gap rule and pushed the
+   toolbar down by 24px (#126 regression). Keep the heading first for screen
+   readers and neutralise only the gap it creates before the toolbar. */
+.bamero-shop-results > .screen-reader-text + .bamero-shop-toolbar {
+	margin-block-start: 0;
+}
 .bamero-pdp {
 	align-items: flex-start;
 	gap: clamp(1.25rem, 3vw, 3rem);

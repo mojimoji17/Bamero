@@ -450,39 +450,24 @@ function bamero_meta_description(): string {
 }
 
 /**
- * SEO/GEO head block: meta description, Open Graph, Twitter card and
- * Organization/WebSite JSON-LD (with sitelinks SearchAction).
+ * SEO/GEO head block owned by the theme: Google site verification and the
+ * Organization/WebSite JSON-LD graph (with sitelinks SearchAction).
  *
- * Product/Offer schema stays with WooCommerce core on product pages;
- * nothing here invents ratings, prices or reviews. All echoed values are
+ * Meta description, Open Graph and Twitter tags belong to Rank Math (the
+ * single SEO owner) and are deliberately NOT printed here to avoid
+ * duplicate tags; the theme only supplies fallbacks through Rank Math's
+ * official filters (rank_math/frontend/description and
+ * rank_math/opengraph/{facebook,twitter}/image).
+ *
+ * Nothing here invents ratings, prices or reviews. All echoed values are
  * escaped for their context; JSON is encoded with wp_json_encode() and the
  * JSON_HEX_* flags so admin-controlled values can never close the script
  * element or open an HTML comment inside application/ld+json.
  */
 function bamero_seo_head(): void {
-	$description = bamero_meta_description();
-	$url         = esc_url( home_url( '/' ) );
-	$current_url = esc_url( (string) get_permalink() );
-	$type        = ( function_exists( 'is_product' ) && is_product() ) ? 'product' : 'website';
-	$title       = wp_get_document_title();
+	$url = esc_url( home_url( '/' ) );
 
-	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
 	printf( '<meta name="google-site-verification" content="C7GNvjX6GCYBnncD1fKLz38kIGiqswqamqA-ajphJjI">' . "\n" );
-	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
-	printf( '<meta property="og:type" content="%s">' . "\n", esc_attr( $type ) );
-	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
-	printf( '<meta property="og:title" content="%s">' . "\n", esc_attr( $title ) );
-	printf( '<meta property="og:description" content="%s">' . "\n", esc_attr( $description ) );
-	printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $current_url ? $current_url : $url ) );
-	printf( '<meta name="twitter:card" content="summary">' . "\n" );
-	$og_image = get_the_post_thumbnail_url( null, 'full' );
-	if ( ! $og_image ) {
-		$og_image = get_template_directory_uri() . '/assets/logo/og-image.png';
-	}
-	printf( '<meta property="og:image" content="%s">' . "\n", esc_url( $og_image ) );
-	printf( '<meta name="twitter:title" content="%s">' . "\n", esc_attr( $title ) );
-	printf( '<meta name="twitter:description" content="%s">' . "\n", esc_attr( $description ) );
-	printf( '<meta name="twitter:image" content="%s">' . "\n", esc_url( $og_image ) );
 
 	$graph = array(
 		array(
@@ -540,6 +525,47 @@ function bamero_seo_head(): void {
 	);
 }
 add_action( 'wp_head', 'bamero_seo_head', 5 );
+
+/**
+ * Fallback meta description for Rank Math when it computes none.
+ *
+ * Rank Math owns the description tag; some views (for example the static
+ * front page) resolve to an empty description, so the theme's existing
+ * fallback (store line, excerpt, product short description, term
+ * description) fills the gap through Rank Math's official filter instead
+ * of printing a second tag.
+ *
+ * @param string $description Description Rank Math computed.
+ * @return string The description unchanged, or the theme fallback when empty.
+ */
+function bamero_rank_math_description( $description ) {
+	if ( '' === trim( (string) $description ) ) {
+		return bamero_meta_description();
+	}
+
+	return $description;
+}
+add_filter( 'rank_math/frontend/description', 'bamero_rank_math_description' );
+
+/**
+ * Fallback Open Graph / Twitter image for Rank Math when it has none.
+ *
+ * Views without a featured image (front page, shop, categories, pages) get
+ * the theme's brand image instead of no image; an image Rank Math already
+ * resolved (e.g. the product featured image) passes through untouched.
+ *
+ * @param string $image Image URL Rank Math resolved.
+ * @return string The image unchanged, or the theme brand image when empty.
+ */
+function bamero_rank_math_og_image( $image ) {
+	if ( '' === trim( (string) $image ) ) {
+		return (string) get_template_directory_uri() . '/assets/logo/og-image.png';
+	}
+
+	return $image;
+}
+add_filter( 'rank_math/opengraph/facebook/image', 'bamero_rank_math_og_image' );
+add_filter( 'rank_math/opengraph/twitter/image', 'bamero_rank_math_og_image' );
 
 /**
  * Rank Math stays the single canonical owner: the theme only fills the

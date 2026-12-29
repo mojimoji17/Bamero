@@ -20,11 +20,21 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 - **Audit 2026-12-29 — comprehensive security/accessibility/RTL/responsive/
   performance audit report (docs only; no deployment).** Added §9 findings
-  register (P0–P3, IDs AUD-01–AUD-19), route/state/template coverage matrix,
-  D3–D8 owner-decision status and T-054 evidence to `docs/UIUX-AUDIT.md` and
-  `docs/TEST-EVIDENCE.md`; refreshed `docs/RELEASE-GATES.md`. Production stays
-  at `main` `146f52e`; PRs #129–#131 remain open for review, not merged or
-  deployed.
+  register (P0–P3, IDs AUD-01–AUD-22), route/state/template coverage matrix,
+  D3–D8 owner-decision status and T-054/T-055 evidence to `docs/UIUX-AUDIT.md`
+  and `docs/TEST-EVIDENCE.md`; refreshed `docs/RELEASE-GATES.md`. Production
+  stays at `main` `146f52e`; PRs #129–#133 remain open for review, not merged
+  or deployed.
+- **PR #133 — footer contact-chip contrast, shop price-filter inputs and RTL
+  mini-cart badge.** Restored WCAG AA text contrast on the dark footer
+  (white on `rgba(255,255,255,0.14)` over `#245B8A` = 5.11:1, hover 4.65:1)
+  replacing unreadable gold-ink/gold-chip styling; added matching two-column
+  `grid-template-areas` so both min/max price-filter inputs stay visible;
+  replaced WooCommerce's physical LTR badge offsets with logical properties so
+  the RTL badge sits on the icon corner without overlapping the subtotal.
+  Added three failing-first `ThemeDesignSystemTest` guards; local CI green and
+  UIUX run `52539027877` verified 21 unique screenshots (unchanged dimensions),
+  desktop/mobile Lighthouse 99/100/100/100 and 84/100/100/100.
 - **PR #131 — hex-escaped JSON-LD script embedding.** `bamero_seo_head()`
   now encodes Organization/WebSite JSON-LD with
   `JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT`; added a hostile

@@ -103,6 +103,35 @@ final class StorefrontIntegrationTest extends TestCase {
 			$this->assertStringContainsString( 'aria-describedby=', $html, 'The input must reference the note id.' );
 		}
 	}
+
+	/**
+	 * Regression: the coverage input's aria-describedby attribute was emitted
+	 * without a closing quote, so the rendered markup read
+	 * `aria-describedby=bamero-coverage-1-coverage-note"` and the note
+	 * association was not a well-formed attribute. Assert the quoted attribute
+	 * and that its value is the id of the rendered note paragraph.
+	 */
+	public function test_build_coverage_calculator_html_quotes_aria_describedby_and_matches_note_id(): void {
+		$html = StorefrontIntegration::build_coverage_calculator_html( 10.0, 4.0, 'L', 'Source one.' );
+
+		$this->assertSame(
+			1,
+			preg_match( '/<p id="(bamero-coverage-[^"]+-coverage-note)" class="bamero-coverage-note">/', $html, $note ),
+			'The rendered calculator must include the note paragraph with a unique id.'
+		);
+		$note_id = $note[1];
+
+		$this->assertStringContainsString(
+			'aria-describedby="' . $note_id . '"',
+			$html,
+			'The input must carry a properly quoted aria-describedby attribute pointing at the note id.'
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/aria-describedby=[^"\s]/',
+			$html,
+			'aria-describedby must be a quoted attribute, never a bare unquoted value.'
+		);
+	}
 	public function test_price_html_uses_current_effective_variation_price_and_parent_pack_data(): void {
 		$product = new class() {
 			public function get_id(): int {

@@ -18,6 +18,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **PR #128 — recorded T-052/T-053 production and exact-main UI/UX
+  verification through PR #127.** Docs-only follow-up: appended **T-052**
+  (production deployment of `146f52e`, backup/hash/`php -l` evidence, live
+  Chromium CDP + axe check of the mini-cart `inert` fix, residual
+  landmark/heading findings) and **T-053** (exact-main `1f6a14c` `UIUX Verify`
+  run `52422958525` + push CI `52422945397`; 21 unique PNGs, restored
+  `shots_shop.png`/`shots_search.png` 1670px and `shots_shop-mobile.png`
+  2103px, Lighthouse desktop 99/100/100/100 and mobile 83/100/100/100) to
+  `docs/TEST-EVIDENCE.md`; corrected `docs/UIUX-AUDIT.md` §5/§7/§8.4 and
+  refreshed `docs/RELEASE-GATES.md`/`docs/RUNBOOK.md` pointers. No production
+  deployment in this PR; main PRs #124–#127 remain undeployed pending D8.
 - **Fix catalogue results heading layout regression from #126.**
   The screen-reader-only `h2` «محصولات» added in #126 remained a flow child
   inside `.bamero-shop-results`, so core's `* + *` block gap gave the following

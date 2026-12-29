@@ -1,22 +1,26 @@
 # Bamero Theme — UI/UX Audit and Redesign Record
 
-Last updated: 2026-12-28
-Status: PR #117 squash-merged to `main` as `031aeab`
-(`fix(theme): real-theme UI/UX audit fixes and live verification evidence
-(#117)`); PR #119 merged as `c8c0bb6` removed the proprietary IranSharp font
-and switched the theme to licensed Vazir-only; PR #120 merged as `75fe0a8`.
-Exact-main verification after PR #119 is recorded in `docs/TEST-EVIDENCE.md`
-**T-050** (UIUX run `52110142352`, CI push run `52110089131`); production
-deployment of `75fe0a8` and the live Chromium/accessibility/SEO matrix are
-recorded in **T-051**. Repository hardening evidence is **T-049**, and earlier
-real-theme runs are **T-048** (UIUX run `52104129238`, CI push run
-`52104102545`) and **T-047** (UIUX run `51977394369`, CI run `51977399705`).
-No production database, payment or authentication change was made; the
-production storefront was deployed from `75fe0a8` and read-only/cart smoke was
-run without orders, payments or SMS (T-051).
+Last updated: 2026-12-29
+Status: PR #127 (`fix(theme): neutralise catalogue hidden-heading block gap`)
+squash-merged to `main` as `1f6a14c`, after the theme/design-system PRs #124
+`3ad36ea` (single theme/stylesheet), #125 `920fb66` (single token source,
+zero inline styles) and #126 `d32b2a6` (single landmarks, catalogue heading
+order). Exact-main verification after PR #127 is recorded in
+`docs/TEST-EVIDENCE.md` **T-053** (UIUX run `52422958525`, CI push run
+`52422945397`); the fix-forward PR #127 confirmed the +24px gap regression
+from #126 is gone (`shots_shop.png`/`shots_search.png` back to 1670px,
+`shots_shop-mobile.png` to 2103px, byte-identical to #125 for shop/shop-mobile).
+Production is deployed at `main` `146f52e` (PR #123) with live verification in
+**T-052**; the UI redesign PRs #124–#127 are **not yet deployed** pending a
+separate owner decision (D8). Earlier evidence: **T-051** production deploy
+`75fe0a8`, **T-050** exact-main after PR #119, **T-049** repository
+hardening, **T-048**/**T-047** earlier real-theme runs. No production
+database, payment or authentication change was made; T-052 read-only checks
+created no orders, payments or SMS.
 
 Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
-`docs/RELEASE-GATES.md`, `docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
+**T-052**, **T-053**, `docs/RELEASE-GATES.md`,
+`docs/STANDARDS-AND-COVERAGE-AUDIT.md`.
 
 ## 1. Current state
 
@@ -27,7 +31,7 @@ Evidence companion: `docs/TEST-EVIDENCE.md` **T-049**, **T-050**, **T-051**,
     `single-product`).
   - Parts: **2** (`header.html`, `footer.html`).
   - Patterns: **3** (`404.php`, `no-results.php`, `no-search-results.php`).
-  - Styles: exactly one project stylesheet, `wp-content/themes/bamero/style.css` (**5,070 lines**), plus `theme.json` v2 design tokens; the former inactive child theme and its stylesheet were removed with the ADR-003 amendment. Token contract: §8.
+  - Styles: exactly one project stylesheet, `wp-content/themes/bamero/style.css` (**5,077 lines**), plus `theme.json` v2 design tokens; the former inactive child theme and its stylesheet were removed with the ADR-003 amendment. Token contract: §8.
   - Logic: `functions.php` (**750 lines**), `inc/ThemeMetadata.php`.
   - JS: `assets/js/bamero-commerce-ux.js` (storefront UX).
   - Translation: `languages/bamero.pot` (**18 strings** after the empty-state
@@ -160,23 +164,28 @@ Add-to-cart flow (real click on the product page's
 
 ## 5. CSS debt (documented, deliberately not blindly refactored)
 
-`style.css` is 5,021 lines. A structural pass measured 658 rules across 631
-unique selectors; 169 selectors are declared more than once, including 6 exact
-duplicate selector+body pairs:
+Measured on 2026-12-29 after PRs #124–#127: `style.css` is **5,077 lines**
+with **668 rule blocks** across **497 unique selector strings**; **91**
+selectors are declared more than once (171 extra declarations). PR #125
+removed all same-context exact duplicate selector+body pairs: **0 remain**.
+Three identical-body duplicates still exist across different `@media`
+contexts:
 
-- `.bamero-guide .wp-block-button.is-style-outline .wp-block-button__link`
-- two `.bamero-shop-results .wc-block-product-template` grid rules
-- `.bamero-brand-kicker`
+- `.bamero-brand-kicker` `display: none` at `max-width: 1279px` and
+  `max-width: 1439px`
 - `.bamero-product-card .wp-block-woocommerce-product-button`
-- `.bamero-hero-actions .wp-block-button`
+  `margin: auto 0.65rem 0.65rem` at `max-width: 700px` and `max-width: 781px`
+- `.bamero-hero-actions .wp-block-button` `flex: 1 1 100%` at
+  `max-width: 480px` and `max-width: 781px`
 
-There are 23 `@media` blocks across 15 distinct queries; `max-width: 781px`
-appears 4 times and `min-width: 1024px` 3 times. This is real maintenance debt
-for a future dedicated CSS cleanup PR with screenshot comparison; it was left
-intact here to avoid visual regressions in an audit whose verification is
-structural + screenshots rather than pixel-diff. Recommendations: consolidate
-breakpoints, delete the exact duplicate rules, and add visual regression
-tooling before larger refactors.
+There are 23 `@media` blocks across 15 distinct queries (`max-width: 781px`
+appears 4 times, `min-width: 1024px` 3 times), 69 `!important` declarations
+and 123 `rgba()` occurrences. This is real maintenance debt for a future
+dedicated CSS cleanup PR with screenshot comparison; it was left intact here
+to avoid visual regressions in an audit whose verification is structural +
+screenshots rather than pixel-diff. Recommendations: consolidate breakpoints,
+delete the exact duplicate rules, and add visual regression tooling before
+larger refactors.
 
 ## 6. Repeatable verification commands
 
@@ -262,12 +271,20 @@ tooling before larger refactors.
   and the repository UI shows no controls for them, matching GitHub's paid
   Secret Protection requirements. The owner must enable them on an eligible
   plan/UI or record a compensating decision.
-- **Open a11y finding (T-051):** automated axe reports one serious
-  `aria-hidden-focus` violation on `.wc-block-mini-cart__drawer` when the cart
-  is empty (WooCommerce Blocks 11.3.2 binds `aria-hidden` to `cartIsEmpty`
-  without making the drawer inert). Owner/ops action: evaluate a WooCommerce
-  update or a theme-level `inert`/focus-management fix in a PR; it was not
-  changed in this deployment.
+- **Mini-cart drawer a11y finding (T-051) — fixed in PR #123 / live-verified
+  in T-052:** the closed drawer previously stayed focusable inside
+  `aria-hidden="true"` (axe `aria-hidden-focus`). `bamero-a11y.js` now mirrors
+  `aria-hidden` to `inert`; on the deployed `146f52e` at 390×844 (home and
+  shop) the closed drawer reports `aria-hidden="true"` + `inert=true`, axe
+  `aria-hidden-focus` reports 0 violations, Tab skips the drawer, opening
+  drops `inert` and moves focus inside, Escape restores it, and console errors
+  stay empty. Upstream cause remains in WooCommerce Blocks 11.3.2; the shim
+  can be removed if an upstream release fixes the drawer.
+- **Residual live axe findings in T-052 (fixed on `main`, awaiting deploy):**
+  the full axe scan on the deployed `146f52e` still reports five landmark
+  violations on home/shop and `heading-order:1` on shop; PRs #126/#127 fix
+  them on `main` `1f6a14c`, and live re-verification is UNKNOWN until a
+  separately authorized deployment (D8).
 - **Open SEO routing finding (T-051):** `/sitemap_index.xml` returns 404 while
   Rank Math's sitemap module is enabled; `/wp-sitemap.xml` returns 200 with
   pages/products/product_cat sub-sitemaps. Verify Rank Math's rewrite/sitemap
@@ -382,6 +399,9 @@ Fixes in this change:
   `heading-order` cleared.
 - `ThemeDesignSystemTest` guards the part root groups, explicit template-part
   tag names, the results heading position and the block-gap neutraliser.
+- Exact-main `UIUX Verify` run `52422958525` (T-053) confirmed the restored
+  heights: `shots_shop.png`/`shots_search.png` 1670px and
+  `shots_shop-mobile.png` 2103px (shop pixels byte-identical to #125).
 
 Live axe re-verification after deployment is still UNKNOWN until this change
 is deployed with separate owner authorization; no production files were

@@ -543,18 +543,6 @@ function bamero_seo_head(): void {
 add_action( 'wp_head', 'bamero_seo_head', 5 );
 
 /**
- * Remove Rank Math's canonical link output.
- *
- * The theme prints its own canonical (aligned with og:url) in
- * bamero_seo_head(); Rank Math's copy is redundant and was missing for
- * some templates (e.g. the WooCommerce shop page).
- */
-function bamero_remove_rank_math_canonical(): void {
-	remove_action( 'rank_math/head', 'canonical', 20 );
-}
-add_action( 'wp', 'bamero_remove_rank_math_canonical', PHP_INT_MAX );
-
-/**
  * Preload only the Vazir weights the storefront renders.
  *
  * The theme.json file declares five weights but style.css only uses 400, 500

@@ -382,6 +382,29 @@ final class ThemeStructureTest extends TestCase {
 		);
 	}
 
+	/**
+	 * bin/make-pot.php previously matched only `* Version:` docblock lines, so
+	 * the style.css `Version:` header never matched and the generated POT
+	 * header stayed at the 0.1.0 fallback regardless of the theme version.
+	 */
+	public function test_committed_pot_project_version_matches_the_theme_header(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertSame(
+			1,
+			preg_match( '/^[ \t]*\*?[ \t]*Version:[ \t]*(\S+)/m', $css, $header ),
+			'style.css must declare a Version header.'
+		);
+
+		$pot = (string) file_get_contents( self::path( self::THEME . '/languages/bamero.pot' ) );
+
+		$this->assertStringContainsString(
+			'"Project-Id-Version: Bamero ' . $header[1] . '\\n"',
+			$pot,
+			'bin/make-pot.php must read the style.css Version header so the POT Project-Id-Version follows the theme version.'
+		);
+	}
+
 	public function test_single_product_template_uses_the_pdp_layout_and_persian_meta_prefixes(): void {
 		$html = (string) file_get_contents( self::path( self::THEME . '/templates/single-product.html' ) );
 

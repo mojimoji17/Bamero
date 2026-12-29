@@ -766,7 +766,7 @@ add_filter( 'woocommerce_checkout_must_be_logged_in_message', 'bamero_checkout_m
 function bamero_checkout_lock_notice(): void {
 	if ( ! bamero_is_auth_configured() && current_user_can( 'manage_options' ) ) {
 		echo '<div class="error"><p>' . esc_html__(
-			'هشدار بامرو: پلاگین احراز هویتی (bamero-auth) فعال یا پیکربندی نشده است؛ قفل خرید الرسائل textes غیرفعال است و هر مشتری می‌تواند بدون اعتبار سنجی خرید کند.',
+			'هشدار بامرو: افزونهٔ احراز هویت (bamero-auth) فعال یا پیکربندی نشده است؛ قفل خرید غیرفعال است و هر مشتری می‌تواند بدون احراز هویت خرید کند.',
 			'bamero'
 		) . '</p></div>';
 	}

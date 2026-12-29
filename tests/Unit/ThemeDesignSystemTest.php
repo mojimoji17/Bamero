@@ -491,6 +491,92 @@ final class ThemeDesignSystemTest extends TestCase {
 				str_replace( $allowed_style_object, '', $contents ),
 				"$relative must not carry a block-attribute style object; use a class styled from style.css tokens."
 			);
+			$this->assertDoesNotMatchRegularExpression(
+				'/#[0-9a-fA-F]{3,8}\b/',
+				$contents,
+				"$relative must not embed raw hex colours in block attributes; reference palette slugs or classes styled from style.css tokens."
+			);
+		}
+	}
+
+	/**
+	 * The header mini-cart block carried raw hex colours in its priceColor and
+	 * iconColor block attributes (#202832 / #245B8A). WordPress serialises them
+	 * into inline style/fill output, bypassing the single token source. The
+	 * block attributes are now palette-free and style.css paints the amount and
+	 * icon from the same palette tokens the attributes used.
+	 */
+	public function test_header_mini_cart_uses_tokens_instead_of_hex_block_attributes(): void {
+		$header = (string) file_get_contents( self::path( self::THEME . '/parts/header.html' ) );
+
+		$this->assertStringContainsString(
+			'<!-- wp:woocommerce/mini-cart {"miniCartIcon":"bag","hasHiddenPrice":false} /-->',
+			$header,
+			'The header mini-cart must keep its icon/price visibility options without hex colour attributes.'
+		);
+		$this->assertStringNotContainsString( 'priceColor', $header, 'Mini-cart priceColor must not carry a raw hex block attribute.' );
+		$this->assertStringNotContainsString( 'iconColor', $header, 'Mini-cart iconColor must not carry a raw hex block attribute.' );
+
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/\.wp-block-woocommerce-mini-cart \.wc-block-mini-cart__amount\s*\{\s*color:\s*var\(--wp--preset--color--contrast\);/s',
+			$css,
+			'Mini-cart amount must keep the contrast token colour through style.css.'
+		);
+		$this->assertMatchesRegularExpression(
+			'/\.wp-block-woocommerce-mini-cart \.wc-block-mini-cart__icon path\s*\{\s*fill:\s*var\(--wp--preset--color--primary\);/s',
+			$css,
+			'Mini-cart icon must keep the primary token fill through style.css.'
+		);
+	}
+
+	/**
+	 * style.css carried `Version: 0.7.0` while already shipping the 0.8.0
+	 * luxury layer and subsequent fixes. WordPress enqueues the stylesheet with
+	 * that header version, so `?ver=0.7.0` never changed across deployments and
+	 * the package workflow produced bamero-0.7.0.zip for newer CSS.
+	 */
+	public function test_theme_header_version_matches_the_shipped_0_8_0_layer(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+
+		$this->assertSame(
+			1,
+			preg_match( '/^Version:\s*(\S+)$/m', $css, $matches ),
+			'style.css must declare its Version header.'
+		);
+		$this->assertSame(
+			'0.8.0',
+			$matches[1],
+			'The theme header version must be 0.8.0 to match the shipped luxury CSS layer so enqueue cache busting and the package filename advance.'
+		);
+		$this->assertStringContainsString(
+			'BAMERO LUXURY GOLD REDESIGN LAYER (0.8.0)',
+			$css,
+			'This guard pins 0.8.0 to the layer that is actually shipped; bump both together.'
+		);
+	}
+
+	/**
+	 * The checkout-lock admin notice previously mixed garbled Arabic and
+	 * English fragments (`قفل خرید الرسائل textes غیرفعال است`) into the
+	 * Persian warning. Keep a clear, complete Persian message.
+	 */
+	public function test_checkout_lock_admin_notice_contains_clear_persian_text(): void {
+		$functions = (string) file_get_contents( self::path( self::THEME . '/functions.php' ) );
+
+		$this->assertStringContainsString(
+			'هشدار بامرو: افزونهٔ احراز هویت (bamero-auth) فعال یا پیکربندی نشده است؛ قفل خرید غیرفعال است و هر مشتری می‌تواند بدون احراز هویت خرید کند.',
+			$functions,
+			'The checkout-lock admin notice must present a clear Persian warning.'
+		);
+
+		foreach ( array( 'الرسائل', 'textes' ) as $garbled ) {
+			$this->assertStringNotContainsString(
+				$garbled,
+				$functions,
+				"functions.php must not keep the garbled admin-notice fragment '$garbled'."
+			);
 		}
 	}
 

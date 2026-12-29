@@ -542,6 +542,25 @@ function bamero_seo_head(): void {
 add_action( 'wp_head', 'bamero_seo_head', 5 );
 
 /**
+ * Ensure Rank Math's canonical matches the current permalink.
+ *
+ * Rank Math can leave the canonical empty for some templates (for example
+ * the WooCommerce shop page); the theme already uses the current permalink
+ * as og:url, so align the canonical there too.
+ *
+ * @param mixed $canonical The canonical URL Rank Math computed, or false.
+ * @return string The canonical URL (the current permalink when empty).
+ */
+function bamero_rank_math_canonical( $canonical ) {
+	if ( empty( $canonical ) ) {
+		$canonical = (string) get_permalink();
+	}
+
+	return $canonical;
+}
+add_filter( 'rank_math/frontend/canonical', 'bamero_rank_math_canonical' );
+
+/**
  * Preload only the Vazir weights the storefront renders.
  *
  * The theme.json file declares five weights but style.css only uses 400, 500

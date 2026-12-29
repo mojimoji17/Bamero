@@ -21,7 +21,6 @@ composer.phar
 # Local environment / secrets - never commit a real merchant id or gateway key
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 auth.json

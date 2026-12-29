@@ -455,7 +455,9 @@ function bamero_meta_description(): string {
  *
  * Product/Offer schema stays with WooCommerce core on product pages;
  * nothing here invents ratings, prices or reviews. All echoed values are
- * escaped for their context; JSON is encoded with wp_json_encode.
+ * escaped for their context; JSON is encoded with wp_json_encode() and the
+ * JSON_HEX_* flags so admin-controlled values can never close the script
+ * element or open an HTML comment inside application/ld+json.
  */
 function bamero_seo_head(): void {
 	$description = bamero_meta_description();
@@ -532,7 +534,8 @@ function bamero_seo_head(): void {
 			array(
 				'@context' => 'https://schema.org',
 				'@graph'   => $graph,
-			)
+			),
+			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 		)
 	);
 }

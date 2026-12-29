@@ -132,7 +132,7 @@ them after any DNS, certificate, or nginx change.
 
 The latest production deployment is `146f52e` (PR #123), verified read-only in
 `docs/TEST-EVIDENCE.md` **T-052**; the theme/design-system PRs #124–#127 are
-merged on `main` (`1f6a14c`, T-053) but **not deployed** pending separate owner
+merged on `main` (`1f6a14c`, T-053) and the 2026-12-29 audit/live-verified fixes in open PRs #129–#133 but **not deployed** pending separate owner
 authorization (D8). The section below records the earlier `75fe0a8` go-live.
 
 Deployment was authorized by the owner and executed from local `main`
@@ -503,7 +503,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-053).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-055).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

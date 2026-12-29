@@ -466,6 +466,7 @@ function bamero_seo_head(): void {
 	$type        = ( function_exists( 'is_product' ) && is_product() ) ? 'product' : 'website';
 	$title       = wp_get_document_title();
 
+	printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $current_url ? $current_url : $url ) );
 	printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
 	printf( '<meta name="google-site-verification" content="C7GNvjX6GCYBnncD1fKLz38kIGiqswqamqA-ajphJjI">' . "\n" );
 	printf( '<meta property="og:locale" content="fa_IR">' . "\n" );
@@ -542,23 +543,16 @@ function bamero_seo_head(): void {
 add_action( 'wp_head', 'bamero_seo_head', 5 );
 
 /**
- * Ensure Rank Math's canonical matches the current permalink.
+ * Remove Rank Math's canonical link output.
  *
- * Rank Math can leave the canonical empty for some templates (for example
- * the WooCommerce shop page); the theme already uses the current permalink
- * as og:url, so align the canonical there too.
- *
- * @param mixed $canonical The canonical URL Rank Math computed, or false.
- * @return string The canonical URL (the current permalink when empty).
+ * The theme prints its own canonical (aligned with og:url) in
+ * bamero_seo_head(); Rank Math's copy is redundant and was missing for
+ * some templates (e.g. the WooCommerce shop page).
  */
-function bamero_rank_math_canonical( $canonical ) {
-	if ( empty( $canonical ) ) {
-		$canonical = (string) get_permalink();
-	}
-
-	return $canonical;
+function bamero_remove_rank_math_canonical(): void {
+	remove_action( 'rank_math/head', 'canonical', 20 );
 }
-add_filter( 'rank_math/frontend/canonical', 'bamero_rank_math_canonical' );
+add_action( 'wp', 'bamero_remove_rank_math_canonical', PHP_INT_MAX );
 
 /**
  * Preload only the Vazir weights the storefront renders.

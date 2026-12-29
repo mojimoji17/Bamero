@@ -18,6 +18,17 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **Fix catalogue results heading layout regression from #126.**
+  The screen-reader-only `h2` «محصولات» added in #126 remained a flow child
+  inside `.bamero-shop-results`, so core's `* + *` block gap gave the following
+  toolbar `margin-top: 24px` (measured on live `/shop/` by DOM injection and
+  visible as +24px in the #126 mobile/desktop shop and search screenshots).
+  `style.css` now neutralises that gap with
+  `.bamero-shop-results > .screen-reader-text + .bamero-shop-toolbar {
+  margin-block-start: 0; }`, keeping the heading first for screen readers and
+  the toolbar layout identical to #125. `ThemeDesignSystemTest` guards the
+  rule and `docs/UIUX-AUDIT.md` §8.4 records the correction. No production
+  deployment.
 - **Single-theme, single-stylesheet architecture (ADR-003 amendment,
   2026-12-28).** Bamero is now one WordPress block theme (`bamero`); the
   unused `bamero-child` theme (`style.css`, `functions.php`, `theme.json`) was

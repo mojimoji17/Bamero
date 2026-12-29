@@ -634,10 +634,18 @@ final class ThemeDesignSystemTest extends TestCase {
 	 * h2 is display:none, so the visible heading order jumped h1 → h3 for the
 	 * product cards (heading-order:1). Shop and product-search catalogues now
 	 * render a screen-reader-only h2 "محصولات" before the toolbar/collection so
-	 * the sequence is h1 → h2 → h3 on every viewport while the visible layout
-	 * stays unchanged.
+	 * the sequence is h1 → h2 → h3 on every viewport. Because the clipped h2 is
+	 * still a flow child, core's `* + *` block gap pushed the toolbar down 24px
+	 * (#126 regression); style.css neutralises that gap before the toolbar.
 	 */
 	public function test_catalogue_templates_render_an_h2_results_heading_before_h3_product_titles(): void {
+		$css = (string) file_get_contents( self::path( self::THEME . '/style.css' ) );
+		$this->assertStringContainsString(
+			".bamero-shop-results > .screen-reader-text + .bamero-shop-toolbar {\n\tmargin-block-start: 0;\n}",
+			$css,
+			'style.css must neutralise the core block gap between the hidden catalogue heading and the toolbar.'
+		);
+
 		foreach ( array( 'archive-product.html', 'product-search-results.html' ) as $template ) {
 			$html = (string) file_get_contents( self::path( self::THEME . '/templates/' . $template ) );
 

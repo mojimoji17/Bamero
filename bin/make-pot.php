@@ -229,7 +229,7 @@ function main( array $argv ): int {
 	}
 
 	$version = '0.1.0';
-	if ( preg_match( '/^\s*\*\s*Version:\s*(\S+)/m', (string) file_get_contents( $theme . '/style.css' ), $m ) ) {
+	if ( preg_match( '/^[ \t]*\*?[ \t]*Version:[ \t]*(\S+)/m', (string) file_get_contents( $theme . '/style.css' ), $m ) ) {
 		$version = $m[1];
 	}
 

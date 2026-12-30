@@ -278,6 +278,64 @@ CI runs those seven jobs on every push and every pull request:
 
 ---
 
+
+### 3.2 WooCommerce core upgrade — 11.3.2 → 11.4.2
+
+**Evidence:** staging-only validation T-060 in `docs/TEST-EVIDENCE.md`
+(2026-12-30). This procedure records the tested path; it is not production
+authorization. Production remained on WooCommerce/database 11.3.2 during T-060.
+
+Before an owner-authorized production upgrade:
+
+1. Confirm the exact source and target versions, the official WooCommerce
+   11.4.2 release package, PHP/WP compatibility, available disk space and
+   current CI status. Do not use an unverified package or a floating download.
+2. Schedule a maintenance window and stop/avoid concurrent deployments.
+   Record the current WooCommerce version, `woocommerce_db_version`, active
+   plugins, HPOS status, pending orders and Action Scheduler state.
+3. Take and retain a **full database backup and full site-file backup** before
+   changing anything. Include WordPress configuration and the current
+   WooCommerce plugin directory. Record timestamps, sizes and checksums, and
+   verify that the backup artifacts are readable. A successful backup command
+   is not a restore drill; restore capability remains UNKNOWN until tested.
+4. Preserve the exact pre-upgrade WooCommerce plugin directory and commit/
+   package identity. Upgrade only WooCommerce core to 11.4.2; do not bundle
+   unrelated plugin, theme, configuration, database or payment changes.
+5. Allow WooCommerce to schedule its database migrations through Action
+   Scheduler. Do not manually delete, force-complete or rewrite queued actions.
+   Monitor the `woocommerce-db-updates` group until the relevant actions have
+   completed, and inspect failed actions and the WooCommerce updater log.
+6. Verify both `woocommerce_version` and `woocommerce_db_version` equal
+   `11.4.2`. Version equality alone is insufficient: confirm the migration
+   queue has no remaining pending/failed upgrade actions and that the updater
+   log contains no unresolved migration error.
+7. Run the post-upgrade smoke checks: storefront, shop, product/category,
+   cart, account, login, REST API, sitemap and robots routes; Store API cart
+   add/update/remove; Checkout Block and configured payment-method visibility;
+   HPOS status; and relevant PHP/WooCommerce logs. Test the payment callback
+   paths only with the approved sandbox/staging setup. A redirect to the
+   provider or a pending order proves initiation, not successful payment.
+8. Record exact versions, commands, outputs, order IDs, provider track IDs,
+   timestamps and limitations in a new `TEST-EVIDENCE.md` entry. Keep staging
+   evidence distinct from production deployment evidence.
+
+**Rollback and recovery:** do not assume that restoring the old WooCommerce
+plugin directory reverses database migrations. If the new code is incompatible,
+stop new checkout/payment activity, preserve logs and order/provider state,
+and obtain owner approval before selecting a code rollback, forward fix or
+database restore. A database restore can erase orders and payment records
+created after the snapshot; reconcile those records with the provider first.
+Restore the database only as an exceptional, explicitly approved recovery
+action under §4.2, never as an automatic step. After recovery, verify HPOS,
+orders, payment reconciliation and the relevant smoke tests.
+
+**Production gate:** T-060 is staging evidence only. Production upgrade requires
+separate explicit owner authorization, a confirmed backup/recovery plan and a
+scheduled maintenance window. Do not infer authorization from a green CI run
+or from this runbook entry.
+
+---
+
 ## 4. Rollback
 
 The five steps below are the operational sequence. Database restoration is not

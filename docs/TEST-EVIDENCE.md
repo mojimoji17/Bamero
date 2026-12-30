@@ -1910,3 +1910,58 @@ php /data/user/0/ai.antigem/files/home/.local/bin/composer audit --no-interactio
 **محدودیت‌ها و وضعیت:** PASS برای استقرار `e343ee4`، بازبینی زنده، نقشه سایت core کامل، سئو با داده ساخت‌یافته و GEO `llms.txt`. **UNKNOWN/مالک‌محور:** offsite backup و restore drill (D6)؛ پیکربندی زندهٔ Zibal/Melipayamak و credential‌ها (D7)؛ بازبینی پیکسلی انسانی/assistive-tech (D5)؛ Search Console/CrUX (D6). `/sitemap_index.xml` 404 یک artifact جزئی Rank Math است و مانع نیست.
 
 **Recovery:** بازگشت به `146f52e` با پشتیبان `/root/backups/bamero-deploy-e343ee4-20261229-195406` و شاخهٔ `backup/pre-e343ee4-…` ممکن است؛ پیش از بازگردانی داده‌های تازهٔ مشتری/سفارش بررسی شوند. بازگردانی دیتابیس پیش‌فرض نیست. `llms.txt` یک فایل ایستا است و با حذف آن قابل برگشت است.
+
+## T-057 — استقرار اصلاح Canonical فروشگاه با فیلتر رسمی Rank Math (PR #135، `main` `9e86273`، 2026-12-30)
+
+**ورودی:** `main` در `9e862736a138fa7d7c9c5154928e1d9607c55f10` (نتیجهٔ squash PR #135). پیش از این استقرار، runtime تولید نسخهٔ میانی چاپ دستی canonical را داشت که روی `/shop/` آدرس اشتباه محصول چاپ می‌کرد و canonicalها را در صفحات singular دو برابر می‌کرد؛ `main` نیز روی `e70125d` (همان چاپ دستی) بود.
+
+**علت واقعی (تشخیص فقط‌خواندنی روی تولید):** frontend رنک‌مث اصلاً اجرا نمی‌شد: `RankMath::instantiate()` در `rank-math.php:302` به‌خاطر `Registration->invalid` برمی‌گشت (نه اتصال rankmath.com، نه `rank_math_registration_skip`، نه ثابت `RANK_MATH_REGISTRATION_SKIP`؛ rankmath.com از این سرور 403 می‌دهد). در نتیجه `Frontend`/`Head` ساخته نمی‌شدند، `rank_math/head` هرگز اجرا نمی‌شد (با mu-plugin تشخیصی موقت: صفر callback روی این اکشن و فیلتر هرگز صدا زده نشد) و تنها canonicalهای موجود از هستهٔ وردپرس (`rel_canonical`، فقط singular/front) می‌آمد؛ بنابراین آرشیو Shop بدون canonical بود. ماژول‌های `rank_math_modules` هنگام فعال‌شدن frontend نیز مشکل‌ساز شدند: `sitemap` با `wp_sitemaps_enabled=false` نقشهٔ هسته را غیرفعال می‌کرد (نقض D3) و `redirections` با جداول ناموجود (`rank_math_redirections*`) خطای دیتابیس روی هر درخواست می‌داد و روی صفحهٔ محصول 502 (`upstream sent too big header`) ساخت.
+
+**اقدام:** PR #135 (یک تابع در `wp-content/themes/bamero/functions.php`): فیلتر رسمی `rank_math/frontend/canonical` فقط وقتی مقدار RM خالی است و `is_shop()` برقرار است، `wc_get_page_permalink( 'shop' )` را برمی‌گرداند؛ صفحه‌بندی با `get_pagenum_link( paged )` خودارجاع می‌ماند؛ سایر صفحات بدون تغییر. ۶ تست واحد `ThemeCanonicalFilterTest` + stubهای `is_shop`/`wc_get_page_permalink`/`get_query_var`/`get_pagenum_link` (پس از افت coverage CI به 94.85% در run `52624926587`). CI نهایی: run `52628148003` → ۷/۷ سبز؛ merge squash → `9e86273`. تنظیمات سرور: افزودن `define( 'RANK_MATH_REGISTRATION_SKIP', true );` به `wp-config.php` (مکانیزم رسمی خود افزونه) و کاهش `rank_math_modules` از `sitemap,woocommerce,schema,redirections` به `woocommerce,schema` (حذف `sitemap` برای حفظ D3؛ حذف `redirections` به‌خاطر جداول ناموجود؛ ۰ قانون redirect). بافر fastcgi nginx موقتاً بزرگ شد و سپس کانفیگ اصلی بازگردانده شد.
+
+**استقرار:** پشتیبان `/root/backups/bamero-deploy-9e86273-20261230-020409` (قالب، پلاگین‌ها، `wp-config.php.bak`، `rank_math_modules.before.txt`، OLD/NEW SHA)؛ کپی `functions.php` از `/var/www/bamero` به runtime؛ md5 برابر (`0b80f9cf23f9061a86b18d270d707392`)؛ `php -l` سالم؛ `chown www-data`؛ `systemctl reload php8.4-fpm`؛ پاک‌سازی `/var/cache/nginx/bamero`؛ `systemctl reload nginx`.
+
+**نتیجهٔ واقعی (HTML زنده، 2026-12-30):**
+- `/` → 200، یک canonical = `https://bamero.ir/`
+- `/shop/` → 200، یک canonical = `https://bamero.ir/shop/` (از `wc_get_page_permalink('shop')`)
+- `/product/…/` → 200، یک canonical = URL خود محصول
+- `/product-category/paint-coating/` → 200، یک canonical = URL خود دسته
+- `/shop/page/2/` → 404 (`noindex, follow`) چون ۱۲ محصول در یک صفحه است؛ منطق paged برای آینده آماده است
+- `/about-bamero/` → 200، یک canonical = `https://bamero.ir/about-bamero/`
+- `/wp-sitemap.xml` 200، `/sitemap_index.xml` 404، `/robots.txt` 200، سفارش‌ها `0/0`.
+- عوارض جانبی فعال‌شدن Rank Math (تکرار description/og/twitter، عنوان Home از قالب RM) در T-058 رفع شد.
+
+**محدودیت‌ها و وضعیت:** PASS برای canonical همهٔ نماها. عوارض جانبی frontend رنک‌مث در همان روز با T-058 پاک‌سازی شد. **UNKNOWN/مالک‌محور:** D5 (بازبینی انسانی/assistive-tech)، D6 (بکاپ خارجی/restore drill و Search Console)، D7 (زیبال/ملی‌پیامک زنده).
+
+**Recovery:** revert PR #135 یا بازگردانی `functions.php` از پشتیبان؛ حذف خط `RANK_MATH_REGISTRATION_SKIP` از `wp-config.php` frontend رنک‌مث را به حالت قبلی برمی‌گرداند؛ `sitemap` را فقط در صورت تغییر تصمیم D3 و از پنل Rank Math برگردانید.
+
+## T-058 — حذف تکرار متادیتای Rank Math و قالب (PR #136، `main` `444f6c9`، 2026-12-30)
+
+**ورودی:** `main` در `444f6c9b6719ef8c40e735173e6ee2ecdb55c229` (نتیجهٔ squash PR #136). پیش از آن در HTML زنده (کش تازه) description در Shop/Product/Category/Page دو بار (قالب + RM) و در Home فقط از قالب بود؛ `og:locale/type/site_name/title/description/url` همه‌جا دو بار، `og:image` در Product دو بار و در Shop تصویر اشتباه اولین محصول از قالب، و `twitter:card/title/description` دو بار (قالب `summary` در برابر `summary_large_image` رنک‌مث).
+
+**اقدام:** فقط `wp-content/themes/bamero/functions.php` و تست‌ها: `bamero_seo_head()` دیگر meta description و og:* و twitter:* چاپ نمی‌کند و فقط `google-site-verification` و گراف JSON-LD (Organization/WebSite) را نگه می‌دارد؛ جای خالی از فیلترهای رسمی RM پر می‌شود: `rank_math/frontend/description` ← `bamero_meta_description()` فقط وقتی مقدار RM خالی است؛ `rank_math/opengraph/facebook/image` و `rank_math/opengraph/twitter/image` ← `assets/logo/og-image.png` فقط وقتی RM تصویری ندارد. فیلتر canonical از PR #135 دست‌نخورده ماند. تست‌های `ThemeBootstrapTest` به‌روز/اضافه شدند (چاپ‌نکردن متای متعلق به RM، رفتار pass-through و fallback فیلترها، گارد منبع). CI: run `52637973661` → ۷/۷ سبز؛ merge squash → `444f6c9`.
+
+**استقرار:** پشتیبان `/root/backups/bamero-deploy-444f6c9-20261230-030629`؛ md5 repo == runtime (`99727f45dc0071d676749d5762da1cae`)؛ `php -l` سالم؛ `chown www-data`؛ reload `php8.4-fpm`؛ پاک‌سازی کش nginx؛ reload `nginx`.
+
+**نتیجهٔ واقعی (HTML زنده، 2026-12-30):** در هر پنج نمای Home، Shop، Product، Category و `/about-bamero/` هر یک از این تگ‌ها **دقیقاً یک بار**: `description`، `google-site-verification`، `og:locale`، `og:type`، `og:site_name`، `og:title`، `og:description`، `og:url`، `og:image`، `twitter:card` (اکنون `summary_large_image`)، `twitter:title`، `twitter:description`، `twitter:image`. `og:image` در Home/Shop/Category/Page تصویر برند و در Product تصویر شاخص محصول است. canonical همچنان دقیقاً یکی و صحیح در هر نما؛ JSON-LD دست‌نخورده (گراف قالب + BreadcrumbList رنک‌مث + Product کامل با `offers/AggregateOffer`). `/wp-sitemap.xml` 200، `/sitemap_index.xml` 404، `/robots.txt` 200، `/cart/` و `/my-account/` 200، سفارش‌ها `0/0`. دو خط تازهٔ error log مربوط به اسکنرهای خارجی بود (directory index روی uploads → 403؛ `GET /payment/index.php` → Primary script unknown)، نه تغییر کد.
+
+**محدودیت‌ها و وضعیت:** PASS. هیچ تنظیم RM یا عنوان/robots/اسکیما تغییر نکرد.
+
+**Recovery:** revert تک‌کامیت یا بازگردانی `functions.php` از پشتیبان + reload php-fpm + پاک‌سازی کش.
+
+## T-059 — بررسی نهایی آمادگی انتشار و پاکسازی Production روی `main` `444f6c9` (2026-12-30)
+
+**ورودی:** `main` = `origin/main` = `444f6c9b6719ef8c40e735173e6ee2ecdb55c229`؛ بدون PR باز؛ تنها شاخهٔ ریموت `main`؛ working tree پاک. سرور repo `/var/www/bamero` روی `444f6c9` و runtime قالب با repo برابر (md5 `99727f45…`). بررسی کاملاً فقط‌خواندنی به‌جز پاکسازی سرویس‌های اثباتاً بی‌استفاده.
+
+**نتیجهٔ واقعی:**
+- **سرور/سرویس‌ها:** nginx 1.26.3، php8.4-fpm 8.4.29، MariaDB 11.8.10، WordPress 7.2، WooCommerce 11.3.2، قالب `bamero` 0.8.0؛ `nsd` سرور DNS معتبر `bamero.ir` (نگه داشته شد)؛ SSL Let's Encrypt معتبر تا 2026-03-25 با `certbot.timer` active؛ `fail2ban` (jail sshd) و `ufw` active؛ بدون failed unit؛ load average 0.00.
+- **پاکسازی:** حذف بسته‌های بی‌استفاده `avahi-daemon`/`avahi-utils` (mDNS روی UDP 5353 عمومی)، `stunnel4` (بدون config و غیرفعال)، `libfcgi-bin` (ابزار تشخیصی)؛ توقف پروسه‌های باقی‌ماندهٔ headless Chromium از بررسی CDP قبلی (بستن 127.0.0.1:9222؛ بستهٔ chromium به‌عنوان ابزار بررسی نگه داشته شد)؛ غیرفعال‌کردن سرویس `upower` (وابستگی بستهٔ chromium-common نگه داشته شد)؛ پاک‌سازی فایل‌های قدیمی /tmp از بررسی‌های قبلی. حافظهٔ آزاد از 86MB به 450–535MB رسید.
+- **عملکرد واقعی:** `/`، `/shop/`، `/product-category/paint-coating/`، `/cart/`، `/checkout/` (با آیتم در سبد)، `/my-account/`، `/wp-login.php`، `/feed/`، `/wp-json/` → 200؛ `/wp-admin/` → 302 به wp-login؛ `dir="rtl" lang="fa-IR"` و viewport در HTML؛ جست‌وجوی `?s=رنگ` → 200 با نتایج محصول؛ افزودن variation 32 به سبد (نشست ناشناس) → Store API `/wp-json/wc/store/v1/cart`: ۱ آیتم، `totals=10920000` IRR؛ checkout صفحهٔ بلوکی را 200 برمی‌گرداند اما «هیچ روش پرداخت موجود نیست» نشان می‌دهد چون هیچ درگاهی پیکربندی نشده (`woocommerce_bamero_zibal_settings` وجود ندارد و COD/BACS/Cheque هم تنظیم نشده‌اند) → ثبت سفارش تا پیکربندی پرداخت ممکن نیست؛ سفارش‌ها `0/0` باقی ماند؛ ۱ کاربر administrator.
+- **HPOS:** `woocommerce_custom_orders_table_enabled=yes` و جدول `wc_orders` موجود.
+- **زیبال/ملی‌پیامک:** پلاگین `bamero-zibal` فعال (gateway id `bamero_zibal` با گارد M-02 که merchant سندباکس را در production پنهان می‌کند) اما merchant تنظیم نشده؛ `bamero-auth` فعال (OTP فقط طبق ADR-005) با `MelipayamakProvider::from_wordpress()` که بدون ثابت‌های `BAMERO_MELIPAYAMAK_USERNAME`/`_PASSWORD`/`_SENDER` fail-closed است و این ثابت‌ها در `wp-config.php` تعریف نشده‌اند. هیچ Secret یا تنظیم اتصال تغییر نکرد.
+- **لاگ‌ها:** هیچ خطای جدید PHP/DB/nginx از استقرارها ثبت نشد؛ رکوردهای تاریخی `02:05–02:08` (جداول redirections، رفع‌شده در T-057) و درخواست‌های اسکنر خارجی (uploads directory index → 403، `/payment/index.php` → 404، wp-login probes) خطای برنامه نیستند. هشدارهای پراکندهٔ `pm.max_children (5)` در php-fpm log از 2026-12-25 تا 30 (پیک‌های ترافیک/اسکنر) historical است؛ اشباع مستمر مشاهده نشد و تغییری اعمال نشد.
+- **سئو/نقشه سایت/متادیتا:** مطابق T-057 و T-058 بدون تغییر.
+
+**محدودیت‌ها و وضعیت:** PASS برای آمادگی انتشار: Production قابل‌استفاده، پایدار و همگام با `main` `444f6c9`. **موارد منتظر مالک (نه مانع کد):** D7 (merchant واقعی زیبال + فعال‌سازی درگاه؛ ثابت‌های ملی‌پیامک)، D6 (بکاپ خارجی و restore drill، Search Console/CrUX)، D5 (بازبینی پیکسلی/assistive-tech انسانی). ثبت سفارش واقعی تا پیکربندی درگاه پرداخت ممکن نیست.
+
+**Recovery:** پاکسازی حذف بسته‌ها/توقف پروسه‌ها برگشت‌پذیر است و به داده یا فایل سایت دست نزده؛ بکاپ‌های استقرار در `/root/backups` حفظ شده‌اند.

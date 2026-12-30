@@ -18,6 +18,9 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+
+- **WooCommerce 11.3.2 → 11.4.2 staging upgrade validation (T-060; documentation only).** Recorded the isolated staging upgrade, Action Scheduler database migration checks, HPOS/Store API checkout and Zibal sandbox callback failure-path evidence. Production remained on WooCommerce/database 11.3.2; no production upgrade or successful real payment is claimed.
+
 - **Production readiness, cleanup & final check 2026-12-30 — `main` `444f6c9` (PRs #135–#136, T-059).**
   Production re-verified on `444f6c9`: live routes (`/`, `/shop/`, product,
   category, `/cart/`, `/checkout/`, `/my-account/`, `/wp-login.php`) 200/302,

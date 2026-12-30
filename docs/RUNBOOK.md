@@ -133,7 +133,9 @@ them after any DNS, certificate, or nginx change.
 The latest production deployment is `444f6c9` (PRs #135–#136 merged), verified
 live in `docs/TEST-EVIDENCE.md` **T-057**, **T-058** and **T-059**; the Shop
 canonical fix (`9e86273`) and the Rank Math/theme meta dedupe (`444f6c9`) are
-merged and deployed, and orders remained 0/0. The earlier deploy `e343ee4`
+merged and deployed, and orders remained 0/0. Production still runs WooCommerce
+11.3.2; upgrade to 11.4.2 was verified on isolated staging only (**T-060**) and
+is not deployed (see §3.2). The earlier deploy `e343ee4`
 (PRs #129–#133) is recorded in T-056 and the theme/design-system PRs
 #124–#127 in T-053. The section below records the earlier `75fe0a8` go-live.
 
@@ -237,6 +239,141 @@ baseline a redeploy or recovery must preserve (verified 2026-12-30, T-059):
   deploy); default FastCGI buffers are sufficient once the redirections module
   is off. `nsd` is the authoritative DNS server for `bamero.ir` (keep it);
   `certbot.timer` renews the TLS certificate.
+
+### 3.2 WooCommerce plugin upgrade procedure (staging-verified 11.3.2 → 11.4.2, T-060)
+
+This procedure was verified on an isolated staging copy (separate database,
+document root and hostname) in `docs/TEST-EVIDENCE.md` **T-060**. **Production
+was not upgraded and remains on WooCommerce 11.3.2.** Applying this procedure
+to production requires separate explicit owner authorization; a merge to
+`main` does not authorize a plugin upgrade.
+
+**Backup requirements (mandatory before touching production):**
+- Full file backup of `/var/www/wordpress` (at minimum
+  `wp-content/plugins/woocommerce`, the first-party plugins and `wp-config.php`)
+  under `/root/backups/woocommerce-<from>-to-<to>-<timestamp>/`, with a copy of
+  the *current* `wp-content/plugins/woocommerce` directory kept intact as the
+  rollback artifact.
+- Full database dump before the upgrade
+  (`mysqldump --single-transaction --quick bamero > <backup>/bamero.sql`) and
+  record `woocommerce_version` and `woocommerce_db_version` from the `options`
+  table before and after. The dump is a last-resort recovery artifact only
+  (§4.2), not the default rollback.
+- A staging rehearsal (isolated database seeded read-only from production, URL
+  rewritten to a staging hostname, separate vhost) and a written rollback
+  decision before production is touched. Never test the upgrade directly on
+  production data.
+
+**Upgrade steps:**
+1. Download the official package from `downloads.wordpress.org` for the exact
+   target version and confirm the `Version:` header and package size. Do not
+   upgrade from an unofficial archive.
+2. Confirm compatibility with the production stack (PHP 8.4, WordPress 7.2,
+   HPOS enabled, first-party plugins `bamero-auth`/`bamero-commerce`/
+   `bamero-zibal`). Check the target release notes for database updates and
+   behaviour changes.
+3. Record baseline smoke results (routes, cart, checkout block, gateway
+   visibility, order count) before replacing files.
+4. Replace `wp-content/plugins/woocommerce` with the extracted official package
+   while preserving the old directory in the backup; `chown -R www-data:www-data`
+   the new directory.
+5. Trigger one request so WooCommerce detects the version change. At this point
+   the code version (`woocommerce_version`) is already the new version while
+   `woocommerce_db_version` is still the old one until the scheduled updates
+   finish.
+
+**Database updates — Action Scheduler completion is mandatory:**
+WooCommerce 11.4.x does **not** finish its database updates synchronously inside
+the upgrade request. It schedules callbacks in the `woocommerce-db-updates`
+Action Scheduler group (including `wc_update_1140_*` and, for 11.4.2,
+`wc_update_1142_delete_api_keys_for_deleted_users`) and a final
+`woocommerce_update_db_to_current_version` action. **Matching
+`woocommerce_db_version` alone is not proof of completion.**
+1. Inspect the actions in group `woocommerce-db-updates` (via WooCommerce →
+   Status → Scheduled Actions or WP-CLI) and identify the callbacks scheduled
+   for this upgrade — the pending ones (`--status=pending`), failed ones
+   (`--status=failed`), in-progress ones and the completed ones:
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler action list --group=woocommerce-db-updates --status=pending`
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler action list --group=woocommerce-db-updates --status=failed`
+   Record the action IDs and hook names that belong to this upgrade (for
+   example the expected `wc_update_1140_*` callbacks,
+   `wc_update_1142_delete_api_keys_for_deleted_users`, and
+   `woocommerce_update_db_to_current_version`) so their individual final
+   statuses can be checked, not just an aggregate count.
+2. Run only that group's queue and repeat until the upgrade's own actions are
+   processed (or let real cron/action-scheduler traffic run them):
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler run --batch-size=10 --group=woocommerce-db-updates`
+3. Do **not** treat "zero pending actions in the group" as sufficient proof of
+   completion by itself: an action can be failed, cancelled, still in-progress
+   or belong to an unrelated/unfinished batch. Verify every action scheduled by
+   this upgrade by its action ID/hook (for example with
+   `action-scheduler action get <id>` or the Scheduled Actions screen) is
+   `complete` with a successful result, and that no pending, in-progress, failed
+   or cancelled action remains for the upgrade callbacks in
+   `woocommerce-db-updates`. A **cancelled action is never success by itself**:
+   determine why it was cancelled and check whether the same callback work was
+   verifiably completed by a different action. Only when that alternative
+   completion is proven (record both action IDs and evidence) may the work be
+   treated as done; otherwise stop and investigate. Only then verify both
+   `woocommerce_version` and `woocommerce_db_version` in `options` equal the
+   target version, and check the `wc-updater` log
+   (`wp-content/uploads/wc-logs/*wc-updater*.log`) shows the expected callbacks
+   were scheduled and ran without errors. A version option that matches while
+   upgrade actions are pending, failed, cancelled or unverified is **not** a
+   completed upgrade.
+4. Note that `wc_update_1142_delete_api_keys_for_deleted_users` deletes stale
+   API keys for deleted users; this cleanup is not reversed by restoring plugin
+   files.
+
+**Smoke tests after upgrade (production and staging):**
+- HTTP 200 on `/`, `/shop/`, product-category, `/cart/`, `/my-account/`,
+  `/wp-login.php`, `/wp-json/`, `/wp-sitemap.xml`, `/robots.txt`; `/checkout/`
+  without a cart stays 302 to `/cart/` and with a cart renders the Checkout
+  Block.
+- Store API cart: add a variation to an anonymous cart, read
+  `/wp-json/wc/store/v1/cart` (item count, total, currency, `payment_methods`),
+  update quantity and remove item.
+- HPOS: `woocommerce_custom_orders_table_enabled=yes`, order count unchanged
+  before/after deploy, and any staging test order is created in HPOS with
+  gateway metadata in `wc_orders_meta`.
+- Payment flow on staging only (sandbox merchant): an authorized test checkout
+  must create an HPOS order in `wc-pending` and return a Zibal redirect URL;
+  callback handling must leave pending on a wrong track ID and must not mark
+  the order paid when verify says the transaction is unpaid.
+- Known unchanged limitation: WooCommerce Checkout Block still requires a
+  customer email and the Store API rejects an empty email with
+  `woocommerce_rest_missing_email_address` (400). This is core WooCommerce
+  behaviour in 11.3.2 and 11.4.2; the owner decision is to keep it unchanged
+  (no unofficial Store API override).
+- Logs: no new PHP/DB errors attributable to the upgrade. Under `WP_DEBUG`,
+  pre-existing warnings (for example the missing `$table_prefix` line in
+  `wp-config.php` and the Action Scheduler `str_getcsv` deprecation present in
+  11.3.2 as well) are not upgrade regressions.
+
+**Payment evidence terminology (do not conflate):**
+- *Payment request initiation*: the gateway created a provider transaction and
+  stored a track ID and redirect URL. This is not a payment.
+- *Callback/verify*: the return URL reached the callback and the server asked
+  Zibal to verify the track ID; rejected/unpaid verification is a failure path,
+  not a successful payment.
+- *Actual payment and final confirmation*: the customer completed payment at
+  the provider and verification marked the order paid via WooCommerce CRUD.
+  This requires an explicit paid test (not performed in T-060) and must not be
+  claimed from a redirect URL or from WooCommerce's `payment_result.payment_status`
+  value returned when a redirect is merely created.
+
+**Rollback procedure (if the production upgrade is later authorized and fails):**
+1. Put the store in maintenance / disable the gateway before touching files.
+2. Preserve evidence: logs, failed action IDs, order IDs and track IDs.
+3. Restore the backed-up `wp-content/plugins/woocommerce` directory, set
+   ownership, reload `php8.4-fpm`, purge the nginx cache and reload nginx.
+4. Verify the old code version and routes/cart/checkout; check HPOS and order
+   count. WooCommerce 11.4.x database migrations and the 11.4.2 API-key cleanup
+   are **not** automatically reverted by restoring plugin files. If the old
+   plugin cannot operate with the migrated database, escalate to the owner and
+   follow §4.2 (database restore is exceptional and requires reconciling any
+   orders/payments created after the dump). Do not restore the pre-upgrade dump
+   by default.
 
 What *is* verified before a deploy:
 
@@ -555,7 +692,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-059).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-060).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

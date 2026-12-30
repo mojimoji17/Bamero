@@ -308,9 +308,13 @@ Action Scheduler group (including `wc_update_1140_*` and, for 11.4.2,
    or belong to an unrelated/unfinished batch. Verify every action scheduled by
    this upgrade by its action ID/hook (for example with
    `action-scheduler action get <id>` or the Scheduled Actions screen) is
-   `complete` (or otherwise has a verified successful terminal result), and that
-   no pending, in-progress, failed or cancelled action remains for the upgrade
-   callbacks in `woocommerce-db-updates`. Only then verify both
+   `complete` with a successful result, and that no pending, in-progress, failed
+   or cancelled action remains for the upgrade callbacks in
+   `woocommerce-db-updates`. A **cancelled action is never success by itself**:
+   determine why it was cancelled and check whether the same callback work was
+   verifiably completed by a different action. Only when that alternative
+   completion is proven (record both action IDs and evidence) may the work be
+   treated as done; otherwise stop and investigate. Only then verify both
    `woocommerce_version` and `woocommerce_db_version` in `options` equal the
    target version, and check the `wc-updater` log
    (`wp-content/uploads/wc-logs/*wc-updater*.log`) shows the expected callbacks

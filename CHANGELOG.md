@@ -18,6 +18,34 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **Production readiness, cleanup & final check 2026-12-30 — `main` `444f6c9` (PRs #135–#136, T-059).**
+  Production re-verified on `444f6c9`: live routes (`/`, `/shop/`, product,
+  category, `/cart/`, `/checkout/`, `/my-account/`, `/wp-login.php`) 200/302,
+  search results, anonymous add-to-cart through the Store API (1 item,
+  10,920,000 IRR), HPOS enabled, orders 0/0, SSL valid to 2026-03-25, fail2ban
+  and ufw active. Removed proven-unused server packages (`avahi-daemon`/`avahi-utils`,
+  `stunnel4`, `libfcgi-bin`), stopped leftover headless Chromium processes
+  (closed 127.0.0.1:9222) and disabled the unused `upower` daemon; `nsd` kept
+  (authoritative DNS for bamero.ir). No secret, order or product data changed.
+- **PR #136 — de-duplicate Rank Math vs theme meta tags.** `bamero_seo_head()`
+  stopped printing meta description, Open Graph and Twitter tags (Rank Math
+  owns them); the theme keeps Google site verification and the Organization/WebSite
+  JSON-LD graph and fills Rank Math gaps via the official
+  `rank_math/frontend/description` and `rank_math/opengraph/{facebook,twitter}/image`
+  filters. Live check: every meta tag appears exactly once on Home, Shop,
+  Product, Category and regular pages; canonical untouched. Deployed `444f6c9`
+  (backup `/root/backups/bamero-deploy-444f6c9-20261230-030629`).
+- **PR #135 — Shop canonical through the official Rank Math filter.** Root cause:
+  Rank Math's frontend never ran (`Registration->invalid` aborted `instantiate()`;
+  `rank_math/head` never fired) and WordPress core `rel_canonical` only covers
+  singular/front views, leaving the Shop archive without a canonical. The theme
+  now fills only the Shop canonical via `rank_math/frontend/canonical` +
+  `wc_get_page_permalink('shop')` (paginated Shop stays self-canonical; other
+  views keep Rank Math's canonical). Server config: `RANK_MATH_REGISTRATION_SKIP=true`
+  in `wp-config.php`; `rank_math_modules` reduced to `woocommerce, schema`
+  (removed `sitemap` to keep D3 core sitemap; removed `redirections` whose DB
+  tables never existed and whose missing-table errors 502'd product pages).
+  Deployed `9e86273` (backup `/root/backups/bamero-deploy-9e86273-20261230-020409`).
 - **Production deploy 2026-12-29 — `main` `e343ee4` + sitemap/SEO/GEO completion.** Merged and deployed the five audit fix PRs to the production WordPress runtime (theme `bamero` + `bamero-commerce`; retired the stale `bamero-child` per ADR-003), purged the nginx fastcgi cache, verified live via Chromium CDP (`dir=rtl`, one `h1`, no horizontal overflow, zero console errors), standardised the sitemap on the core WordPress sitemap (referenced by `robots.txt`), confirmed comprehensive product SEO schema, and added `llms.txt` for GEO. Recorded as T-056.
 - **Audit 2026-12-29 — comprehensive security/accessibility/RTL/responsive/
   performance audit report (docs only; no deployment).** Added §9 findings

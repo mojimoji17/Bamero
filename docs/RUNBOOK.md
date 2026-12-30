@@ -130,9 +130,12 @@ them after any DNS, certificate, or nginx change.
 
 ## 2.2 Post-deploy verification (2026-12-27, production `75fe0a8`)
 
-The latest production deployment is `e343ee4` (PRs #129–#133 merged), verified live in
-`docs/TEST-EVIDENCE.md` **T-052**; the theme/design-system PRs #124–#127 are
-merged on `main` (`1f6a14c`, T-053) and the 2026-12-29 audit/live-verified fixes (#129–#133) are merged and deployed. The section below records the earlier `75fe0a8` go-live.
+The latest production deployment is `444f6c9` (PRs #135–#136 merged), verified
+live in `docs/TEST-EVIDENCE.md` **T-057**, **T-058** and **T-059**; the Shop
+canonical fix (`9e86273`) and the Rank Math/theme meta dedupe (`444f6c9`) are
+merged and deployed, and orders remained 0/0. The earlier deploy `e343ee4`
+(PRs #129–#133) is recorded in T-056 and the theme/design-system PRs
+#124–#127 in T-053. The section below records the earlier `75fe0a8` go-live.
 
 Deployment was authorized by the owner and executed from local `main`
 `75fe0a8` (not from unmerged PRs). Evidence is also recorded in
@@ -183,7 +186,57 @@ Deployment was authorized by the owner and executed from local `main`
 
 **There is no deploy pipeline in this repository.** `.github/workflows/` contains
 `ci.yml` and nothing else; no `scp`/`rsync`/SSH/`wp-cli` step exists anywhere in it.
-`UNKNOWN: how builds reach the server`.
+The verified deploy procedure (used for `9e86273` and `444f6c9`, T-057/T-058) is
+manual:
+
+1. `git -C /var/www/bamero pull --ff-only origin main` (server checkout must equal
+   `origin/main`).
+2. Back up the live runtime first: copy
+   `/var/www/wordpress/wp-content/themes/bamero` and the first-party plugins
+   (`bamero-auth`, `bamero-commerce`, `bamero-zibal`) to
+   `/root/backups/bamero-deploy-<sha>-<timestamp>/` (plus `OLD_SHA.txt`/`NEW_SHA.txt`,
+   `php-lint.log`, and — when config is touched — `wp-config.php.bak` and the old
+   `rank_math_modules` value).
+3. Copy the changed first-party files from `/var/www/bamero` into
+   `/var/www/wordpress`, `chown www-data:www-data`, `php -l`, and compare `md5sum`
+   repo ↔ runtime (must match).
+4. `systemctl reload php8.4-fpm`; purge the nginx FastCGI cache
+   (`find /var/cache/nginx/bamero -type f -delete`); `systemctl reload nginx`.
+5. Verify the live HTML and record the result in `docs/TEST-EVIDENCE.md`.
+
+### 3.1 Production configuration baseline (non-secret)
+
+Server-side values are kept on the server only; this is the safe, non-secret
+baseline a redeploy or recovery must preserve (verified 2026-12-30, T-059):
+
+- `wp-config.php` defines: `WP_DEBUG=false`, `WP_ENVIRONMENT_TYPE='production'`,
+  `DISALLOW_FILE_EDIT=true`, `FS_METHOD='direct'`, and
+  `RANK_MATH_REGISTRATION_SKIP=true`. The last one is required: Rank Math free
+  aborts its frontend (`instantiate()` returns at the registration check) when
+  neither connected nor skipped, leaving all archives without canonicals
+  (T-057). Secrets (`DB_PASSWORD`, auth keys/salts, and the optional
+  `BAMERO_MELIPAYAMAK_USERNAME`/`_PASSWORD`/`_SENDER` constants) live only on
+  the server.
+- Rank Math modules (`rank_math_modules` option): `woocommerce, schema` only.
+  `sitemap` is intentionally off so the core WordPress sitemap stays the single
+  provider (D3); `redirections` is intentionally off because its DB tables were
+  never created (enabling it directly in the option breaks every request with
+  missing-table errors and can 502 product pages; enable it from Rank Math →
+  Modules so the plugin installer creates the tables). SEO metadata is owned by
+  Rank Math; the theme only keeps Google site verification, the
+  Organization/WebSite JSON-LD graph, and fallbacks through Rank Math's
+  official filters (`rank_math/frontend/description`,
+  `rank_math/opengraph/{facebook,twitter}/image`, and
+  `rank_math/frontend/canonical` for the Shop archive only).
+- Payment/SMS (pending owner access, D7): Zibal gateway id `bamero_zibal`; no
+  `woocommerce_bamero_zibal_settings` option is stored yet, so the gateway is
+  hidden on production (M-02 guard) until a real merchant ID is set and the
+  gateway enabled. Melipayamak OTP (ADR-005) reads the three
+  `BAMERO_MELIPAYAMAK_*` constants and fails closed when absent.
+- Nginx FastCGI page cache: `/var/cache/nginx/bamero` (purge after any PHP
+  deploy); default FastCGI buffers are sufficient once the redirections module
+  is off. `nsd` is the authoritative DNS server for `bamero.ir` (keep it);
+  `certbot.timer` renews the TLS certificate.
 
 What *is* verified before a deploy:
 
@@ -502,7 +555,7 @@ so a partial run cannot be read as a pass.
 ## Related documents
 
 - `docs/RELEASE-GATES.md` — the risk-based release criteria, ADRs, and the authoritative backlog.
-- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-056).
+- `docs/TEST-EVIDENCE.md` — executed evidence per change (T-001 … T-059).
 - `README.md` — deployment gate checklist and the five rollback steps.
 - `CONTRIBUTING.md` — how to get a change merged (green CI, no shortcuts).
 - `docs/WOO-CLI-RESEARCH.md`, `docs/WOO-TEMPLATES-RESEARCH.md`, `docs/ZIBAL-RESEARCH.md` — what was fetched from an official source before a WP-CLI command, a template filename or a Zibal API shape was written down, including the endpoints that did not answer.

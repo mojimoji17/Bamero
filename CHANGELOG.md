@@ -18,6 +18,18 @@ Types of change: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 
 ### Changed
 
+- **WooCommerce 11.3.2 → 11.4.2 staging verification 2026-12-30 (T-060, documentation only; production unchanged).**
+  Recorded the isolated staging upgrade procedure and evidence in
+  `docs/RUNBOOK.md` §3.2, `docs/TEST-EVIDENCE.md` T-060, `docs/RELEASE-GATES.md`
+  and this changelog. Verified on a temporary staging copy: official 11.4.2
+  package, Action Scheduler DB updates completed (`woocommerce_db_version`
+  matched only after the queue finished), routes, Checkout Block, Store API
+  cart, HPOS order creation, Zibal payment-request initiation and
+  callback/verify failure paths. Actual payment confirmation was not tested;
+  the checkout email-required behavior is unchanged and documented as a known
+  limitation. No production change, deployment, database write or plugin
+  upgrade was performed; production remains on WooCommerce 11.3.2 and any
+  production upgrade needs separate explicit owner authorization.
 - **Production readiness, cleanup & final check 2026-12-30 — `main` `444f6c9` (PRs #135–#136, T-059).**
   Production re-verified on `444f6c9`: live routes (`/`, `/shop/`, product,
   category, `/cart/`, `/checkout/`, `/my-account/`, `/wp-login.php`) 200/302,

@@ -289,18 +289,34 @@ Action Scheduler group (including `wc_update_1140_*` and, for 11.4.2,
 `wc_update_1142_delete_api_keys_for_deleted_users`) and a final
 `woocommerce_update_db_to_current_version` action. **Matching
 `woocommerce_db_version` alone is not proof of completion.**
-1. Inspect pending actions in group `woocommerce-db-updates` (via WooCommerce →
-   Status → Scheduled Actions or WP-CLI):
-   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler action list --status=pending --group=woocommerce-db-updates`
-2. Run the queue (or let real cron/action-scheduler traffic run it) and repeat
-   until **no pending actions remain** in that group:
-   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler run --batch-size=10`
-3. Verify both `woocommerce_version` and `woocommerce_db_version` in `options`
-   equal the target version, check the `wc-updater` log
-   (`wp-content/uploads/wc-logs/*wc-updater*.log`) shows scheduling and no failed
-   callbacks, and re-check the pending list is empty. A version option that
-   matches while actions are still pending or failed is **not** a completed
-   upgrade.
+1. Inspect the actions in group `woocommerce-db-updates` (via WooCommerce →
+   Status → Scheduled Actions or WP-CLI) and identify the callbacks scheduled
+   for this upgrade — the pending ones (`--status=pending`), failed ones
+   (`--status=failed`), in-progress ones and the completed ones:
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler action list --group=woocommerce-db-updates --status=pending`
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler action list --group=woocommerce-db-updates --status=failed`
+   Record the action IDs and hook names that belong to this upgrade (for
+   example the expected `wc_update_1140_*` callbacks,
+   `wc_update_1142_delete_api_keys_for_deleted_users`, and
+   `woocommerce_update_db_to_current_version`) so their individual final
+   statuses can be checked, not just an aggregate count.
+2. Run only that group's queue and repeat until the upgrade's own actions are
+   processed (or let real cron/action-scheduler traffic run them):
+   `php wp-cli.phar --allow-root --path=/var/www/wordpress action-scheduler run --batch-size=10 --group=woocommerce-db-updates`
+3. Do **not** treat "zero pending actions in the group" as sufficient proof of
+   completion by itself: an action can be failed, cancelled, still in-progress
+   or belong to an unrelated/unfinished batch. Verify every action scheduled by
+   this upgrade by its action ID/hook (for example with
+   `action-scheduler action get <id>` or the Scheduled Actions screen) is
+   `complete` (or otherwise has a verified successful terminal result), and that
+   no pending, in-progress, failed or cancelled action remains for the upgrade
+   callbacks in `woocommerce-db-updates`. Only then verify both
+   `woocommerce_version` and `woocommerce_db_version` in `options` equal the
+   target version, and check the `wc-updater` log
+   (`wp-content/uploads/wc-logs/*wc-updater*.log`) shows the expected callbacks
+   were scheduled and ran without errors. A version option that matches while
+   upgrade actions are pending, failed, cancelled or unverified is **not** a
+   completed upgrade.
 4. Note that `wc_update_1142_delete_api_keys_for_deleted_users` deletes stale
    API keys for deleted users; this cleanup is not reversed by restoring plugin
    files.
